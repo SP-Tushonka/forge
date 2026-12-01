@@ -13,6 +13,7 @@ dataset('staff abilities', [
     'unlinkDiscord',
     'lockAccount',
     'removePhotos',
+    'editProfile',
 ]);
 
 it('allows staff to act on a regular user', function (string $ability): void {

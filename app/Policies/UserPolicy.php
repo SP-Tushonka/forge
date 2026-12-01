@@ -244,6 +244,11 @@ final class UserPolicy
         return $this->canManageAccount($user, $model);
     }
 
+    public function editProfile(User $user, User $model): bool
+    {
+        return $this->canManageAccount($user, $model);
+    }
+
     /**
      * Staff-only account administration. Never against yourself, never against another staff member.
      */

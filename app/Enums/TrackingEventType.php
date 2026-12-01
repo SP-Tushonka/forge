@@ -167,6 +167,8 @@ enum TrackingEventType: string
 
     case USER_PHOTO_REMOVE = 'user_photo_remove';
 
+    case USER_PROFILE_EDIT = 'user_profile_edit';
+
     case MOD_FEATURE = 'mod_feature';
 
     case MOD_UNFEATURE = 'mod_unfeature';
@@ -338,6 +340,7 @@ enum TrackingEventType: string
             self::USER_DISCORD_UNLINK => 'Unlinked Discord connection',
             self::USER_ACCOUNT_LOCK => 'Locked account',
             self::USER_PHOTO_REMOVE => 'Removed profile image',
+            self::USER_PROFILE_EDIT => 'Edited user profile',
         };
     }
 
@@ -436,6 +439,7 @@ enum TrackingEventType: string
             self::USER_DISCORD_UNLINK => 'A staff member unlinked this account\'s Discord connection',
             self::USER_ACCOUNT_LOCK => 'A staff member locked this account for incident response',
             self::USER_PHOTO_REMOVE => 'A staff member removed a profile image from this account',
+            self::USER_PROFILE_EDIT => 'A staff member edited this account\'s profile',
         };
     }
 
@@ -453,7 +457,7 @@ enum TrackingEventType: string
             self::USER_BAN, self::USER_UNBAN, self::USER_BANNED, self::USER_UNBANNED, self::ALT_INVESTIGATION,
             self::USER_EMAIL_CHANGE, self::USER_EMAIL_REMOVE, self::USER_PASSWORD_RESET_SENT,
             self::USER_PASSWORD_INVALIDATE, self::USER_MFA_REMOVE, self::USER_DISCORD_UNLINK,
-            self::USER_ACCOUNT_LOCK, self::USER_PHOTO_REMOVE => User::class,
+            self::USER_ACCOUNT_LOCK, self::USER_PHOTO_REMOVE, self::USER_PROFILE_EDIT => User::class,
             self::MOD_LIST_DISABLE, self::MOD_LIST_ENABLE, self::MOD_LIST_DELETE => ModList::class,
             self::ISSUE_CREATE, self::ISSUE_EDIT, self::ISSUE_DELETE, self::ISSUE_RESTORE, self::ISSUE_REPORT, self::ISSUE_REACT, self::ISSUE_UNREACT => ModIssue::class,
             self::ISSUE_BAN, self::ISSUE_UNBAN => Mod::class,
@@ -563,6 +567,7 @@ enum TrackingEventType: string
             self::USER_DISCORD_UNLINK => 'link-slash',
             self::USER_ACCOUNT_LOCK => 'lock-closed',
             self::USER_PHOTO_REMOVE => 'photo',
+            self::USER_PROFILE_EDIT => 'pencil-square',
         };
     }
 
@@ -668,7 +673,7 @@ enum TrackingEventType: string
             self::MOD_LIST_DELETE => 'red',
             self::EMOJI_UPDATE => 'amber',
             self::EMOJI_DELETE => 'red',
-            self::USER_EMAIL_CHANGE, self::USER_PASSWORD_RESET_SENT, self::USER_PHOTO_REMOVE => 'amber',
+            self::USER_EMAIL_CHANGE, self::USER_PASSWORD_RESET_SENT, self::USER_PHOTO_REMOVE, self::USER_PROFILE_EDIT => 'amber',
             self::USER_EMAIL_REMOVE, self::USER_PASSWORD_INVALIDATE, self::USER_MFA_REMOVE,
             self::USER_DISCORD_UNLINK, self::USER_ACCOUNT_LOCK => 'red',
         };
@@ -742,6 +747,7 @@ enum TrackingEventType: string
             self::MOD_OWNERSHIP_TRANSFER => 'Mod ownership transferred',
             self::MOD_OWNERSHIP_CLEARED => 'Mod ownership removed',
             self::USER_PHOTO_REMOVE => 'Profile image removed',
+            self::USER_PROFILE_EDIT => 'Profile edited',
             self::USER_EMAIL_CHANGE => 'Email address changed',
             self::USER_EMAIL_REMOVE => 'Email address removed',
             self::USER_PASSWORD_RESET_SENT => 'Password reset email sent',
@@ -811,6 +817,7 @@ enum TrackingEventType: string
             self::USER_DISCORD_UNLINK,
             self::USER_ACCOUNT_LOCK,
             self::USER_PHOTO_REMOVE,
+            self::USER_PROFILE_EDIT,
             self::ISSUE_BAN,
             self::ISSUE_UNBAN => true,
             default => false,
