@@ -1,6 +1,6 @@
 <div>
     @guest
-        <flux:tooltip content="{{ __('Log in to endorse this mod.') }}">
+        <flux:tooltip content="{{ $kind === 'addon' ? __('Log in to endorse this addon.') : __('Log in to endorse this mod.') }}">
             <flux:button
                 href="{{ route('login') }}"
                 variant="outline"
@@ -43,7 +43,7 @@
                 variant="outline"
                 size="sm"
                 class="whitespace-nowrap"
-                data-test="mod-endorse-button"
+                data-test="{{ $kind }}-endorse-button"
             >
                 <div class="flex items-center">
                     <flux:icon.hand-thumb-up

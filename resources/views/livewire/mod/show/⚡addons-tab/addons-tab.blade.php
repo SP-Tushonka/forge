@@ -113,6 +113,9 @@
                     <x-addon.card
                         :addon="$addon"
                         :selected-mod-version-id="$selectedModVersionId"
+                        :endorsements-count="$addon->endorsements_count"
+                        :reaction-counts="$this->reactionSummary->countsFor($addon->id)"
+                        :reaction-whitelist="$this->reactionWhitelist"
                         wire:key="addon-card-{{ $addon->id }}"
                     />
                 @endforeach

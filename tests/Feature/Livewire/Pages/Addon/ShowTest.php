@@ -583,3 +583,60 @@ describe('editing access', function (): void {
             ->assertForbidden();
     });
 });
+
+describe('endorsements', function (): void {
+    beforeEach(function (): void {
+        $this->addon = Addon::factory()
+            ->for(createVisibleModForAddonShow())
+            ->published()
+            ->withVersions(1)
+            ->create(['endorsements_count' => 31, 'downloads' => 0]);
+    });
+
+    it('shows the endorsement count and the endorse button', function (): void {
+        $this->get(route('addon.show', [$this->addon->id, $this->addon->slug]))
+            ->assertOk()
+            ->assertSeeHtml('title="Exactly 31"')
+            ->assertSeeLivewire('endorse-button');
+    });
+
+    it('refreshes the count when an addon endorsement changes', function (): void {
+        $component = Livewire::test('pages::addon.show', ['addonId' => $this->addon->id, 'slug' => $this->addon->slug])
+            ->assertSeeHtml('title="Exactly 31"');
+
+        Addon::query()->whereKey($this->addon->id)->update(['endorsements_count' => 77]);
+
+        $component->dispatch('endorsement-changed', kind: 'addon', id: $this->addon->id, endorsed: true)
+            ->assertSeeHtml('title="Exactly 77"');
+    });
+
+    it('ignores a mod endorsement event carrying the same id', function (): void {
+        $component = Livewire::test('pages::addon.show', ['addonId' => $this->addon->id, 'slug' => $this->addon->slug]);
+
+        Addon::query()->whereKey($this->addon->id)->update(['endorsements_count' => 77]);
+
+        $component->dispatch('endorsement-changed', kind: 'mod', id: $this->addon->id, endorsed: true)
+            ->assertSeeHtml('title="Exactly 31"')
+            ->assertDontSeeHtml('title="Exactly 77"');
+    });
+
+    it('hides the endorse button for ignored content', function (): void {
+        $user = User::factory()->create();
+        $user->ignoreMod($this->addon->mod);
+
+        $this->actingAs($user)
+            ->get(route('addon.show', [$this->addon->id, $this->addon->slug]))
+            ->assertOk()
+            ->assertDontSeeLivewire('endorse-button');
+    });
+
+    it('re-authorizes on every request', function (): void {
+        $component = Livewire::actingAs(User::factory()->create())
+            ->test('pages::addon.show', ['addonId' => $this->addon->id, 'slug' => $this->addon->slug])
+            ->assertSuccessful();
+
+        $this->addon->update(['disabled' => true]);
+
+        $component->call('$refresh')->assertForbidden();
+    });
+});

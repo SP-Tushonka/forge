@@ -12,12 +12,6 @@ use Illuminate\Database\Eloquent\Model;
 final class ModPolicy
 {
     /**
-     * How old an account has to be before it can endorse anything. A cheap throttle on throwaway accounts being
-     * spun up to inflate a mod's standing.
-     */
-    private const int ENDORSE_MIN_ACCOUNT_AGE_DAYS = 7;
-
-    /**
      * Determine whether the user can view multiple models.
      */
     public function viewAny(?User $user): bool
@@ -124,9 +118,11 @@ final class ModPolicy
             return Response::deny(__('You cannot endorse your own mod.'));
         }
 
-        if ($user->created_at->isAfter(now()->subDays(self::ENDORSE_MIN_ACCOUNT_AGE_DAYS))) {
+        $minAgeDays = config()->integer('endorsements.min_account_age_days', 7);
+
+        if ($user->created_at->isAfter(now()->subDays($minAgeDays))) {
             return Response::deny(__('Your account must be at least :days days old to endorse a mod.', [
-                'days' => self::ENDORSE_MIN_ACCOUNT_AGE_DAYS,
+                'days' => $minAgeDays,
             ]));
         }
 

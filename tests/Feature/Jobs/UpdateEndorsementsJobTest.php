@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Jobs\UpdateEndorsementsJob;
+use App\Models\Addon;
+use App\Models\AddonEndorsement;
 use App\Models\Mod;
 use App\Models\ModEndorsement;
 
@@ -76,4 +78,17 @@ it('zeroes the count for a mod whose endorsements were all cascaded away', funct
 
     (new UpdateEndorsementsJob)->handle();
     expect($mod->refresh()->endorsements_count)->toBe(0);
+});
+
+it('repairs drifted addon endorsement counts, including unpublished addons', function (): void {
+    $drifted = Addon::factory()->create(['endorsements_count' => 7]);
+    AddonEndorsement::factory()->count(2)->for($drifted)->create();
+    AddonEndorsement::factory()->for($drifted)->revoked()->create();
+
+    $unpublished = Addon::factory()->unpublished()->create(['endorsements_count' => 3]);
+
+    (new UpdateEndorsementsJob)->handle();
+
+    expect($drifted->refresh()->endorsements_count)->toBe(2)
+        ->and(Addon::query()->withoutGlobalScopes()->findOrFail($unpublished->id)->endorsements_count)->toBe(0);
 });

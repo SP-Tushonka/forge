@@ -5,30 +5,26 @@ declare(strict_types=1);
 use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Traits\Livewire\HandlesIgnoredContent;
+use App\Traits\Livewire\HandlesReactions;
 use App\Traits\Livewire\ModeratesAddon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 new #[Layout('layouts::base')] class extends Component
 {
     use HandlesIgnoredContent;
+    use HandlesReactions;
     use ModeratesAddon;
-
-    protected function ignorableSubject(): Addon
-    {
-        return $this->addon;
-    }
-
-    protected function ignorableUrl(): string
-    {
-        return $this->addon->detail_url;
-    }
 
     /**
      * The addon being shown.
      */
+    #[Locked]
     public Addon $addon;
 
     /**
@@ -48,6 +44,34 @@ new #[Layout('layouts::base')] class extends Component
         Gate::authorize('view', $this->addon);
 
         $this->openGraphImage = $this->addon->thumbnail;
+    }
+
+    /**
+     * Re-authorize on every subsequent request, so a taken-down addon stops being served.
+     */
+    public function hydrate(): void
+    {
+        Gate::authorize('view', $this->addon);
+    }
+
+    /**
+     * The endorse button lives in a child component, so the total would otherwise sit stale until the next page
+     * load. The counter is written raw, without model events, so only that column needs re-reading.
+     */
+    #[On('endorsement-changed')]
+    public function refreshEndorsementCount(string $kind, int $id): void
+    {
+        if ($kind !== 'addon' || $id !== $this->addon->id) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $fresh = Addon::query()->withoutGlobalScopes()->select(['id', 'endorsements_count'])->whereKey($this->addon->id)->first();
+
+        if ($fresh instanceof Addon) {
+            $this->addon->endorsements_count = $fresh->endorsements_count;
+        }
     }
 
     /**
@@ -163,6 +187,42 @@ new #[Layout('layouts::base')] class extends Component
             'versionCount' => $this->getVersionCount(),
             'commentCount' => $this->getCommentCount(),
         ];
+    }
+
+    protected function ignorableSubject(): Addon
+    {
+        return $this->addon;
+    }
+
+    /**
+     * @return class-string<Addon>
+     */
+    protected function reactableClass(): string
+    {
+        return Addon::class;
+    }
+
+    /**
+     * Only the one addon on this page carries a bar.
+     *
+     * @return list<int>
+     */
+    protected function reactableIds(): array
+    {
+        return [$this->addon->id];
+    }
+
+    /**
+     * This page only carries a reaction bar for its own addon, so a crafted call naming any other target is refused.
+     */
+    protected function guardReactable(Model $reactable): void
+    {
+        abort_unless($reactable instanceof Addon && $reactable->id === $this->addon->id, 404);
+    }
+
+    protected function ignorableUrl(): string
+    {
+        return $this->addon->detail_url;
     }
 
     /**

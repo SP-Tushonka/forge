@@ -8,6 +8,7 @@ use App\Contracts\Reactable;
 use App\Enums\EmojiSurface;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
+use App\Models\Addon;
 use App\Models\Comment;
 use App\Models\Emoji;
 use App\Models\Mod;
@@ -114,6 +115,7 @@ trait HandlesReactions
             'comment' => Comment::class,
             'issue' => ModIssue::class,
             'mod' => Mod::class,
+            'addon' => Addon::class,
             default => null,
         };
     }
@@ -171,6 +173,10 @@ trait HandlesReactions
 
         if ($reactable instanceof ModIssue) {
             return $removed ? TrackingEventType::ISSUE_UNREACT : TrackingEventType::ISSUE_REACT;
+        }
+
+        if ($reactable instanceof Addon) {
+            return $removed ? TrackingEventType::ADDON_UNREACT : TrackingEventType::ADDON_REACT;
         }
 
         return $removed ? TrackingEventType::MOD_UNREACT : TrackingEventType::MOD_REACT;
