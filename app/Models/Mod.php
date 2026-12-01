@@ -12,6 +12,7 @@ use App\Contracts\VersionedCommentable;
 use App\Enums\EmojiSurface;
 use App\Enums\FikaCompatibility;
 use App\Enums\ModIssueType;
+use App\Enums\ModSortOrder;
 use App\Enums\VersionChange;
 use App\Enums\VersionTagColor;
 use App\Models\Scopes\PublishedScope;
@@ -40,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -860,6 +862,52 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
             'publiclyVisibleVersions as has_publicly_visible_version',
             'legacyPubliclyVisibleVersions as has_legacy_publicly_visible_version',
         ]);
+    }
+
+    /**
+     * Order mods by the given sort. Favourite and endorsement counts break ties by newest creation date. The updated sort
+     * selects the latest compatible version's date as latest_version_created_at.
+     *
+     * @param  Builder<Mod>  $query
+     * @return Builder<Mod>
+     */
+    #[Scope]
+    protected function sortedBy(Builder $query, ModSortOrder $order): Builder
+    {
+        $showDisabled = auth()->user()?->isModOrAdmin() ?? false;
+
+        return match ($order) {
+            ModSortOrder::Updated => $query
+                ->addSelect([
+                    'latest_version_created_at' => ModVersion::query()
+                        ->select('mod_versions.created_at')
+                        ->whereColumn('mod_versions.mod_id', 'mods.id')
+                        ->whereNotNull('mod_versions.published_at')
+                        ->where('mod_versions.disabled', false)
+                        ->whereExists(function (QueryBuilder $subquery) use ($showDisabled): void {
+                            $subquery->select(DB::raw(1))
+                                ->from('mod_version_spt_version')
+                                ->join('spt_versions', 'mod_version_spt_version.spt_version_id', '=', 'spt_versions.id')
+                                ->whereColumn('mod_version_spt_version.mod_version_id', 'mod_versions.id')
+                                ->unless($showDisabled, fn (QueryBuilder $q) => $q->whereNotNull('spt_versions.publish_date')
+                                    ->where('spt_versions.publish_date', '<=', now()));
+                        })
+                        ->latest('mod_versions.created_at')
+                        ->limit(1),
+                ])
+                ->latest('latest_version_created_at')
+                ->latest('mods.created_at'),
+            ModSortOrder::Downloaded => $query
+                ->orderByDesc('mods.downloads')
+                ->latest('mods.created_at'),
+            ModSortOrder::Favourited => $query
+                ->orderByDesc('mods.favourites_count')
+                ->latest('mods.created_at'),
+            ModSortOrder::Endorsed => $query
+                ->orderByDesc('mods.endorsements_count')
+                ->latest('mods.created_at'),
+            ModSortOrder::Created => $query->latest('mods.created_at'),
+        };
     }
 
     /**

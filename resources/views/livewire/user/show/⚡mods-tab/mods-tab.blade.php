@@ -41,7 +41,26 @@
 @endplaceholder
 
 <div id="mods">
-    @if ($this->mods->count())
+    @if ($this->mods->total())
+        <div class="mb-4 flex items-center gap-3">
+            <label
+                for="mods-sort"
+                class="whitespace-nowrap text-sm font-medium text-gray-300"
+            >
+                {{ __('Sort by:') }}
+            </label>
+            <flux:select
+                variant="listbox"
+                wire:model.live="order"
+                id="mods-sort"
+                size="sm"
+                class="min-w-44"
+            >
+                @foreach (\App\Enums\ModSortOrder::cases() as $sortOrder)
+                    <flux:select.option value="{{ $sortOrder->value }}">{{ $sortOrder->label() }}</flux:select.option>
+                @endforeach
+            </flux:select>
+        </div>
         <div class="mb-4">
             {{ $this->mods->links() }}
         </div>
@@ -52,6 +71,7 @@
                         :mod="$mod"
                         :version="$mod->latestVersion"
                         :endorsements-count="$mod->endorsements_count"
+                        :favourites-count="$order === 'favourited' ? $mod->favourites_count : null"
                         placeholder-bg="bg-gray-900"
                         :reaction-counts="$this->reactionSummary->countsFor($mod->id)"
                         :reaction-whitelist="$this->reactionWhitelist"

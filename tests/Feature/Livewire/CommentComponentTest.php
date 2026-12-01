@@ -56,6 +56,41 @@ function createModerator(): User
     return User::factory()->moderator()->create();
 }
 
+dataset('ownContentCommenters', [
+    'mod owner' => function (): array {
+        $mod = Mod::factory()->create();
+
+        return [$mod, $mod->owner];
+    },
+    'mod co-author' => function (): array {
+        $mod = Mod::factory()->create();
+        $coAuthor = User::factory()->create();
+        $mod->additionalAuthors()->attach($coAuthor);
+
+        return [$mod, $coAuthor];
+    },
+    'addon owner' => function (): array {
+        $addon = Addon::factory()->create();
+
+        return [$addon, $addon->owner];
+    },
+    'issue on own mod' => function (): array {
+        $issue = ModIssue::factory()->create();
+
+        return [$issue, $issue->mod->owner];
+    },
+    'mod list owner' => function (): array {
+        $list = ModList::factory()->create();
+
+        return [$list, $list->owner];
+    },
+    'own profile' => function (): array {
+        $user = User::factory()->create();
+
+        return [$user, $user];
+    },
+]);
+
 describe('Creation', function (): void {
     describe('permissions', function (): void {
         it('should not allow a guest to create a comment', function (): void {
@@ -365,40 +400,7 @@ describe('Creation', function (): void {
                 ->count();
 
             expect($comments)->toBe(2);
-        })->with([
-            'mod owner' => function (): array {
-                $mod = Mod::factory()->create();
-
-                return [$mod, $mod->owner];
-            },
-            'mod co-author' => function (): array {
-                $mod = Mod::factory()->create();
-                $coAuthor = User::factory()->create();
-                $mod->additionalAuthors()->attach($coAuthor);
-
-                return [$mod, $coAuthor];
-            },
-            'addon owner' => function (): array {
-                $addon = Addon::factory()->create();
-
-                return [$addon, $addon->owner];
-            },
-            'issue on own mod' => function (): array {
-                $issue = ModIssue::factory()->create();
-
-                return [$issue, $issue->mod->owner];
-            },
-            'mod list owner' => function (): array {
-                $list = ModList::factory()->create();
-
-                return [$list, $list->owner];
-            },
-            'own profile' => function (): array {
-                $user = User::factory()->create();
-
-                return [$user, $user];
-            },
-        ]);
+        })->with('ownContentCommenters');
 
         it('should not count comments on own content towards the rate limit elsewhere', function (): void {
             $ownMod = Mod::factory()->create();
@@ -2834,6 +2836,28 @@ describe('Deletion', function (): void {
                 ->and($comment->pinned_by)->toBe($modOwner->id);
         });
 
+        it('records the addon owner when they pin a comment', function (): void {
+            $addon = Addon::factory()->create();
+            $addonOwner = $addon->owner;
+
+            $comment = Comment::factory()->create([
+                'commentable_type' => Addon::class,
+                'commentable_id' => $addon->id,
+                'user_id' => User::factory()->create()->id,
+            ]);
+
+            $this->actingAs($addonOwner);
+
+            Livewire::test('comment-component', ['commentable' => $addon])
+                ->call('confirmPinComment', $comment->id)
+                ->call('pinComment')
+                ->assertSuccessful();
+
+            $comment->refresh();
+            expect($comment->pinned_at)->not->toBeNull()
+                ->and($comment->pinned_by)->toBe($addonOwner->id);
+        });
+
         it('prevents a mod owner from undoing a moderator pin', function (): void {
             $moderator = User::factory()->moderator()->create();
             $modOwner = User::factory()->create();
@@ -5122,6 +5146,70 @@ describe('comment watching', function (): void {
             ->assertSee('Watch comments')
             ->call('toggleSubscription')
             ->assertSee('Watching comments');
+    });
+});
+
+describe('update request warning', function (): void {
+    it('is hidden from people commenting on their own content', function (array $case): void {
+        [$commentable, $user] = $case;
+
+        Livewire::actingAs($user)
+            ->test('comment-component', ['commentable' => $commentable])
+            ->assertSee('Post Comment')
+            ->assertDontSee('Potential Update Request Detected');
+    })->with('ownContentCommenters');
+
+    it('is hidden from addon co-authors and moderators', function (array $case): void {
+        [$commentable, $user] = $case;
+
+        Livewire::actingAs($user)
+            ->test('comment-component', ['commentable' => $commentable])
+            ->assertSee('Post Comment')
+            ->assertDontSee('Potential Update Request Detected');
+    })->with([
+        'addon co-author' => function (): array {
+            $addon = Addon::factory()->create();
+            $coAuthor = User::factory()->create();
+            $addon->additionalAuthors()->attach($coAuthor);
+
+            return [$addon, $coAuthor];
+        },
+        'moderator on someone else\'s mod' => fn (): array => [Mod::factory()->create(), createModerator()],
+    ]);
+
+    it('is still shown to other commenters', function (): void {
+        Livewire::actingAs(User::factory()->create())
+            ->test('comment-component', ['commentable' => Mod::factory()->create()])
+            ->assertSee('Potential Update Request Detected');
+    });
+
+    it('is hidden in the reply form for the mod owner', function (): void {
+        $mod = Mod::factory()->create();
+        $comment = Comment::factory()->create([
+            'commentable_id' => $mod->id,
+            'commentable_type' => $mod::class,
+        ]);
+
+        Livewire::actingAs($mod->owner)
+            ->test('comment-component', ['commentable' => $mod])
+            ->call('toggleReplyForm', $comment->id)
+            ->assertSee('Post Reply')
+            ->assertDontSee('Potential Update Request Detected');
+    });
+
+    it('is shown in the reply form for other commenters', function (): void {
+        $mod = Mod::factory()->create();
+        $comment = Comment::factory()->create([
+            'commentable_id' => $mod->id,
+            'commentable_type' => $mod::class,
+        ]);
+
+        $component = Livewire::actingAs(User::factory()->create())
+            ->test('comment-component', ['commentable' => $mod])
+            ->call('toggleReplyForm', $comment->id)
+            ->assertSee('Post Reply');
+
+        expect(mb_substr_count($component->html(), 'Potential Update Request Detected'))->toBe(2);
     });
 });
 

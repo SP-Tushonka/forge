@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ModSortOrder;
 use App\Http\Filters\ModFilter;
 use App\Models\Mod;
 use App\Models\ModCategory;
@@ -9,8 +10,8 @@ use App\Models\ModVersion;
 use App\Models\SptVersion;
 use App\Support\DataTransferObjects\ActiveFilterChip;
 use App\Support\IgnoredContent;
-use App\Traits\Livewire\ProvidesReactionSummary;
 use App\Traits\Livewire\ModeratesMod;
+use App\Traits\Livewire\ProvidesReactionSummary;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -25,8 +26,8 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts::base')] class extends Component
 {
-    use ProvidesReactionSummary;
     use ModeratesMod;
+    use ProvidesReactionSummary;
     use WithPagination;
 
     /**
@@ -202,7 +203,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function updatedOrder(string $value): void
     {
-        if (! in_array($value, ['created', 'updated', 'downloaded', 'favourited', 'endorsed'], true)) {
+        if (ModSortOrder::tryFrom($value) === null) {
             $this->order = 'created';
         }
     }
@@ -307,13 +308,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function orderLabel(): string
     {
-        return match ($this->order) {
-            'updated' => __('Recently Updated'),
-            'downloaded' => __('Most Downloaded'),
-            'favourited' => __('Most Favourited'),
-            'endorsed' => __('Most Endorsed'),
-            default => __('Newest'),
-        };
+        return (ModSortOrder::tryFrom($this->order) ?? ModSortOrder::Created)->label();
     }
 
     /**

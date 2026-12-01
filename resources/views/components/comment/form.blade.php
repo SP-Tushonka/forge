@@ -1,4 +1,4 @@
-@props(['formKey', 'submitAction', 'placeholder', 'submitText', 'cancelAction' => null, 'dataTest' => null])
+@props(['formKey', 'submitAction', 'placeholder', 'submitText', 'cancelAction' => null, 'dataTest' => null, 'showUpdateRequestWarning' => true])
 
 <form
     x-data="{ hasLogFile: false }"
@@ -14,7 +14,7 @@
         purify-config="comments"
         error-name="{{ $formKey }}"
         data-test="{{ $dataTest ?? str_replace('.', '-', $formKey) }}"
-        :show-update-request-warning="true"
+        :show-update-request-warning="$showUpdateRequestWarning"
     />
 
     <div class="mt-2 flex items-center justify-between">

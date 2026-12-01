@@ -12,6 +12,7 @@ use App\Models\ModVersion;
 use App\Models\User;
 use App\Models\VerificationResult;
 use App\Services\Verification\DownloadSafetyService;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -1294,6 +1295,67 @@ it('passes the spt generation to the container', function (string $constraint, s
     'constraint spanning both generations' => ['>=4.0.0', 'mixed'],
     'legacy constraint' => ['<4.0.0', 'unknown'],
 ]);
+
+it('verifies a version hidden by the published scope with its real inputs', function (?CarbonInterface $publishedAt): void {
+    Http::fake(fn ($request) => $request->method() === 'HEAD'
+        ? Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000'])
+        : Http::response("PK\x03\x04fake-archive-content", 200)
+    );
+
+    Process::fake([
+        'docker run *' => Process::result(output: passingContainerOutput()),
+        'docker rm *' => Process::result(output: ''),
+    ]);
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create(['guid' => 'com.example.draftmod']);
+    $modVersion = ModVersion::factory()->for($mod)->create([
+        'link' => 'https://example.com/mod.zip',
+        'version' => '1.2.3',
+        'spt_version_constraint' => '~4.1.0',
+        'published_at' => $publishedAt,
+    ]);
+
+    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+        'status' => VerificationStatus::Pending,
+    ]);
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    Process::assertRan(fn ($process): bool => is_string($process->command)
+        && str_contains($process->command, "-e MOD_VERSION='1.2.3'")
+        && str_contains($process->command, "-e MOD_GUID='com.example.draftmod'")
+        && str_contains($process->command, "-e SPT_GENERATION='4.1'"));
+
+    $stored = ModVersion::query()->withoutGlobalScopes()->findOrFail($modVersion->id);
+    expect($stored->verification_status)->toBe(VerificationStatus::Passed)
+        ->and($stored->last_verified_at)->not->toBeNull();
+})->with([
+    'draft' => [null],
+    'future-dated' => [fn () => now()->addWeek()],
+]);
+
+it('stores the status on a draft addon version', function (): void {
+    Http::fake(fn ($request) => $request->method() === 'HEAD'
+        ? Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000'])
+        : Http::response("PK\x03\x04fake-archive-content", 200)
+    );
+
+    Process::fake([
+        'docker run *' => Process::result(output: passingContainerOutput()),
+        'docker rm *' => Process::result(output: ''),
+    ]);
+
+    $addonVersion = AddonVersion::factory()->create(['link' => 'https://example.com/addon.zip', 'published_at' => null]);
+
+    $result = VerificationResult::factory()->forAddonVersion($addonVersion)->create([
+        'status' => VerificationStatus::Pending,
+    ]);
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    $stored = AddonVersion::query()->withoutGlobalScopes()->findOrFail($addonVersion->id);
+    expect($stored->verification_status)->toBe(VerificationStatus::Passed);
+});
 
 it('passes an unknown spt generation to the container for addon versions', function (): void {
     Http::fake(fn ($request) => $request->method() === 'HEAD'
