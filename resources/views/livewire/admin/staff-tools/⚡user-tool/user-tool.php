@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Staff\ChangeUserEmail;
+use App\Actions\Staff\EditUserProfile;
 use App\Actions\Staff\InvalidateUserPassword;
 use App\Actions\Staff\LockAccount;
 use App\Actions\Staff\RemoveUserEmail;
@@ -46,6 +47,12 @@ new class extends Component
 
     /** Only used by removeEmail and lockAccount: whether recovery stays possible. */
     public bool $recoverable = true;
+
+    /** Only used by editProfile. */
+    public string $profileName = '';
+
+    /** Only used by editProfile. */
+    public string $profileAbout = '';
 
     public function mount(): void
     {
@@ -120,7 +127,16 @@ new class extends Component
         $this->userMessage = '';
         $this->newEmail = '';
         $this->recoverable = true;
+        $this->profileName = '';
+        $this->profileAbout = '';
         $this->resetErrorBag();
+
+        $target = $this->target;
+
+        if ($action === 'editProfile' && $target !== null) {
+            $this->profileName = $target->name;
+            $this->profileAbout = $target->about;
+        }
     }
 
     public function cancel(): void
@@ -130,6 +146,8 @@ new class extends Component
         $this->reason = '';
         $this->userMessage = '';
         $this->newEmail = '';
+        $this->profileName = '';
+        $this->profileAbout = '';
     }
 
     public function runAction(): void
@@ -164,6 +182,7 @@ new class extends Component
                 'lockAccount' => resolve(LockAccount::class)->execute($staff, $target, $this->recoverable, $this->reason),
                 'removeAvatar' => resolve(RemoveUserPhoto::class)->execute($staff, $target, UserImageType::ProfilePhoto, $this->reason, $this->userMessage),
                 'removeCover' => resolve(RemoveUserPhoto::class)->execute($staff, $target, UserImageType::CoverPhoto, $this->reason, $this->userMessage),
+                'editProfile' => resolve(EditUserProfile::class)->execute($staff, $target, $this->profileName, $this->profileAbout, $this->reason, $this->userMessage),
                 default => throw StaffActionException::because('Unknown action.'),
             };
         } catch (StaffActionException $exception) {

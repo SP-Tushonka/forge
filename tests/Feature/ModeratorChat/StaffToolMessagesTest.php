@@ -41,6 +41,7 @@ dataset('account actions', [
     }],
     'removeAvatar' => ['removeAvatar', 'Profile image removed', fn (): User => User::factory()->create(['profile_photo_path' => 'avatars/x.png'])],
     'removeCover' => ['removeCover', 'Profile image removed', fn (): User => User::factory()->create(['cover_photo_path' => 'covers/x.png'])],
+    'editProfile' => ['editProfile', 'Profile edited', fn (): User => User::factory()->create()],
 ]);
 
 it('each account action requires a user message and posts it to the user\'s chat', function (string $action, string $title, Closure $makeTarget): void {
@@ -53,6 +54,7 @@ it('each account action requires a user message and posts it to the user\'s chat
         ->test('admin.staff-tools.user-tool', ['userId' => $target->id])
         ->call('confirm', $action)
         ->set('newEmail', 'changed@example.com')
+        ->set('profileAbout', 'Changed by staff')
         ->set('reason', 'Internal note')
         ->set('userMessage', $message)
         ->call('runAction');

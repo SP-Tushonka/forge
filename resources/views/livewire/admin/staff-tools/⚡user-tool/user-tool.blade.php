@@ -136,6 +136,10 @@
             <div class="flex flex-wrap gap-2">
                 <flux:button
                     size="sm"
+                    wire:click="confirm('editProfile')"
+                >{{ __('Edit profile') }}</flux:button>
+                <flux:button
+                    size="sm"
                     wire:click="confirm('changeEmail')"
                 >{{ __('Change email') }}</flux:button>
                 <flux:button
@@ -207,6 +211,24 @@
                     type="email"
                     label="{{ __('New email address') }}"
                 />
+            @endif
+
+            @if ($pendingAction === 'editProfile')
+                {{-- EditUserProfile validates and reports under name/about, not the property names. --}}
+                <flux:field>
+                    <flux:label>{{ __('Name') }}</flux:label>
+                    <flux:input wire:model="profileName" />
+                    <flux:error name="name" />
+                </flux:field>
+                <flux:field>
+                    <flux:label>{{ __('About') }}</flux:label>
+                    <flux:textarea
+                        wire:model="profileAbout"
+                        rows="5"
+                        maxlength="500"
+                    />
+                    <flux:error name="about" />
+                </flux:field>
             @endif
 
             @if (in_array($pendingAction, ['removeEmail', 'lockAccount'], true))
