@@ -39,3 +39,15 @@ it('surfaces staff mod edits and deletions on the moderation log', function (): 
         ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::MOD_EDIT)
         ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::MOD_DELETE);
 });
+
+it('surfaces staff addon deletions on the moderation log', function (): void {
+    expect(TrackingEventType::ADDON_DELETE->isModerationAction())->toBeTrue()
+        ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::ADDON_DELETE);
+});
+
+it('surfaces staff issue bans and lifts on the moderation log', function (): void {
+    expect(TrackingEventType::ISSUE_BAN->isModerationAction())->toBeTrue()
+        ->and(TrackingEventType::ISSUE_UNBAN->isModerationAction())->toBeTrue()
+        ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::ISSUE_BAN)
+        ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::ISSUE_UNBAN);
+});

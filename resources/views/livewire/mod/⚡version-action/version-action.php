@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\ModVersion;
+use App\Services\ModeratorChatService;
 use App\Traits\Livewire\ModerationActionMenu;
 use App\Traits\Livewire\SubmitsVerification;
 use Flux\Flux;
@@ -70,6 +71,11 @@ new class extends Component
     public string $moderationReason = '';
 
     /**
+     * The message the mod's authors receive from Moderator.
+     */
+    public string $moderationUserMessage = '';
+
+    /**
      * Initialize the component with optimized data.
      */
     public function mount(int $versionId, int $modId, string $versionNumber, bool $versionDisabled, bool $versionPublished): void
@@ -103,6 +109,15 @@ new class extends Component
         $user = Auth::user();
 
         return $user && $user->isModOrAdmin() && ! $this->version->mod->isAuthorOrOwner($user);
+    }
+
+    /**
+     * Staff acting on someone else's mod version also write the mod's authors a message, when it has any.
+     */
+    #[Computed]
+    public function showModerationUserMessage(): bool
+    {
+        return $this->showModerationReason && resolve(ModeratorChatService::class)->recipientsFor($this->version)->isNotEmpty();
     }
 
     /**
@@ -153,6 +168,8 @@ new class extends Component
         $version = $this->version;
 
         $this->authorize('disable', $version);
+        $this->validateModerationReason();
+        $this->validateModerationUserMessage();
 
         $version->disabled = true;
         $version->save();
@@ -161,7 +178,11 @@ new class extends Component
         $user = Auth::user();
         $isModerationAction = $user && ! $version->mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
 
-        Track::eventSync(TrackingEventType::VERSION_DISABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        $event = Track::eventSync(TrackingEventType::VERSION_DISABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+
+        if ($this->showModerationUserMessage) {
+            resolve(ModeratorChatService::class)->postActionEntry($event, $version, $this->moderationUserMessage);
+        }
 
         $this->versionDisabled = true;
         $this->clearPermissionCache(sprintf('mod_version.%d.permissions.%s', $this->versionId, (string) Auth::id()));
@@ -171,6 +192,7 @@ new class extends Component
         Flux::toast(heading: 'Version Disabled', text: 'The mod version has been successfully disabled.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -182,6 +204,8 @@ new class extends Component
         $version = $this->version;
 
         $this->authorize('enable', $version);
+        $this->validateModerationReason();
+        $this->validateModerationUserMessage();
 
         $version->disabled = false;
         $version->save();
@@ -190,7 +214,11 @@ new class extends Component
         $user = Auth::user();
         $isModerationAction = $user && ! $version->mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
 
-        Track::eventSync(TrackingEventType::VERSION_ENABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        $event = Track::eventSync(TrackingEventType::VERSION_ENABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+
+        if ($this->showModerationUserMessage) {
+            resolve(ModeratorChatService::class)->postActionEntry($event, $version, $this->moderationUserMessage);
+        }
 
         $this->versionDisabled = false;
         $this->clearPermissionCache(sprintf('mod_version.%d.permissions.%s', $this->versionId, (string) Auth::id()));
@@ -200,6 +228,7 @@ new class extends Component
         Flux::toast(heading: 'Version Enabled', text: 'The mod version has been successfully enabled.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -231,6 +260,7 @@ new class extends Component
         Flux::toast(heading: 'Version Published', text: 'The mod version has been successfully published.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -260,6 +290,7 @@ new class extends Component
         Flux::toast(heading: 'Version Unpublished', text: 'The mod version has been successfully unpublished.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 };

@@ -292,7 +292,8 @@
 
                         <flux:textarea
                             wire:model="actionNote"
-                            label="{{ __('Reason (optional)') }}"
+                            :label="$this->noteRequired ? __('Reason') : __('Reason (optional)')"
+                            :badge="$this->noteRequired ? 'Required' : null"
                             placeholder="{{ __('Explain why you are taking this action...') }}"
                             rows="3"
                         />

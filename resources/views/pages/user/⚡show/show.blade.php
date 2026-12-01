@@ -91,6 +91,16 @@
                                 />
                             @endcan
 
+                            @can('viewAny', \App\Models\Report::class)
+                                <flux:button
+                                    href="{{ route('moderation-history', ['type' => 'user', 'id' => $user->id]) }}"
+                                    icon="clock"
+                                    variant="outline"
+                                    size="xs"
+                                    class="whitespace-nowrap"
+                                >Moderation History</flux:button>
+                            @endcan
+
                             {{-- Report button --}}
                             <livewire:report-component
                                 variant="button"
@@ -120,6 +130,16 @@
                             {{-- Ban/Unban Action --}}
                             @can('ban', $user)
                                 <livewire:user.ban-action :user="$user" />
+                            @endcan
+
+                            @can('viewAny', \App\Models\Report::class)
+                                <flux:button
+                                    href="{{ route('moderation-history', ['type' => 'user', 'id' => $user->id]) }}"
+                                    icon="clock"
+                                    variant="outline"
+                                    size="sm"
+                                    class="whitespace-nowrap"
+                                >Moderation History</flux:button>
                             @endcan
 
                             {{-- Report button --}}

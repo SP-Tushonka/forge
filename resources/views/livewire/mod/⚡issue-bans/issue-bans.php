@@ -7,8 +7,10 @@ use App\Models\Mod;
 use App\Models\ModIssue;
 use App\Models\ModIssueBan;
 use App\Models\Scopes\PublishedScope;
+use App\Models\User;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -17,6 +19,8 @@ new class extends Component
 {
     #[Locked]
     public int $modId;
+
+    public string $liftReason = '';
 
     public function mount(int $modId): void
     {
@@ -29,6 +33,15 @@ new class extends Component
     public function mod(): Mod
     {
         return Mod::query()->withoutGlobalScope(PublishedScope::class)->findOrFail($this->modId);
+    }
+
+    /**
+     * Owners lift bans on their own tracker freely; staff must say why.
+     */
+    #[Computed]
+    public function requiresReason(): bool
+    {
+        return Auth::user()?->isModOrAdmin() ?? false;
     }
 
     /**
@@ -46,8 +59,20 @@ new class extends Component
     {
         $this->authorize('manageBans', [ModIssue::class, $this->mod]);
 
-        resolve(LiftModIssueBan::class)->execute($this->mod->issueBans()->findOrFail($banId));
+        if ($this->requiresReason) {
+            $this->validate(['liftReason' => 'required|string|max:1000']);
+        }
 
+        /** @var User $actor */
+        $actor = Auth::user();
+
+        resolve(LiftModIssueBan::class)->execute(
+            $this->mod->issueBans()->findOrFail($banId),
+            $actor,
+            $this->requiresReason ? $this->liftReason : null,
+        );
+
+        $this->reset('liftReason');
         unset($this->bans);
 
         Flux::toast(text: __('Ban lifted.'), variant: 'success');

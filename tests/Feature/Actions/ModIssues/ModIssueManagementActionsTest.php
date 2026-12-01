@@ -100,7 +100,7 @@ it('bans, re-bans in place and lifts', function (): void {
         ->and($ban->expires_at)->toBeNull()
         ->and($this->mod->isIssueBanned($member))->toBeTrue();
 
-    resolve(LiftModIssueBan::class)->execute($ban);
+    resolve(LiftModIssueBan::class)->execute($ban, $this->owner, null);
 
     expect($this->mod->isIssueBanned($member))->toBeFalse();
 });

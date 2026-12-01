@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Staff\ClearModOwnership;
 use App\Enums\TrackingEventType;
 use App\Exceptions\StaffActionException;
+use App\Models\Message;
 use App\Models\Mod;
 use App\Models\TrackingEvent;
 use App\Models\User;
@@ -19,7 +20,7 @@ it('clears the owner and records a moderation action', function (): void {
     $owner = User::factory()->create();
     $mod = Mod::factory()->recycle($owner)->create();
 
-    resolve(ClearModOwnership::class)->execute($staff, $mod, false, 'Account was compromised');
+    resolve(ClearModOwnership::class)->execute($staff, $mod, false, 'Account was compromised', 'Message');
 
     expect($mod->fresh()->owner_id)->toBeNull();
 
@@ -31,16 +32,21 @@ it('clears the owner and records a moderation action', function (): void {
         ->and($event->reason)->toBe('Account was compromised');
 });
 
-it('notifies the previous owner', function (): void {
+it('messages the previous owner in their Moderator chat instead of notifying them', function (): void {
     Notification::fake();
 
     $staff = User::factory()->admin()->create();
     $owner = User::factory()->create();
     $mod = Mod::factory()->recycle($owner)->create();
 
-    resolve(ClearModOwnership::class)->execute($staff, $mod, false, 'Cleared');
+    resolve(ClearModOwnership::class)->execute($staff, $mod, false, 'Cleared', 'Message');
 
-    Notification::assertSentTo($owner, ModOwnershipChangedNotification::class);
+    Notification::assertNotSentTo($owner, ModOwnershipChangedNotification::class);
+
+    $message = Message::query()->sole();
+
+    expect($message->conversation->moderatorChatUser()->id)->toBe($owner->id)
+        ->and($message->content)->toBe("**Mod ownership removed:** {$mod->name}\n\nMessage");
 });
 
 it('keeps the previous owner as an additional author when asked', function (): void {
@@ -50,7 +56,7 @@ it('keeps the previous owner as an additional author when asked', function (): v
     $owner = User::factory()->create();
     $mod = Mod::factory()->recycle($owner)->create();
 
-    resolve(ClearModOwnership::class)->execute($staff, $mod, true, 'Cleared');
+    resolve(ClearModOwnership::class)->execute($staff, $mod, true, 'Cleared', 'Message');
 
     expect($mod->fresh()->additionalAuthors->pluck('id')->all())->toContain($owner->id);
 });
@@ -59,7 +65,7 @@ it('refuses when the mod is already unowned', function (): void {
     $staff = User::factory()->admin()->create();
     $mod = Mod::factory()->create(['owner_id' => null]);
 
-    resolve(ClearModOwnership::class)->execute($staff, $mod, false, 'nope');
+    resolve(ClearModOwnership::class)->execute($staff, $mod, false, 'nope', 'Message');
 })->throws(StaffActionException::class, 'This mod has no owner to clear.');
 
 it('refuses a moderator', function (): void {
@@ -67,7 +73,7 @@ it('refuses a moderator', function (): void {
     $owner = User::factory()->create();
     $mod = Mod::factory()->recycle($owner)->create();
 
-    resolve(ClearModOwnership::class)->execute($moderator, $mod, false, 'nope');
+    resolve(ClearModOwnership::class)->execute($moderator, $mod, false, 'nope', 'Message');
 })->throws(AuthorizationException::class);
 
 it('refuses a regular user', function (): void {
@@ -75,5 +81,5 @@ it('refuses a regular user', function (): void {
     $owner = User::factory()->create();
     $mod = Mod::factory()->recycle($owner)->create();
 
-    resolve(ClearModOwnership::class)->execute($actor, $mod, false, 'nope');
+    resolve(ClearModOwnership::class)->execute($actor, $mod, false, 'nope', 'Message');
 })->throws(AuthorizationException::class);

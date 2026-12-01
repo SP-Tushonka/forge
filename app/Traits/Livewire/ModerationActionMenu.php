@@ -23,6 +23,26 @@ trait ModerationActionMenu
     }
 
     /**
+     * Staff acting on content they don't own must say why; owners never see the field.
+     */
+    protected function validateModerationReason(): void
+    {
+        if ($this->showModerationReason) {
+            $this->validate(['moderationReason' => 'required|string|max:1000']);
+        }
+    }
+
+    /**
+     * Staff acting on someone else's content also write its authors a message, when it has any.
+     */
+    protected function validateModerationUserMessage(): void
+    {
+        if ($this->showModerationUserMessage) {
+            $this->validate(['moderationUserMessage' => 'required|string|max:1000']);
+        }
+    }
+
+    /**
      * Clear cached permissions for the current model.
      */
     protected function clearPermissionCache(string $cacheKey): void

@@ -713,6 +713,46 @@ enum TrackingEventType: string
     }
 
     /**
+     * The header of the entry this action posts to the affected user's Moderator chat, or null when it posts none.
+     */
+    public function moderatorChatTitle(): ?string
+    {
+        return match ($this) {
+            self::MOD_DISABLE => 'Mod disabled',
+            self::MOD_ENABLE => 'Mod re-enabled',
+            self::MOD_DELETE => 'Mod deleted',
+            self::ADDON_DISABLE => 'Addon disabled',
+            self::ADDON_ENABLE => 'Addon re-enabled',
+            self::ADDON_DELETE => 'Addon deleted',
+            self::VERSION_DISABLE => 'Mod version disabled',
+            self::VERSION_ENABLE => 'Mod version re-enabled',
+            self::VERSION_DELETE => 'Mod version deleted',
+            self::ADDON_VERSION_DISABLE => 'Addon version disabled',
+            self::ADDON_VERSION_ENABLE => 'Addon version re-enabled',
+            self::ADDON_VERSION_DELETE => 'Addon version deleted',
+            self::COMMENT_SOFT_DELETE => 'Comment removed',
+            self::COMMENT_HARD_DELETE => 'Comment permanently removed',
+            self::COMMENT_RESTORE => 'Comment restored',
+            self::COMMENT_MARK_SPAM => 'Comment marked as spam',
+            self::MOD_LIST_DISABLE => 'List disabled',
+            self::MOD_LIST_ENABLE => 'List re-enabled',
+            self::MOD_LIST_DELETE => 'List deleted',
+            self::MOD_CLAIM_VERIFIED => 'Mod claim approved',
+            self::MOD_CLAIM_REJECTED => 'Mod claim rejected',
+            self::MOD_OWNERSHIP_TRANSFER => 'Mod ownership transferred',
+            self::MOD_OWNERSHIP_CLEARED => 'Mod ownership removed',
+            self::USER_PHOTO_REMOVE => 'Profile image removed',
+            self::USER_EMAIL_CHANGE => 'Email address changed',
+            self::USER_EMAIL_REMOVE => 'Email address removed',
+            self::USER_PASSWORD_RESET_SENT => 'Password reset email sent',
+            self::USER_PASSWORD_INVALIDATE => 'Password reset required',
+            self::USER_MFA_REMOVE => 'Two-factor authentication removed',
+            self::USER_DISCORD_UNLINK => 'Discord account unlinked',
+            default => null,
+        };
+    }
+
+    /**
      * Determine if this event type represents a moderation action.
      * These are actions performed by moderators/administrators on users or content.
      */
@@ -732,10 +772,13 @@ enum TrackingEventType: string
             self::MOD_UNPUBLISH,
             self::MOD_OWNERSHIP_TRANSFER,
             self::MOD_OWNERSHIP_CLEARED,
-            // Staff edits and deletions are already flagged on the row by ModeratesMod and the
-            // staff tool; without these two the moderation log filtered them straight back out.
+            // Staff edits and deletions are already flagged on the row by the Moderates* traits and the
+            // staff tool; without these the moderation log filtered them straight back out.
             self::MOD_EDIT,
             self::MOD_DELETE,
+            self::ADDON_DELETE,
+            self::VERSION_DELETE,
+            self::ADDON_VERSION_DELETE,
             self::MOD_CLAIM_VERIFIED,
             self::MOD_CLAIM_REJECTED,
             self::VERSION_DISABLE,
@@ -767,7 +810,9 @@ enum TrackingEventType: string
             self::USER_MFA_REMOVE,
             self::USER_DISCORD_UNLINK,
             self::USER_ACCOUNT_LOCK,
-            self::USER_PHOTO_REMOVE => true,
+            self::USER_PHOTO_REMOVE,
+            self::ISSUE_BAN,
+            self::ISSUE_UNBAN => true,
             default => false,
         };
     }

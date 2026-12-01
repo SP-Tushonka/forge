@@ -179,6 +179,7 @@ describe('BanAction Integration', function (): void {
         Livewire::actingAs($admin)
             ->test('user.ban-action', ['user' => $user])
             ->set('duration', 'permanent')
+            ->set('reason', 'Rule violation')
             ->call('ban');
 
         Notification::assertSentTo(
@@ -203,6 +204,7 @@ describe('BanAction Integration', function (): void {
         Livewire::actingAs($admin)
             ->test('user.ban-action', ['user' => $user])
             ->set('duration', '7_days')
+            ->set('reason', 'Rule violation')
             ->call('ban');
 
         Notification::assertSentTo([$user], UserBannedNotification::class);

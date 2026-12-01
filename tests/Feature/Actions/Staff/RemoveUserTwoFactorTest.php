@@ -19,7 +19,7 @@ it('clears every two factor column', function (): void {
 
     expect($target->two_factor_secret)->not->toBeNull();
 
-    resolve(RemoveUserTwoFactor::class)->execute($staff, $target, 'User lost their phone');
+    resolve(RemoveUserTwoFactor::class)->execute($staff, $target, 'User lost their phone', 'Message');
 
     $target->refresh();
 
@@ -36,7 +36,7 @@ it('audits the removal as a moderation action', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->withMfa()->create();
 
-    resolve(RemoveUserTwoFactor::class)->execute($staff, $target, 'User lost their phone');
+    resolve(RemoveUserTwoFactor::class)->execute($staff, $target, 'User lost their phone', 'Message');
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::USER_MFA_REMOVE->value)->sole();
 
@@ -48,12 +48,12 @@ it('refuses when the user has no two factor set up', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create();
 
-    resolve(RemoveUserTwoFactor::class)->execute($staff, $target, 'nothing to remove');
+    resolve(RemoveUserTwoFactor::class)->execute($staff, $target, 'nothing to remove', 'Message');
 })->throws(StaffActionException::class);
 
 it('refuses a non-staff actor', function (): void {
     $actor = User::factory()->seniorModerator()->create();
     $target = User::factory()->withMfa()->create();
 
-    resolve(RemoveUserTwoFactor::class)->execute($actor, $target, 'nope');
+    resolve(RemoveUserTwoFactor::class)->execute($actor, $target, 'nope', 'Message');
 })->throws(AuthorizationException::class);

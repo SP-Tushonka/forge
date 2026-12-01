@@ -8,6 +8,7 @@ use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\ModClaim;
 use App\Services\Claim\ModClaimService;
+use App\Services\ModeratorChatService;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
@@ -24,6 +25,17 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
      * Show every claim rather than only those awaiting review.
      */
     public bool $showAll = false;
+
+    public ?int $pendingClaimId = null;
+
+    /** Either 'approve' or 'reject'. */
+    public string $pendingDecision = '';
+
+    public bool $showDecisionModal = false;
+
+    public string $claimReason = '';
+
+    public string $claimUserMessage = '';
 
     /**
      * Claims awaiting a decision. Only escalated claims appear by default: an unescalated pending claim is still with
@@ -44,41 +56,77 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
             ->paginate(25);
     }
 
-    /**
-     * Grant the claim, provided the mod is still unowned
-     */
-    public function approve(int $claimId, ModClaimService $claims): void
+    public function confirm(int $claimId, string $decision): void
     {
-        $claim = ModClaim::query()->findOrFail($claimId);
+        abort_unless(in_array($decision, ['approve', 'reject'], true), 422);
+
+        $this->authorize('moderate', ModClaim::query()->findOrFail($claimId));
+
+        $this->pendingClaimId = $claimId;
+        $this->pendingDecision = $decision;
+        $this->claimReason = '';
+        $this->claimUserMessage = '';
+        $this->showDecisionModal = true;
+        $this->resetErrorBag();
+    }
+
+    public function cancel(): void
+    {
+        $this->showDecisionModal = false;
+        $this->pendingClaimId = null;
+        $this->pendingDecision = '';
+        $this->claimReason = '';
+        $this->claimUserMessage = '';
+    }
+
+    /**
+     * Grant or reject the pending claim. An approval only succeeds while the mod is still unowned.
+     */
+    public function decide(ModClaimService $claims, ModeratorChatService $chats): void
+    {
+        abort_unless($this->pendingClaimId !== null && in_array($this->pendingDecision, ['approve', 'reject'], true), 422);
+
+        $claim = ModClaim::query()->with('mod')->findOrFail($this->pendingClaimId);
 
         $this->authorize('moderate', $claim);
 
+        $this->validate([
+            'claimReason' => 'required|string|max:1000',
+            'claimUserMessage' => 'required|string|max:1000',
+        ]);
+
+        if ($this->pendingDecision === 'approve') {
+            $this->approve($claim, $claims, $chats);
+        } else {
+            $this->reject($claim, $claims, $chats);
+        }
+
+        $this->cancel();
+
+        unset($this->claims);
+    }
+
+    private function approve(ModClaim $claim, ModClaimService $claims, ModeratorChatService $chats): void
+    {
         if ($claims->award($claim, ClaimVerificationMethod::Manual)) {
-            Track::eventSync(TrackingEventType::MOD_CLAIM_VERIFIED, $claim->mod, isModerationAction: true);
+            $event = Track::eventSync(TrackingEventType::MOD_CLAIM_VERIFIED, $claim->mod, isModerationAction: true, reason: $this->claimReason);
+
+            $chats->postActionEntry($event, $claim, $this->claimUserMessage);
 
             Flux::toast(heading: __('Claim approved'), text: __('The mod has been assigned to the claimant.'), variant: 'success');
         } else {
             Flux::toast(heading: __('Already owned'), text: __('This mod gained an owner before the claim was approved.'), variant: 'danger');
         }
-
-        unset($this->claims);
     }
 
-    /**
-     * Reject the claim
-     */
-    public function reject(int $claimId, ModClaimService $claims): void
+    private function reject(ModClaim $claim, ModClaimService $claims, ModeratorChatService $chats): void
     {
-        $claim = ModClaim::query()->findOrFail($claimId);
-
-        $this->authorize('moderate', $claim);
-
         $claims->reject($claim);
 
-        Track::eventSync(TrackingEventType::MOD_CLAIM_REJECTED, $claim->mod, isModerationAction: true);
+        $event = Track::eventSync(TrackingEventType::MOD_CLAIM_REJECTED, $claim->mod, isModerationAction: true, reason: $this->claimReason);
+
+        $chats->postActionEntry($event, $claim, $this->claimUserMessage);
 
         Flux::toast(heading: __('Claim rejected'), text: __('The claimant has not been given ownership.'), variant: 'default');
-
-        unset($this->claims);
     }
 };

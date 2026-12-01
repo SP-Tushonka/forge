@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Models\Scopes\ExcludeSystemUsersScope;
 use Carbon\CarbonImmutable;
 use Database\Factories\MessageReadFactory;
 use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
@@ -43,7 +44,7 @@ final class MessageRead extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withoutGlobalScope(ExcludeSystemUsersScope::class);
     }
 
     /**

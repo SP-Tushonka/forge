@@ -119,6 +119,7 @@ it('allows admin to ban user permanently', function (): void {
     Livewire::actingAs($admin)
         ->test('user.ban-action', ['user' => $user])
         ->set('duration', 'permanent')
+        ->set('reason', 'Rule violation')
         ->call('ban');
 
     expect($user->fresh()->isBanned())->toBeTrue();
@@ -140,6 +141,7 @@ it('allows admin to unban user', function (): void {
 
     Livewire::actingAs($admin)
         ->test('user.ban-action', ['user' => $user])
+        ->set('reason', 'Rule violation')
         ->call('unban');
 
     expect($user->fresh()->isBanned())->toBeFalse();
@@ -157,6 +159,7 @@ it('records the ban and unban in the moderation log', function (): void {
 
     Livewire::actingAs($admin)
         ->test('user.ban-action', ['user' => $user->fresh()])
+        ->set('reason', 'Rule violation')
         ->call('unban');
 
     $ban = TrackingEvent::query()->where('event_name', TrackingEventType::USER_BAN->value)->sole();
@@ -177,6 +180,7 @@ it('requires duration selection for ban', function (): void {
 
     Livewire::actingAs($admin)
         ->test('user.ban-action', ['user' => $user])
+        ->set('reason', 'Rule violation')
         ->call('ban')
         ->assertHasErrors(['duration']);
 });
@@ -244,12 +248,14 @@ it('allows senior moderator to ban and unban user', function (): void {
     Livewire::actingAs($seniorMod)
         ->test('user.ban-action', ['user' => $user])
         ->set('duration', '24_hours')
+        ->set('reason', 'Rule violation')
         ->call('ban');
 
     expect($user->fresh()->isBanned())->toBeTrue();
 
     Livewire::actingAs($seniorMod)
         ->test('user.ban-action', ['user' => $user->fresh()])
+        ->set('reason', 'Rule violation')
         ->call('unban');
 
     expect($user->fresh()->isBanned())->toBeFalse();
@@ -262,7 +268,47 @@ it('allows senior moderator to ban moderator', function (): void {
     Livewire::actingAs($seniorMod)
         ->test('user.ban-action', ['user' => $moderator])
         ->set('duration', '7_days')
+        ->set('reason', 'Rule violation')
         ->call('ban');
 
     expect($moderator->fresh()->isBanned())->toBeTrue();
+});
+
+it('requires a reason to ban', function (): void {
+    $admin = User::factory()->admin()->create();
+    $user = User::factory()->create();
+
+    Livewire::actingAs($admin)
+        ->test('user.ban-action', ['user' => $user])
+        ->set('duration', '24_hours')
+        ->set('reason', '   ')
+        ->call('ban')
+        ->assertHasErrors(['reason' => 'required']);
+
+    expect($user->fresh()->isBanned())->toBeFalse();
+});
+
+it('requires a reason to unban and records it', function (): void {
+    $admin = User::factory()->admin()->create();
+    $user = User::factory()->create();
+    $user->ban();
+
+    Livewire::actingAs($admin)
+        ->test('user.ban-action', ['user' => $user])
+        ->set('reason', '')
+        ->call('unban')
+        ->assertHasErrors(['reason' => 'required']);
+
+    expect($user->fresh()->isBanned())->toBeTrue();
+
+    Livewire::actingAs($admin)
+        ->test('user.ban-action', ['user' => $user->fresh()])
+        ->set('reason', 'Appeal accepted')
+        ->call('unban')
+        ->assertHasNoErrors();
+
+    $unban = TrackingEvent::query()->where('event_name', TrackingEventType::USER_UNBAN->value)->sole();
+
+    expect($user->fresh()->isBanned())->toBeFalse()
+        ->and($unban->reason)->toBe('Appeal accepted');
 });

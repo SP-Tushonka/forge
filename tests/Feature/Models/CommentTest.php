@@ -9,6 +9,7 @@ use App\Jobs\ProcessCommentNotification;
 use App\Models\Comment;
 use App\Models\CommentSubscription;
 use App\Models\Mod;
+use App\Models\ModList;
 use App\Models\NotificationLog;
 use App\Models\User;
 use App\Notifications\CommentReplyNotification;
@@ -92,6 +93,26 @@ describe('urls and tracking helpers', function (): void {
         ]);
 
         expect($comment->getTrackingTitle())->toBe("Comment on John Doe's profile");
+    });
+
+    it('names the mod in the tracking title when commentable is a mod', function (): void {
+        $mod = Mod::factory()->create(['name' => 'Foo']);
+        $comment = Comment::factory()->create([
+            'commentable_id' => $mod->id,
+            'commentable_type' => Mod::class,
+        ]);
+
+        expect($comment->getTrackingTitle())->toBe('Comment on Foo');
+    });
+
+    it('returns the generic tracking title for a commentable without a name', function (): void {
+        $list = ModList::factory()->public()->create();
+        $comment = Comment::factory()->create([
+            'commentable_id' => $list->id,
+            'commentable_type' => ModList::class,
+        ]);
+
+        expect($comment->getTrackingTitle())->toBe('Comment');
     });
 });
 

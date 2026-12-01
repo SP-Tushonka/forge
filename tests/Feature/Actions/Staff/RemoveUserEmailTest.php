@@ -17,7 +17,7 @@ it('notifies the old address, not the placeholder', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create(['email' => 'real@example.com']);
 
-    resolve(RemoveUserEmail::class)->execute($staff, $target, recoverable: false, reason: 'Abuse');
+    resolve(RemoveUserEmail::class)->execute($staff, $target, recoverable: false, reason: 'Abuse', userMessage: 'Message');
 
     Notification::assertSentOnDemand(
         StaffAccountActionNotification::class,
@@ -31,7 +31,7 @@ it('audits the removal without logging the address', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create(['email' => 'real@example.com']);
 
-    resolve(RemoveUserEmail::class)->execute($staff, $target, recoverable: true, reason: 'Support request');
+    resolve(RemoveUserEmail::class)->execute($staff, $target, recoverable: true, reason: 'Support request', userMessage: 'Message');
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::USER_EMAIL_REMOVE->value)->sole();
 
@@ -46,7 +46,7 @@ it('records recoverability on the event', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create();
 
-    resolve(RemoveUserEmail::class)->execute($staff, $target, recoverable: true, reason: 'Support request');
+    resolve(RemoveUserEmail::class)->execute($staff, $target, recoverable: true, reason: 'Support request', userMessage: 'Message');
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::USER_EMAIL_REMOVE->value)->sole();
 
@@ -57,12 +57,12 @@ it('refuses when the address is already detached', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create(['email' => '999@unclaimed.invalid']);
 
-    resolve(RemoveUserEmail::class)->execute($staff, $target, recoverable: false, reason: 'again');
+    resolve(RemoveUserEmail::class)->execute($staff, $target, recoverable: false, reason: 'again', userMessage: 'Message');
 })->throws(StaffActionException::class);
 
 it('refuses a non-staff actor', function (): void {
     $actor = User::factory()->moderator()->create();
     $target = User::factory()->create();
 
-    resolve(RemoveUserEmail::class)->execute($actor, $target, recoverable: false, reason: 'nope');
+    resolve(RemoveUserEmail::class)->execute($actor, $target, recoverable: false, reason: 'nope', userMessage: 'Message');
 })->throws(AuthorizationException::class);

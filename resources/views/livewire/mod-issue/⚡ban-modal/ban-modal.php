@@ -40,6 +40,15 @@ new class extends Component
         return Mod::query()->withoutGlobalScope(PublishedScope::class)->findOrFail($this->modId);
     }
 
+    /**
+     * Owners ban from their own tracker freely; staff must say why.
+     */
+    #[Computed]
+    public function requiresReason(): bool
+    {
+        return Auth::user()?->isModOrAdmin() ?? false;
+    }
+
     #[Computed]
     public function target(): ?User
     {
@@ -72,7 +81,7 @@ new class extends Component
         $this->authorize('ban', [ModIssue::class, $this->mod, $target]);
 
         $this->validate([
-            'reason' => ['nullable', 'string', 'max:500'],
+            'reason' => [$this->requiresReason ? 'required' : 'nullable', 'string', 'max:500'],
             'duration' => ['required', Rule::in(['7', '30', 'permanent'])],
         ]);
 

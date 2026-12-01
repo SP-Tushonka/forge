@@ -232,6 +232,7 @@ describe('actions', function (): void {
 
         Livewire::test('pages::admin.spam-review')
             ->call('openActionModal', $comment->id, 'soft_delete')
+            ->set('actionNote', 'Spam')
             ->call('executeAction');
 
         $comment->refresh();
@@ -270,6 +271,7 @@ describe('actions', function (): void {
 
         Livewire::test('pages::admin.spam-review')
             ->call('openActionModal', $root->id, 'hard_delete')
+            ->set('actionNote', 'Spam')
             ->call('executeAction');
 
         expect(Comment::query()->whereKey($root->id)->exists())->toBeFalse()
@@ -294,6 +296,7 @@ describe('actions', function (): void {
 
         Livewire::test('pages::admin.spam-review')
             ->call('openActionModal', $comment->id, 'hard_delete')
+            ->set('actionNote', 'Spam')
             ->call('executeAction')
             ->assertStatus(403);
 
@@ -313,4 +316,40 @@ describe('context link', function (): void {
         Livewire::test('pages::admin.spam-review')
             ->assertSeeHtml('href="'.e($comment->getUrl()).'"');
     });
+});
+
+describe('mandatory reason', function (): void {
+    it('requires a reason to soft or hard delete', function (string $action): void {
+        $admin = User::factory()->admin()->create();
+        $comment = createSpamComment(User::factory()->create(), Mod::factory()->create());
+
+        $this->actingAs($admin);
+
+        Livewire::test('pages::admin.spam-review')
+            ->call('openActionModal', $comment->id, $action)
+            ->set('actionNote', '   ')
+            ->call('executeAction')
+            ->assertHasErrors(['actionNote' => 'required_if']);
+
+        $fresh = Comment::query()->find($comment->id);
+        expect($fresh)->not->toBeNull()
+            ->and($fresh->deleted_at)->toBeNull();
+    })->with(['soft_delete', 'hard_delete']);
+
+    it('still allows confirm spam and mark as ham without a reason', function (string $action): void {
+        $this->mock(SpamChecker::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('markAsSpam');
+            $mock->shouldReceive('markAsHam');
+        });
+
+        $admin = User::factory()->admin()->create();
+        $comment = createSpamComment(User::factory()->create(), Mod::factory()->create());
+
+        $this->actingAs($admin);
+
+        Livewire::test('pages::admin.spam-review')
+            ->call('openActionModal', $comment->id, $action)
+            ->call('executeAction')
+            ->assertHasNoErrors();
+    })->with(['confirm_spam', 'mark_as_ham']);
 });

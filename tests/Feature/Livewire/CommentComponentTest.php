@@ -2668,6 +2668,8 @@ describe('Deletion', function (): void {
 
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -2693,6 +2695,8 @@ describe('Deletion', function (): void {
 
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -2740,6 +2744,8 @@ describe('Deletion', function (): void {
 
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmSoftDeleteComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('softDeleteComment')
                 ->assertSuccessful();
 
@@ -2926,6 +2932,8 @@ describe('Deletion', function (): void {
             $this->actingAs($moderator);
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -3101,6 +3109,8 @@ describe('Deletion', function (): void {
 
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -3345,6 +3355,23 @@ describe('Display', function (): void {
         Livewire::test('comment-component', ['commentable' => $mod])
             ->assertSee('This is the root comment.')
             ->assertSee('reply', false);
+    });
+
+    // Authors load with a column list that omits system_key, and a photo-less avatar checks for the moderator account.
+    it('renders a thread whose author has no profile photo', function (): void {
+        $author = User::factory()->create(['profile_photo_path' => null]);
+        $list = ModList::factory()->public()->create();
+
+        Comment::factory()->create([
+            'commentable_type' => $list->getMorphClass(),
+            'commentable_id' => $list->id,
+            'user_id' => $author->id,
+            'body' => 'A comment from an author without a photo.',
+        ]);
+
+        $this->get($list->detailUrl())
+            ->assertOk()
+            ->assertSeeText('A comment from an author without a photo.');
     });
 });
 
@@ -4373,6 +4400,8 @@ describe('SpamRibbon', function (): void {
         $this->actingAs($moderator);
 
         Livewire::test('comment-component', ['commentable' => $mod])
+            ->set('moderationReason', 'Advertising')
+            ->set('moderationUserMessage', 'Please keep comments on topic.')
             ->call('markCommentAsSpam', $comment->id)
             ->assertDispatched('comment-updated', $comment->id, spam: true);
 
@@ -4420,6 +4449,8 @@ describe('SpamRibbon', function (): void {
         $this->actingAs($moderator);
 
         Livewire::test('comment-component', ['commentable' => $mod])
+            ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please keep comments on topic.')
             ->call('softDeleteComment', $comment->id)
             ->assertDispatched('comment-updated', $comment->id, deleted: true);
 
@@ -4442,6 +4473,8 @@ describe('SpamRibbon', function (): void {
         $this->actingAs($moderator);
 
         Livewire::test('comment-component', ['commentable' => $mod])
+            ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please keep comments on topic.')
             ->call('restoreComment', $comment->id)
             ->assertDispatched('comment-updated', $comment->id, deleted: false);
 
@@ -5090,4 +5123,35 @@ describe('comment watching', function (): void {
             ->call('toggleSubscription')
             ->assertSee('Watching comments');
     });
+});
+
+describe('mandatory moderation reason', function (): void {
+    it('rejects a staff comment action without a reason', function (string $confirm, string $action): void {
+        $admin = User::factory()->admin()->create();
+        $mod = createPublishedMod();
+        $deletedAt = $action === 'restoreComment' ? now()->subMinute() : null;
+
+        $comment = Comment::factory()->create([
+            'commentable_type' => Mod::class,
+            'commentable_id' => $mod->id,
+            'user_id' => User::factory()->create()->id,
+            'deleted_at' => $deletedAt,
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test('comment-component', ['commentable' => $mod])
+            ->call($confirm, $comment->id)
+            ->set('moderationReason', '   ')
+            ->call($action)
+            ->assertHasErrors(['moderationReason' => 'required']);
+
+        $fresh = Comment::query()->find($comment->id);
+        expect($fresh)->not->toBeNull()
+            ->and($fresh->deleted_at?->timestamp)->toBe($deletedAt?->timestamp);
+    })->with([
+        ['confirmSoftDeleteComment', 'softDeleteComment'],
+        ['confirmHardDeleteComment', 'hardDeleteComment'],
+        ['confirmRestoreComment', 'restoreComment'],
+    ]);
 });

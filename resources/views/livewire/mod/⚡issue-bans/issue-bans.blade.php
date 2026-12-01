@@ -16,12 +16,40 @@
                     <p class="mt-1 text-sm text-gray-300">{{ $ban->reason }}</p>
                 @endif
             </div>
-            <flux:button
-                size="sm"
-                wire:click="unban({{ $ban->id }})"
-                wire:confirm="{{ __('Lift this ban?') }}"
-                data-test="issue-unban-{{ $ban->id }}"
-            >{{ __('Unban') }}</flux:button>
+            <div>
+                <flux:modal.trigger name="lift-issue-ban-{{ $ban->id }}">
+                    <flux:button size="sm">{{ __('Unban') }}</flux:button>
+                </flux:modal.trigger>
+
+                <flux:modal
+                    name="lift-issue-ban-{{ $ban->id }}"
+                    class="md:w-96"
+                >
+                    <div class="space-y-4">
+                        <flux:heading size="lg">{{ __('Lift this ban?') }}</flux:heading>
+
+                        @if ($this->requiresReason)
+                            <flux:textarea
+                                wire:model="liftReason"
+                                label="{{ __('Reason') }}"
+                                badge="Required"
+                                rows="3"
+                            />
+                        @endif
+
+                        <div class="flex justify-end gap-2">
+                            <flux:modal.close>
+                                <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
+                            </flux:modal.close>
+                            <flux:button
+                                variant="primary"
+                                wire:click="unban({{ $ban->id }})"
+                                data-test="issue-unban-{{ $ban->id }}"
+                            >{{ __('Unban') }}</flux:button>
+                        </div>
+                    </div>
+                </flux:modal>
+            </div>
         </div>
     @empty
         <p class="text-sm text-gray-400">{{ __('Nobody is banned from this mod\'s issues.') }}</p>

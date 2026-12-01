@@ -105,6 +105,29 @@ describe('Mod Edit Form', function (): void {
     });
 
     describe('Author Blocking Validation', function (): void {
+        it('rejects the hidden Moderator user as a co-author', function (): void {
+            $license = License::factory()->create();
+            $user = User::factory()->create();
+            $mod = Mod::factory()->recycle($user)->create();
+            $moderator = User::moderatorAccount();
+
+            $this->actingAs($user);
+
+            Livewire::test('pages::mod.edit', ['modId' => $mod->id])
+                ->set('name', 'Updated Mod Name')
+                ->set('guid', $mod->guid)
+                ->set('teaser', 'Updated teaser')
+                ->set('description', 'Updated description')
+                ->set('license', (string) $license->id)
+                ->set('sourceCodeLinks.0.url', 'https://github.com/example/updated')
+                ->set('sourceCodeLinks.0.label', '')
+                ->set('containsAds', false)
+                ->set('authorIds', [$moderator->id])
+                ->call('save')
+                ->assertHasErrors(['authorIds.0']);
+
+            expect($mod->fresh()->additionalAuthors->pluck('id')->all())->toBeEmpty();
+        });
         it('rejects adding an author with a block relationship with the owner', function (): void {
             $license = License::factory()->create();
             $user = User::factory()->create();

@@ -17,6 +17,7 @@ it('removes two factor through the tool', function (): void {
         ->test('admin.staff-tools.user-tool', ['userId' => $target->id])
         ->call('confirm', 'removeTwoFactor')
         ->set('reason', 'User lost their phone')
+        ->set('userMessage', 'Message')
         ->call('runAction')
         ->assertHasNoErrors();
 
@@ -60,6 +61,7 @@ it('changes an email through the tool', function (): void {
         ->call('confirm', 'changeEmail')
         ->set('newEmail', 'new@example.com')
         ->set('reason', 'Support request')
+        ->set('userMessage', 'Message')
         ->call('runAction')
         ->assertHasNoErrors();
 
@@ -74,6 +76,7 @@ it('surfaces a refusal as an error instead of a success', function (): void {
         ->test('admin.staff-tools.user-tool', ['userId' => $target->id])
         ->call('confirm', 'removeTwoFactor')
         ->set('reason', 'nothing to remove')
+        ->set('userMessage', 'Message')
         ->call('runAction')
         ->assertHasErrors('action');
 });
@@ -86,6 +89,7 @@ it('forbids acting on another staff member', function (): void {
         ->test('admin.staff-tools.user-tool', ['userId' => $target->id])
         ->call('confirm', 'removeTwoFactor')
         ->set('reason', 'nope')
+        ->set('userMessage', 'Message')
         ->call('runAction')
         ->assertForbidden();
 });
