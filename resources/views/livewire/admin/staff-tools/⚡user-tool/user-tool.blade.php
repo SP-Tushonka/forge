@@ -227,7 +227,8 @@
 
             <flux:textarea
                 wire:model="reason"
-                label="{{ __('Reason (required)') }}"
+                label="{{ __('Reason') }}"
+                badge="Required"
                 rows="3"
             />
 

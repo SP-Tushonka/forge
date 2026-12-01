@@ -252,6 +252,11 @@ Route::middleware('auth.banned')->group(function (): void {
             ->can('viewAny', Report::class)
             ->name('moderation-actions');
 
+        Route::livewire('/moderation-history/{type}/{id}', 'pages::admin.moderation-history')
+            ->where(['type' => 'user|mod|addon', 'id' => '[0-9]+'])
+            ->can('viewAny', Report::class)
+            ->name('moderation-history');
+
         Route::livewire('/mod-claims', 'pages::admin.mod-claims')
             ->can('viewAny', ModClaim::class)
             ->name('mod-claims');

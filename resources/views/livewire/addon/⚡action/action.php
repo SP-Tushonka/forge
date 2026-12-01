@@ -117,6 +117,7 @@ new class extends Component
         $addon = $this->addon;
 
         $this->authorize('disable', $addon);
+        $this->validateModerationReason();
 
         $addon->disabled = true;
         $addon->save();
@@ -147,6 +148,7 @@ new class extends Component
         $addon = $this->addon;
 
         $this->authorize('enable', $addon);
+        $this->validateModerationReason();
 
         $addon->disabled = false;
         $addon->save();

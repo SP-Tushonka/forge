@@ -9,6 +9,7 @@ use App\Facades\Track;
 use App\Models\Mod;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 
 /** @phpstan-ignore trait.unused */
 trait ModeratesMod
@@ -23,6 +24,10 @@ trait ModeratesMod
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
         $isModerationAction = $user && ! $mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+
+        if ($isModerationAction) {
+            Validator::make(['reason' => $reason], ['reason' => 'required|string|max:1000'])->validate();
+        }
 
         Track::eventSync(
             TrackingEventType::MOD_DELETE,

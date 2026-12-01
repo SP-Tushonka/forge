@@ -292,7 +292,8 @@
 
                     <flux:textarea
                         wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
@@ -496,7 +497,8 @@
 
                     <flux:textarea
                         wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
@@ -947,7 +949,8 @@
 
                     <flux:textarea
                         wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />

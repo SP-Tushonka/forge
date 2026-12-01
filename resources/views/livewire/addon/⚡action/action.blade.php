@@ -71,6 +71,12 @@
                                 icon:trailing="pencil-square"
                             >Edit Addon</flux:menu.item>
                         @endcachedCan
+                        @can('viewAny', \App\Models\Report::class)
+                            <flux:menu.item
+                                href="{{ route('moderation-history', ['type' => 'addon', 'id' => $this->addonId]) }}"
+                                icon:trailing="clock"
+                            >Moderation History</flux:menu.item>
+                        @endcan
                         @if ($this->addonDisabled)
                             @cachedCan('enable', $this->addon)
                                 <flux:modal.trigger name="addon-action-enable-{{ $this->addonId }}">
@@ -152,7 +158,8 @@
                 @if ($this->showModerationReason)
                     <flux:textarea
                         wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
@@ -170,6 +177,7 @@
                 </flux:button>
                 <flux:button
                     x-on:click="$flux.modal('addon-action-disable-{{ $this->addonId }}').close(); $wire.disable()"
+                    x-bind:disabled="{{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()"
                     variant="primary"
                     size="sm"
                     icon="eye-slash"
@@ -219,7 +227,8 @@
                 @if ($this->showModerationReason)
                     <flux:textarea
                         wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
@@ -237,6 +246,7 @@
                 </flux:button>
                 <flux:button
                     x-on:click="$flux.modal('addon-action-enable-{{ $this->addonId }}').close(); $wire.enable()"
+                    x-bind:disabled="{{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()"
                     variant="primary"
                     size="sm"
                     icon="eye"
@@ -304,7 +314,8 @@
                 @if ($this->showModerationReason)
                     <flux:textarea
                         wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
@@ -333,6 +344,7 @@
                     </flux:button>
                     <flux:button
                         x-on:click="$flux.modal('addon-action-delete-{{ $this->addonId }}').close(); $wire.$parent.deleteAddon({{ $this->addonId }}, '{{ $routeName }}', $wire.moderationReason)"
+                        x-bind:disabled="{{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()"
                         variant="primary"
                         size="sm"
                         icon="trash"

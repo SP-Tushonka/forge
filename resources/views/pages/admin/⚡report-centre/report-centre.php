@@ -51,8 +51,8 @@ new #[Layout('layouts::base')] class extends Component
     /** The action type being taken */
     public string $selectedAction = '';
 
-    /** Optional moderator note for the action */
-    #[Validate('nullable|string|max:1000')]
+    /** Moderator's reason for the action */
+    #[Validate('required|string|max:1000')]
     public string $actionNote = '';
 
     /** Whether the action modal is visible */

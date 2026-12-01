@@ -736,6 +736,7 @@ enum TrackingEventType: string
             // staff tool; without these two the moderation log filtered them straight back out.
             self::MOD_EDIT,
             self::MOD_DELETE,
+            self::ADDON_DELETE,
             self::MOD_CLAIM_VERIFIED,
             self::MOD_CLAIM_REJECTED,
             self::VERSION_DISABLE,
@@ -767,7 +768,9 @@ enum TrackingEventType: string
             self::USER_MFA_REMOVE,
             self::USER_DISCORD_UNLINK,
             self::USER_ACCOUNT_LOCK,
-            self::USER_PHOTO_REMOVE => true,
+            self::USER_PHOTO_REMOVE,
+            self::ISSUE_BAN,
+            self::ISSUE_UNBAN => true,
             default => false,
         };
     }

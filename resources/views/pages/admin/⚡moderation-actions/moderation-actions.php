@@ -3,11 +3,6 @@
 declare(strict_types=1);
 
 use App\Enums\TrackingEventType;
-use App\Models\Addon;
-use App\Models\AddonVersion;
-use App\Models\Comment;
-use App\Models\Mod;
-use App\Models\ModVersion;
 use App\Models\ReportAction;
 use App\Models\TrackingEvent;
 use App\Models\User;
@@ -60,22 +55,7 @@ new #[Layout('layouts::base')] #[Title('Moderation Actions - The Forge')] class 
     #[Computed]
     public function actions(): LengthAwarePaginator
     {
-        $moderationEventNames = collect(TrackingEventType::moderationActions())->map(fn (TrackingEventType $type): string => $type->value)->all();
-
-        $query = TrackingEvent::query()
-            ->whereIn('event_name', $moderationEventNames)
-            ->where('is_moderation_action', true)
-            ->with(['user', 'reports.reporter'])
-            ->with([
-                'visitable' => fn ($morphTo) => $morphTo->morphWith([ // @phpstan-ignore method.nonObject
-                    // @pest-ignore-type
-                    Mod::class => ['owner:id,name'],
-                    Addon::class => ['owner:id,name'],
-                    ModVersion::class => ['mod:id,name,slug,owner_id', 'mod.owner:id,name'],
-                    AddonVersion::class => ['addon:id,name,slug,owner_id', 'addon.owner:id,name'],
-                    Comment::class => ['user:id,name'],
-                ]),
-            ]);
+        $query = TrackingEvent::query()->moderationLog();
 
         $this->applyFilters($query);
 
@@ -206,31 +186,6 @@ new #[Layout('layouts::base')] #[Title('Moderation Actions - The Forge')] class 
         }
 
         return $filters;
-    }
-
-    /**
-     * Get the badge color for a moderation action event name.
-     */
-    public function getActionBadgeColor(string $eventName): string
-    {
-        return match (true) {
-            str_contains($eventName, 'ban') => 'red',
-            str_contains($eventName, 'unban') => 'green',
-            str_contains($eventName, 'disable') => 'amber',
-            str_contains($eventName, 'enable') => 'green',
-            str_contains($eventName, 'delete') => 'red',
-            str_contains($eventName, 'feature') => 'sky',
-            str_contains($eventName, 'publish') => 'green',
-            default => 'gray',
-        };
-    }
-
-    /**
-     * Get the display label for a moderation action event name.
-     */
-    public function getActionLabel(string $eventName): string
-    {
-        return TrackingEventType::tryFrom($eventName)?->label() ?? $eventName;
     }
 
     /**

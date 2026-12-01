@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
+use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Policies\ModVersionPolicy;
 use Illuminate\Support\Facades\Date;
@@ -70,7 +71,7 @@ describe('mod deletion from homepage', function (): void {
 
         Livewire::actingAs($user)
             ->test('pages::homepage')
-            ->call('deleteMod', $mod->id);
+            ->call('deleteMod', $mod->id, '', 'Policy violation');
 
         expect(Mod::query()->find($mod->id))->toBeNull();
     });
@@ -99,7 +100,7 @@ describe('mod deletion from mod listing', function (): void {
 
         Livewire::actingAs($user)
             ->test('pages::mod.index')
-            ->call('deleteMod', $mod->id);
+            ->call('deleteMod', $mod->id, '', 'Policy violation');
 
         expect(Mod::query()->find($mod->id))->toBeNull();
     });
@@ -131,7 +132,7 @@ describe('mod deletion from mod detail page', function (): void {
                 'modId' => $mod->id,
                 'slug' => $mod->slug,
             ])
-            ->call('deleteMod', $mod->id, 'mod.show')
+            ->call('deleteMod', $mod->id, 'mod.show', 'Policy violation')
             ->assertRedirect(route('mods'));
 
         expect(Mod::query()->find($mod->id))->toBeNull();
@@ -168,7 +169,7 @@ describe('mod deletion from user profile', function (): void {
             ->test('user.show.mods-tab', [
                 'userId' => $userProfile->id,
             ])
-            ->call('deleteMod', $mod->id)
+            ->call('deleteMod', $mod->id, '', 'Policy violation')
             ->assertSuccessful();
 
         expect(Mod::query()->find($mod->id))->toBeNull();
@@ -626,5 +627,112 @@ describe('mod version publishing functionality', function (): void {
 
         $version->refresh();
         expect($version->published_at)->toBeNull();
+    });
+});
+
+describe('mandatory moderation reason', function (): void {
+    it('rejects a staff mod action without a reason and leaves the mod unchanged', function (string $method): void {
+        $moderator = User::factory()->moderator()->create();
+        $disabled = $method === 'enable';
+        $mod = Mod::factory()->create(['disabled' => $disabled]);
+
+        Livewire::actingAs($moderator)
+            ->test('mod.action', [
+                'modId' => $mod->id,
+                'modName' => $mod->name,
+                'modFeatured' => false,
+                'modDisabled' => $disabled,
+                'modPublished' => true,
+            ])
+            ->set('moderationReason', '   ')
+            ->call($method)
+            ->assertHasErrors(['moderationReason' => 'required']);
+
+        expect($mod->fresh()->disabled)->toBe($disabled)
+            ->and(TrackingEvent::query()->where('visitable_id', $mod->id)->where('is_moderation_action', true)->exists())->toBeFalse();
+    })->with(['disable', 'enable']);
+
+    it('does not require a reason when staff act on their own mod', function (): void {
+        $admin = User::factory()->admin()->create();
+        $mod = Mod::factory()->create(['owner_id' => $admin->id, 'disabled' => false]);
+
+        Livewire::actingAs($admin)
+            ->test('mod.action', [
+                'modId' => $mod->id,
+                'modName' => $mod->name,
+                'modFeatured' => false,
+                'modDisabled' => false,
+                'modPublished' => true,
+            ])
+            ->call('disable')
+            ->assertHasNoErrors();
+
+        expect($mod->fresh()->disabled)->toBeTrue();
+    });
+
+    it('forbids a normal user before validating the reason', function (): void {
+        $user = User::factory()->create(['user_role_id' => null]);
+        $mod = Mod::factory()->create(['disabled' => false]);
+
+        Livewire::actingAs($user)
+            ->test('mod.action', [
+                'modId' => $mod->id,
+                'modName' => $mod->name,
+                'modFeatured' => false,
+                'modDisabled' => false,
+                'modPublished' => true,
+            ])
+            ->call('disable')
+            ->assertForbidden();
+    });
+
+    it('rejects a staff delete without a reason', function (): void {
+        SptVersion::factory()->create(['version' => '1.0.0']);
+        $mod = Mod::factory()->create();
+        ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '1.0.0']);
+        $admin = User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)
+            ->test('pages::mod.show', [
+                'modId' => $mod->id,
+                'slug' => $mod->slug,
+            ])
+            ->call('deleteMod', $mod->id, 'mod.show', '')
+            ->assertHasErrors(['reason' => 'required']);
+
+        expect(Mod::query()->find($mod->id))->not->toBeNull();
+    });
+});
+
+describe('moderation history link', function (): void {
+    it("links staff to the mod's moderation history", function (): void {
+        $mod = Mod::factory()->create();
+
+        Livewire::actingAs(User::factory()->moderator()->create())
+            ->test('mod.action', [
+                'modId' => $mod->id,
+                'modName' => $mod->name,
+                'modFeatured' => (bool) $mod->featured,
+                'modDisabled' => (bool) $mod->disabled,
+                'modPublished' => (bool) $mod->published_at,
+            ])
+            ->call('loadMenu')
+            ->assertSee(route('moderation-history', ['type' => 'mod', 'id' => $mod->id]));
+    });
+
+    it('does not link owners to moderation history', function (): void {
+        $owner = User::factory()->create();
+        $mod = Mod::factory()->create(['owner_id' => $owner->id]);
+
+        Livewire::actingAs($owner)
+            ->test('mod.action', [
+                'modId' => $mod->id,
+                'modName' => $mod->name,
+                'modFeatured' => (bool) $mod->featured,
+                'modDisabled' => (bool) $mod->disabled,
+                'modPublished' => (bool) $mod->published_at,
+            ])
+            ->call('loadMenu')
+            ->assertDontSee('Moderation History');
     });
 });

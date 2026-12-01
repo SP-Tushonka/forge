@@ -949,3 +949,21 @@ describe('search indexing', function (): void {
         $response->assertDontSee('noindex', false);
     });
 });
+
+describe('moderation history link', function (): void {
+    it("links staff to a user's moderation history", function (): void {
+        $user = User::factory()->create();
+
+        $this->actingAs(User::factory()->moderator()->create())
+            ->get(route('user.show', ['userId' => $user->id, 'slug' => $user->slug]))
+            ->assertSee(route('moderation-history', ['type' => 'user', 'id' => $user->id]));
+    });
+
+    it('does not show moderation history to regular users', function (): void {
+        $user = User::factory()->create();
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('user.show', ['userId' => $user->id, 'slug' => $user->slug]))
+            ->assertDontSee('Moderation History');
+    });
+});

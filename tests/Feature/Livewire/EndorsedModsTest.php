@@ -218,7 +218,7 @@ describe('moderation from the endorsed section', function (): void {
 
         Livewire::actingAs(User::factory()->admin()->create())
             ->test('endorsed-mods')
-            ->call('deleteMod', $mod->id);
+            ->call('deleteMod', $mod->id, '', 'Policy violation');
 
         expect(Mod::query()->find($mod->id))->toBeNull();
     });

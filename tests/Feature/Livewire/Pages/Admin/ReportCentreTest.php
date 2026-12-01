@@ -430,6 +430,7 @@ it('can open action modal', function (): void {
 
     Livewire::test('pages::admin.report-centre')
         ->call('openActionModal', $report->id, 'disable_mod')
+        ->set('actionNote', 'Reported content')
         ->assertSet('activeReportId', $report->id)
         ->assertSet('selectedAction', 'disable_mod')
         ->assertSet('showActionModal', true);
@@ -565,6 +566,7 @@ describe('Mod List reports', function (): void {
 
         Livewire::test('pages::admin.report-centre')
             ->call('openActionModal', $report->id, 'ban_user')
+            ->set('actionNote', 'Reported content')
             ->set('banDuration', '24_hours')
             ->set('resolveAfterAction', true)
             ->call('executeAction');
@@ -589,6 +591,7 @@ describe('Mod List reports', function (): void {
 
         Livewire::test('pages::admin.report-centre')
             ->call('openActionModal', $report->id, 'disable_mod_list')
+            ->set('actionNote', 'Reported content')
             ->set('resolveAfterAction', true)
             ->call('executeAction');
 
@@ -613,6 +616,7 @@ describe('Mod List reports', function (): void {
 
         Livewire::test('pages::admin.report-centre')
             ->call('openActionModal', $report->id, 'enable_mod_list')
+            ->set('actionNote', 'Reported content')
             ->call('executeAction');
 
         expect($modList->fresh()->disabled)->toBeFalse()
@@ -635,6 +639,7 @@ describe('Mod List reports', function (): void {
 
         Livewire::test('pages::admin.report-centre')
             ->call('openActionModal', $report->id, 'delete_mod_list')
+            ->set('actionNote', 'Reported content')
             ->call('executeAction');
 
         expect(ModList::query()->find($modList->id))->toBeNull()
@@ -674,6 +679,7 @@ describe('Mod List reports', function (): void {
         // Even if the action is forced, the policy refuses to delete a default list.
         Livewire::test('pages::admin.report-centre')
             ->call('openActionModal', $report->id, 'delete_mod_list')
+            ->set('actionNote', 'Reported content')
             ->call('executeAction')
             ->assertForbidden();
 
@@ -702,3 +708,28 @@ describe('Mod List reports', function (): void {
             ->assertSee('Content has been deleted');
     });
 });
+
+it('requires a reason for every report action', function (string $action): void {
+    $owner = User::factory()->create();
+    $mod = Mod::factory()->create(['owner_id' => $owner->id, 'disabled' => false]);
+
+    $report = Report::factory()->create([
+        'reporter_id' => User::factory()->create()->id,
+        'reportable_type' => Mod::class,
+        'reportable_id' => $mod->id,
+        'status' => ReportStatus::PENDING,
+        'assignee_id' => $this->adminUser->id,
+    ]);
+
+    $this->actingAs($this->adminUser);
+
+    Livewire::test('pages::admin.report-centre')
+        ->call('openActionModal', $report->id, $action)
+        ->set('actionNote', '   ')
+        ->call('executeAction')
+        ->assertHasErrors(['actionNote' => 'required']);
+
+    expect($mod->fresh()->disabled)->toBeFalse()
+        ->and($owner->fresh()->isBanned())->toBeFalse()
+        ->and($report->actions()->count())->toBe(0);
+})->with(['ban_user', 'disable_mod']);

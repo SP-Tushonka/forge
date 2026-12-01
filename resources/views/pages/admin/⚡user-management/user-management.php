@@ -67,6 +67,13 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
 
     public ?string $banExpiry = null;
 
+    public string $unbanReason = '';
+
+    /**
+     * Kept across toggles so several IPs can be actioned for the same reason.
+     */
+    public string $ipBanReason = '';
+
     /**
      * IP addresses data.
      *
@@ -174,6 +181,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
     public function showUnbanUser(int $userId): void
     {
         $this->selectedUserId = $userId;
+        $this->unbanReason = '';
         $this->showUnbanModal = true;
     }
 
@@ -182,6 +190,11 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
      */
     public function showUserIpAddresses(int $userId): void
     {
+        // Also called to refresh the open flyout after a toggle; only a fresh open starts with an empty reason.
+        if (! $this->showIpModal) {
+            $this->ipBanReason = '';
+        }
+
         $this->selectedUserId = $userId;
 
         // Get IP addresses from tracking events and bans
@@ -216,7 +229,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
     public function banUser(): void
     {
         $this->validate([
-            'banReason' => 'nullable|string|max:255',
+            'banReason' => 'required|string|max:255',
             'banDuration' => 'required|string|in:1_hour,24_hours,7_days,30_days,permanent',
         ]);
 
@@ -245,6 +258,8 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
      */
     public function unbanUser(): void
     {
+        $this->validate(['unbanReason' => 'required|string|max:1000']);
+
         $user = User::query()->findOrFail($this->selectedUserId);
         $staff = auth()->user();
 
@@ -253,7 +268,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         }
 
         try {
-            resolve(UnbanUser::class)->execute($staff, $user, null);
+            resolve(UnbanUser::class)->execute($staff, $user, $this->unbanReason);
         } catch (AuthorizationException) {
             Flux::toast(heading: 'Error', text: 'Cannot unban this user.', variant: 'danger');
             $this->closeUnbanModal();
@@ -277,6 +292,8 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
             return;
         }
 
+        $this->validate(['ipBanReason' => 'required|string|max:1000']);
+
         $existingBan = Ban::query()
             ->where('ip', $ip)
             ->whereNull('deleted_at')
@@ -288,7 +305,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         if ($existingBan) {
             // Unban IP
             $existingBan->delete();
-            Track::event(TrackingEventType::IP_UNBAN, additionalData: ['ip' => $ip]);
+            Track::eventSync(TrackingEventType::IP_UNBAN, additionalData: ['ip' => $ip, 'user_id' => $this->selectedUserId], isModerationAction: true, reason: $this->ipBanReason);
             Flux::toast(heading: 'IP Unbanned', text: sprintf('IP address %s has been unbanned.', $ip), variant: 'success');
         } else {
             // Ban IP with 1 month expiry
@@ -301,7 +318,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
                 'ip' => $ip,
                 'expired_at' => now()->addMonth(),
             ]);
-            Track::event(TrackingEventType::IP_BAN, additionalData: ['ip' => $ip]);
+            Track::eventSync(TrackingEventType::IP_BAN, additionalData: ['ip' => $ip, 'user_id' => $this->selectedUserId], isModerationAction: true, reason: $this->ipBanReason);
             Flux::toast(heading: 'IP Banned', text: sprintf('IP address %s has been banned for 1 month.', $ip), variant: 'success');
         }
 
@@ -330,6 +347,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
     {
         $this->showUnbanModal = false;
         $this->selectedUserId = null;
+        $this->unbanReason = '';
     }
 
     /**
@@ -340,6 +358,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         $this->showIpModal = false;
         $this->selectedUserId = null;
         $this->userIpAddresses = [];
+        $this->ipBanReason = '';
     }
 
     /**

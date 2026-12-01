@@ -10,6 +10,7 @@ use App\Models\Addon;
 use App\Models\AddonVersion;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 
 /** @phpstan-ignore trait.unused */
 trait ModeratesAddon
@@ -24,6 +25,10 @@ trait ModeratesAddon
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
         $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
+
+        if ($isModerationAction) {
+            Validator::make(['reason' => $reason], ['reason' => 'required|string|max:1000'])->validate();
+        }
 
         Track::eventSync(
             TrackingEventType::ADDON_DELETE,

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Enums\TrackingEventType;
 use App\Models\Mod;
+use App\Models\Report;
+use App\Models\ReportAction;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Livewire\Livewire;
@@ -217,4 +219,25 @@ it('paginates actions correctly', function (): void {
 
     expect($component->instance()->actions->count())->toBeLessThanOrEqual(25)
         ->and($component->instance()->actions->total())->toBe(30);
+});
+
+it('renders the target, reason and detach menu through the shared row', function (): void {
+    $mod = Mod::factory()->create(['name' => 'Shared Row Mod']);
+    $event = TrackingEvent::factory()->moderationAction()->create([
+        'event_name' => TrackingEventType::MOD_DISABLE->value,
+        'visitor_id' => $this->adminUser->id,
+        'visitable_type' => Mod::class,
+        'visitable_id' => $mod->id,
+        'reason' => 'Row reason',
+    ]);
+    $report = Report::factory()->create();
+    ReportAction::factory()->create(['report_id' => $report->id, 'tracking_event_id' => $event->id]);
+
+    $this->actingAs($this->adminUser);
+
+    Livewire::test('pages::admin.moderation-actions')
+        ->assertSee('Shared Row Mod')
+        ->assertSee('Row reason')
+        ->assertSee('Disabled mod')
+        ->assertSee('Detach from Report #'.$report->id);
 });

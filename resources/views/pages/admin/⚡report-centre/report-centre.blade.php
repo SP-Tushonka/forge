@@ -1048,7 +1048,8 @@
                         <div>
                             <flux:textarea
                                 wire:model="actionNote"
-                                label="{{ __('Reason (optional)') }}"
+                                label="{{ __('Reason') }}"
+                                badge="Required"
                                 placeholder="{{ $selectedAction === 'ban_user' ? __('Please provide a reason for this ban...') : __('Explain why you\'re taking this action...') }}"
                                 rows="3"
                             />

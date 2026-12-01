@@ -687,6 +687,7 @@ new class extends Component
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('softDelete', $comment);
+        $this->validate(['moderationReason' => 'required|string|max:1000']);
 
         $comment->update(['deleted_at' => now(), 'deleted_by' => Auth::id(), 'staff_moderated_at' => now()]);
 
@@ -839,6 +840,7 @@ new class extends Component
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('restore', $comment);
+        $this->validate(['moderationReason' => 'required|string|max:1000']);
 
         $comment->update(['deleted_at' => null, 'deleted_by' => null, 'staff_moderated_at' => now()]);
 
@@ -1072,6 +1074,7 @@ new class extends Component
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('hardDelete', $comment);
+        $this->validate(['moderationReason' => 'required|string|max:1000']);
 
         // If this is a root comment, delete all descendants.
         if ($comment->isRoot()) {

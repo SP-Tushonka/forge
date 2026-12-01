@@ -8,6 +8,8 @@ use App\Contracts\Trackable;
 use App\Enums\TrackingEventType;
 use Carbon\CarbonImmutable;
 use Database\Factories\TrackingEventFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -93,6 +95,30 @@ final class TrackingEvent extends Model
     public function getEventType(): ?TrackingEventType
     {
         return $this->event_name ? TrackingEventType::tryFrom($this->event_name) : null;
+    }
+
+    /**
+     * Moderation actions only, with what the moderation tables render. The row flag is checked as well as the name
+     * because some event types are only moderation when staff act on someone else's content.
+     *
+     * @param  Builder<$this>  $query
+     */
+    #[Scope]
+    protected function moderationLog(Builder $query): void
+    {
+        $query->whereIn('event_name', array_map(fn (TrackingEventType $type): string => $type->value, TrackingEventType::moderationActions()))
+            ->where('is_moderation_action', true)
+            ->with(['user', 'reports.reporter'])
+            ->with([
+                'visitable' => fn ($morphTo) => $morphTo->morphWith([ // @phpstan-ignore method.nonObject
+                    // @pest-ignore-type
+                    Mod::class => ['owner:id,name'],
+                    Addon::class => ['owner:id,name'],
+                    ModVersion::class => ['mod:id,name,slug,owner_id', 'mod.owner:id,name'],
+                    AddonVersion::class => ['addon:id,name,slug,owner_id', 'addon.owner:id,name'],
+                    Comment::class => ['user:id,name'],
+                ]),
+            ]);
     }
 
     /**

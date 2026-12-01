@@ -176,6 +176,7 @@ new class extends Component
         $mod = $this->mod;
 
         $this->authorize('disable', $mod);
+        $this->validateModerationReason();
 
         $mod->disabled = true;
         $mod->save();
@@ -206,6 +207,7 @@ new class extends Component
         $mod = $this->mod;
 
         $this->authorize('enable', $mod);
+        $this->validateModerationReason();
 
         $mod->disabled = false;
         $mod->save();

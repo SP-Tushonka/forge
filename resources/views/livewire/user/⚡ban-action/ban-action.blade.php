@@ -90,7 +90,8 @@
                 <div>
                     <flux:textarea
                         wire:model.live="reason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Please provide a reason for this ban...') }}"
                         rows="3"
                     />
@@ -187,6 +188,14 @@
                 <flux:text class="text-gray-300">
                     {{ __('Are you sure you want to unban this user? They will regain full access to the platform.') }}
                 </flux:text>
+
+                <flux:textarea
+                    wire:model="reason"
+                    label="{{ __('Reason') }}"
+                    badge="Required"
+                    placeholder="{{ __('Why is this ban being lifted?') }}"
+                    rows="3"
+                />
             </div>
 
             {{-- Footer Actions --}}

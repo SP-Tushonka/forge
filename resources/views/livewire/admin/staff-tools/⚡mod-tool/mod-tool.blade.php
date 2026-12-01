@@ -177,8 +177,9 @@
             <flux:textarea
                 wire:model="reason"
                 data-test="mod-tool-reason"
-                :label="__('Reason for this edit')"
-                :description="__('Recorded on the moderation log. Required.')"
+                :label="__('Reason')"
+                badge="Required"
+                :description="__('Recorded on the moderation log.')"
                 rows="2"
             />
 
@@ -239,8 +240,9 @@
 
             <flux:textarea
                 wire:model="ownershipReason"
-                :label="__('Reason for this ownership change')"
-                :description="__('Recorded on the moderation log and emailed to the affected users. Required.')"
+                :label="__('Reason')"
+                badge="Required"
+                :description="__('Recorded on the moderation log and emailed to the affected users.')"
                 rows="2"
             />
 

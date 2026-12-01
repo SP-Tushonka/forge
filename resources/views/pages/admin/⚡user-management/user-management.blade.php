@@ -520,7 +520,8 @@
                 <div>
                     <flux:textarea
                         wire:model.live="banReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Please provide a reason for this ban...') }}"
                         rows="3"
                     />
@@ -599,6 +600,14 @@
                 <flux:text class="text-gray-300">
                     {{ __('Are you sure you want to unban this user? They will regain full access to the platform.') }}
                 </flux:text>
+
+                <flux:textarea
+                    wire:model="unbanReason"
+                    label="{{ __('Reason') }}"
+                    badge="Required"
+                    placeholder="{{ __('Why is this ban being lifted?') }}"
+                    rows="3"
+                />
             </div>
 
             {{-- Footer Actions --}}
@@ -665,6 +674,14 @@
                             and should not be relied upon as a permanent solution.</p>
                     </flux:callout.text>
                 </flux:callout>
+
+                <flux:textarea
+                    wire:model="ipBanReason"
+                    label="{{ __('Reason') }}"
+                    badge="Required"
+                    description="{{ __('Recorded with each IP you ban or unban.') }}"
+                    rows="2"
+                />
 
                 @forelse($userIpAddresses as $ipData)
                     <div class="flex items-center justify-between rounded-lg border border-gray-700 p-4">
