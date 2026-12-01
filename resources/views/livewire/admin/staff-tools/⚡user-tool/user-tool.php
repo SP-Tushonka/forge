@@ -38,6 +38,9 @@ new class extends Component
     /** Mandatory justification, stored on the tracking event. */
     public string $reason = '';
 
+    /** Mandatory message sent to the user's Moderator chat, except for lockAccount. */
+    public string $userMessage = '';
+
     /** Only used by changeEmail. */
     public string $newEmail = '';
 
@@ -114,6 +117,7 @@ new class extends Component
         $this->pendingAction = $action;
         $this->showActionModal = true;
         $this->reason = '';
+        $this->userMessage = '';
         $this->newEmail = '';
         $this->recoverable = true;
         $this->resetErrorBag();
@@ -124,6 +128,7 @@ new class extends Component
         $this->showActionModal = false;
         $this->pendingAction = '';
         $this->reason = '';
+        $this->userMessage = '';
         $this->newEmail = '';
     }
 
@@ -138,6 +143,10 @@ new class extends Component
 
         $rules = ['reason' => 'required|string|max:1000'];
 
+        if ($this->pendingAction !== 'lockAccount') {
+            $rules['userMessage'] = 'required|string|max:1000';
+        }
+
         if ($this->pendingAction === 'changeEmail') {
             $rules['newEmail'] = 'required|email|max:255';
         }
@@ -146,15 +155,15 @@ new class extends Component
 
         try {
             match ($this->pendingAction) {
-                'changeEmail' => resolve(ChangeUserEmail::class)->execute($staff, $target, $this->newEmail, $this->reason),
-                'removeEmail' => resolve(RemoveUserEmail::class)->execute($staff, $target, $this->recoverable, $this->reason),
-                'sendPasswordReset' => resolve(SendUserPasswordReset::class)->execute($staff, $target, $this->reason),
-                'invalidatePassword' => resolve(InvalidateUserPassword::class)->execute($staff, $target, $this->reason),
-                'removeTwoFactor' => resolve(RemoveUserTwoFactor::class)->execute($staff, $target, $this->reason),
-                'unlinkDiscord' => resolve(UnlinkDiscordConnection::class)->execute($staff, $target, $this->reason),
+                'changeEmail' => resolve(ChangeUserEmail::class)->execute($staff, $target, $this->newEmail, $this->reason, $this->userMessage),
+                'removeEmail' => resolve(RemoveUserEmail::class)->execute($staff, $target, $this->recoverable, $this->reason, $this->userMessage),
+                'sendPasswordReset' => resolve(SendUserPasswordReset::class)->execute($staff, $target, $this->reason, $this->userMessage),
+                'invalidatePassword' => resolve(InvalidateUserPassword::class)->execute($staff, $target, $this->reason, $this->userMessage),
+                'removeTwoFactor' => resolve(RemoveUserTwoFactor::class)->execute($staff, $target, $this->reason, $this->userMessage),
+                'unlinkDiscord' => resolve(UnlinkDiscordConnection::class)->execute($staff, $target, $this->reason, $this->userMessage),
                 'lockAccount' => resolve(LockAccount::class)->execute($staff, $target, $this->recoverable, $this->reason),
-                'removeAvatar' => resolve(RemoveUserPhoto::class)->execute($staff, $target, UserImageType::ProfilePhoto, $this->reason),
-                'removeCover' => resolve(RemoveUserPhoto::class)->execute($staff, $target, UserImageType::CoverPhoto, $this->reason),
+                'removeAvatar' => resolve(RemoveUserPhoto::class)->execute($staff, $target, UserImageType::ProfilePhoto, $this->reason, $this->userMessage),
+                'removeCover' => resolve(RemoveUserPhoto::class)->execute($staff, $target, UserImageType::CoverPhoto, $this->reason, $this->userMessage),
                 default => throw StaffActionException::because('Unknown action.'),
             };
         } catch (StaffActionException $exception) {

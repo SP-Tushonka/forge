@@ -197,7 +197,7 @@ trait EditsMod
             'commentVersionColors' => 'required|array:'.implode(',', array_keys(VersionChange::defaultTagColors())),
             'commentVersionColors.*' => ['required', Rule::enum(VersionTagColor::class)],
             'authorIds' => 'array|max:10',
-            'authorIds.*' => ['exists:users,id', 'distinct', new NoBlockRelationship($mod->owner, $this->existingAuthorIds($mod))],
+            'authorIds.*' => [Rule::exists('users', 'id')->whereNull('system_key'), 'distinct', new NoBlockRelationship($mod->owner, $this->existingAuthorIds($mod))],
             'disableProfileBindingNotice' => 'boolean',
             'cheatNotice' => 'boolean',
             'addonsDisabled' => 'boolean',

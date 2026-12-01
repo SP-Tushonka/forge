@@ -278,6 +278,7 @@ describe('ownership panel', function (): void {
             ->test('admin.staff-tools.mod-tool', ['modId' => $mod->id])
             ->call('selectNewOwner', $next->id)
             ->set('ownershipReason', 'Original author asked us to')
+            ->set('ownershipUserMessage', 'Message')
             ->call('transferOwnership')
             ->assertHasNoErrors();
 
@@ -294,6 +295,7 @@ describe('ownership panel', function (): void {
         Livewire::actingAs($staff)
             ->test('admin.staff-tools.mod-tool', ['modId' => $mod->id])
             ->set('ownershipReason', 'Owner account was compromised')
+            ->set('ownershipUserMessage', 'Message')
             ->call('clearOwnership')
             ->assertHasNoErrors();
 
@@ -358,6 +360,7 @@ describe('ownership panel', function (): void {
             ->set('reason', 'Details reason that must not be used')
             ->call('selectNewOwner', $next->id)
             ->set('ownershipReason', 'Ownership reason')
+            ->set('ownershipUserMessage', 'Message')
             ->call('transferOwnership')
             ->assertHasNoErrors();
 
@@ -381,6 +384,7 @@ describe('ownership panel', function (): void {
             ->test('admin.staff-tools.mod-tool', ['modId' => $mod->id])
             ->call('selectNewOwner', $banned->id)
             ->set('ownershipReason', 'Trying anyway')
+            ->set('ownershipUserMessage', 'Message')
             ->call('transferOwnership')
             ->assertHasErrors('action');
 
@@ -469,7 +473,7 @@ describe('versions panel', function (): void {
 
         Livewire::actingAs($staff)
             ->test('admin.staff-tools.mod-tool', ['modId' => $mod->id])
-            ->call('deleteModVersion', $version->id, 'Malware in the archive')
+            ->call('deleteModVersion', $version->id, 'Malware in the archive', 'We removed version 2.0.0.')
             ->assertHasNoErrors();
 
         expect(ModVersion::query()->find($version->id))->toBeNull();

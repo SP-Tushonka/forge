@@ -232,6 +232,10 @@
                 rows="3"
             />
 
+            @if ($pendingAction !== 'lockAccount')
+                <x-moderation.user-message-field model="userMessage" />
+            @endif
+
             <div class="flex justify-end gap-2">
                 <flux:button
                     variant="ghost"
@@ -240,6 +244,8 @@
                 <flux:button
                     variant="danger"
                     wire:click="runAction"
+                    x-bind:disabled="!$wire.reason.trim() || ({{ $pendingAction !== 'lockAccount' ? 'true' : 'false' }} && !$wire
+                        .userMessage.trim())"
                 >{{ __('Run action') }}</flux:button>
             </div>
         </div>

@@ -257,6 +257,11 @@ Route::middleware('auth.banned')->group(function (): void {
             ->can('viewAny', Report::class)
             ->name('moderation-history');
 
+        Route::livewire('/moderator-chat/{conversationHash?}', 'pages::admin.moderator-chat')
+            ->where(['conversationHash' => '[a-zA-Z0-9]+'])
+            ->can('viewAny', Report::class)
+            ->name('moderator-chat');
+
         Route::livewire('/mod-claims', 'pages::admin.mod-claims')
             ->can('viewAny', ModClaim::class)
             ->name('mod-claims');

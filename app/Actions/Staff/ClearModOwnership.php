@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Actions\Staff;
 
-use App\Enums\ModOwnershipChange;
 use App\Enums\TrackingEventType;
 use App\Exceptions\StaffActionException;
 use App\Facades\Track;
 use App\Models\Mod;
 use App\Models\User;
-use App\Notifications\ModOwnershipChangedNotification;
+use App\Services\ModeratorChatService;
 use App\Support\StaffActionLimiter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
  */
 final class ClearModOwnership
 {
-    public function execute(User $staff, Mod $mod, bool $keepPreviousAsAuthor, string $reason): void
+    public function execute(User $staff, Mod $mod, bool $keepPreviousAsAuthor, string $reason, string $userMessage): void
     {
         Gate::forUser($staff)->authorize('manageOwnership', $mod);
 
@@ -49,7 +48,7 @@ final class ClearModOwnership
             }
         });
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::MOD_OWNERSHIP_CLEARED,
             $mod,
             ['previous_owner_id' => $previousOwner?->id],
@@ -57,12 +56,8 @@ final class ClearModOwnership
             reason: $reason,
         );
 
-        $previousOwner?->notify(new ModOwnershipChangedNotification(
-            ModOwnershipChange::Cleared,
-            $mod->name,
-            $mod->detail_url,
-            isNewOwner: false,
-            reason: $reason,
-        ));
+        if ($previousOwner instanceof User) {
+            resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $userMessage, collect([$previousOwner]));
+        }
     }
 }

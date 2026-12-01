@@ -170,7 +170,7 @@
             {{-- Footer Actions --}}
             <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                 <flux:button
-                    x-on:click="$wire.moderationReason = ''; $flux.modal('mod-action-unfeature-{{ $this->modId }}').close()"
+                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-unfeature-{{ $this->modId }}').close()"
                     variant="outline"
                     size="sm"
                 >
@@ -239,7 +239,7 @@
             {{-- Footer Actions --}}
             <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                 <flux:button
-                    x-on:click="$wire.moderationReason = ''; $flux.modal('mod-action-feature-{{ $this->modId }}').close()"
+                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-feature-{{ $this->modId }}').close()"
                     variant="outline"
                     size="sm"
                 >
@@ -302,12 +302,15 @@
                         rows="3"
                     />
                 @endif
+                @if ($this->showModerationUserMessage)
+                    <x-moderation.user-message-field model="moderationUserMessage" />
+                @endif
             </div>
 
             {{-- Footer Actions --}}
             <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                 <flux:button
-                    x-on:click="$wire.moderationReason = ''; $flux.modal('mod-action-disable-{{ $this->modId }}').close()"
+                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-disable-{{ $this->modId }}').close()"
                     variant="outline"
                     size="sm"
                 >
@@ -315,7 +318,9 @@
                 </flux:button>
                 <flux:button
                     x-on:click="$flux.modal('mod-action-disable-{{ $this->modId }}').close(); $wire.disable()"
-                    x-bind:disabled="{{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()"
+                    x-bind:disabled="({{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()) || (
+                        {{ $this->showModerationUserMessage ? 'true' : 'false' }} && !$wire.moderationUserMessage
+                        .trim())"
                     variant="primary"
                     size="sm"
                     icon="eye-slash"
@@ -371,12 +376,15 @@
                         rows="3"
                     />
                 @endif
+                @if ($this->showModerationUserMessage)
+                    <x-moderation.user-message-field model="moderationUserMessage" />
+                @endif
             </div>
 
             {{-- Footer Actions --}}
             <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                 <flux:button
-                    x-on:click="$wire.moderationReason = ''; $flux.modal('mod-action-enable-{{ $this->modId }}').close()"
+                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-enable-{{ $this->modId }}').close()"
                     variant="outline"
                     size="sm"
                 >
@@ -384,7 +392,9 @@
                 </flux:button>
                 <flux:button
                     x-on:click="$flux.modal('mod-action-enable-{{ $this->modId }}').close(); $wire.enable()"
-                    x-bind:disabled="{{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()"
+                    x-bind:disabled="({{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()) || (
+                        {{ $this->showModerationUserMessage ? 'true' : 'false' }} && !$wire.moderationUserMessage
+                        .trim())"
                     variant="primary"
                     size="sm"
                     icon="eye"
@@ -456,6 +466,9 @@
                         rows="3"
                     />
                 @endif
+                @if ($this->showModerationUserMessage)
+                    <x-moderation.user-message-field model="moderationUserMessage" />
+                @endif
             </div>
 
             {{-- Footer Actions --}}
@@ -472,15 +485,17 @@
 
                 <div class="flex gap-3">
                     <flux:button
-                        x-on:click="$wire.moderationReason = ''; $flux.modal('mod-action-delete-{{ $this->modId }}').close()"
+                        x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-delete-{{ $this->modId }}').close()"
                         variant="outline"
                         size="sm"
                     >
                         {{ __('Cancel') }}
                     </flux:button>
                     <flux:button
-                        x-on:click="$flux.modal('mod-action-delete-{{ $this->modId }}').close(); $wire.$parent.deleteMod({{ $this->modId }}, '{{ $routeName }}', $wire.moderationReason)"
-                        x-bind:disabled="{{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()"
+                        x-on:click="$flux.modal('mod-action-delete-{{ $this->modId }}').close(); $wire.$parent.deleteMod({{ $this->modId }}, '{{ $routeName }}', $wire.moderationReason, $wire.moderationUserMessage)"
+                        x-bind:disabled="({{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()) || (
+                            {{ $this->showModerationUserMessage ? 'true' : 'false' }} && !$wire.moderationUserMessage
+                            .trim())"
                         variant="primary"
                         size="sm"
                         icon="trash"
@@ -581,7 +596,7 @@
             {{-- Footer Actions --}}
             <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                 <flux:button
-                    x-on:click="$wire.moderationReason = ''; $flux.modal('mod-action-publish-{{ $this->modId }}').close()"
+                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-publish-{{ $this->modId }}').close()"
                     variant="outline"
                     size="sm"
                 >
@@ -648,7 +663,7 @@
             {{-- Footer Actions --}}
             <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                 <flux:button
-                    x-on:click="$wire.moderationReason = ''; $flux.modal('mod-action-unpublish-{{ $this->modId }}').close()"
+                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-unpublish-{{ $this->modId }}').close()"
                     variant="outline"
                     size="sm"
                 >

@@ -80,6 +80,10 @@ final class ConversationPolicy
      */
     public function sendMessage(User $user, Conversation $conversation): bool
     {
+        if ($conversation->isClosed()) {
+            return false;
+        }
+
         // Check if users have blocked each other
         $otherUser = $conversation->getOtherUser($user);
         if ($otherUser && $user->isBlockedMutually($otherUser)) {
@@ -89,6 +93,17 @@ final class ConversationPolicy
         // User can send messages if they are part of the conversation
         // (even if they can't see it yet - this allows the non-creator to send the first message)
         return $conversation->hasUser($user);
+    }
+
+    /**
+     * Determine whether a staff member can read and answer a Moderator chat as Moderator. Their own Moderator chats are
+     * excluded: those they read as the user.
+     */
+    public function moderate(User $user, Conversation $conversation): bool
+    {
+        return $conversation->isModeratorChat()
+            && $user->isModOrAdmin()
+            && ! $conversation->hasUser($user);
     }
 
     /**

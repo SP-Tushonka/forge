@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\Addon;
+use App\Services\ModeratorChatService;
 use App\Traits\Livewire\ModerationActionMenu;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -66,6 +67,11 @@ new class extends Component
     public string $moderationReason = '';
 
     /**
+     * The message the addon's authors receive from Moderator.
+     */
+    public string $moderationUserMessage = '';
+
+    /**
      * The route name of the current page on initialization of the component.
      */
     #[Locked]
@@ -110,6 +116,15 @@ new class extends Component
     }
 
     /**
+     * Staff acting on someone else's addon also write its authors a message, when it has any.
+     */
+    #[Computed]
+    public function showModerationUserMessage(): bool
+    {
+        return $this->showModerationReason && resolve(ModeratorChatService::class)->recipientsFor($this->addon)->isNotEmpty();
+    }
+
+    /**
      * Disables the addon.
      */
     public function disable(): void
@@ -118,6 +133,7 @@ new class extends Component
 
         $this->authorize('disable', $addon);
         $this->validateModerationReason();
+        $this->validateModerationUserMessage();
 
         $addon->disabled = true;
         $addon->save();
@@ -126,7 +142,11 @@ new class extends Component
         $user = Auth::user();
         $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
 
-        Track::eventSync(TrackingEventType::ADDON_DISABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        $event = Track::eventSync(TrackingEventType::ADDON_DISABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+
+        if ($this->showModerationUserMessage) {
+            resolve(ModeratorChatService::class)->postActionEntry($event, $addon, $this->moderationUserMessage);
+        }
 
         $this->addonDisabled = true;
         $this->clearPermissionCache(sprintf('addon.%d.permissions.%s', $this->addonId, (string) Auth::id()));
@@ -137,6 +157,7 @@ new class extends Component
         Flux::toast(heading: 'Addon Disabled', text: 'The addon has been successfully disabled.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -149,6 +170,7 @@ new class extends Component
 
         $this->authorize('enable', $addon);
         $this->validateModerationReason();
+        $this->validateModerationUserMessage();
 
         $addon->disabled = false;
         $addon->save();
@@ -157,7 +179,11 @@ new class extends Component
         $user = Auth::user();
         $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
 
-        Track::eventSync(TrackingEventType::ADDON_ENABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        $event = Track::eventSync(TrackingEventType::ADDON_ENABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+
+        if ($this->showModerationUserMessage) {
+            resolve(ModeratorChatService::class)->postActionEntry($event, $addon, $this->moderationUserMessage);
+        }
 
         $this->addonDisabled = false;
         $this->clearPermissionCache(sprintf('addon.%d.permissions.%s', $this->addonId, (string) Auth::id()));
@@ -168,6 +194,7 @@ new class extends Component
         Flux::toast(heading: 'Addon Enabled', text: 'The addon has been successfully enabled.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -200,6 +227,7 @@ new class extends Component
         Flux::toast(heading: 'Addon Published', text: 'The addon has been successfully published.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -230,6 +258,7 @@ new class extends Component
         Flux::toast(heading: 'Addon Unpublished', text: 'The addon has been successfully unpublished.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -261,6 +290,7 @@ new class extends Component
         Flux::toast(heading: 'Addon Attached', text: 'The addon has been successfully attached.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -292,6 +322,7 @@ new class extends Component
         Flux::toast(heading: 'Addon Detached', text: 'The addon has been successfully detached.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 };

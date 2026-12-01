@@ -258,6 +258,7 @@
 
     {{-- Hide Comment Modal --}}
     @if ($showSoftDeleteModal)
+        @php($asksUserMessage = $this->showModerationUserMessage($softDeletingCommentId))
         <flux:modal
             wire:model.self="showSoftDeleteModal"
             class="md:w-[500px] lg:w-[600px]"
@@ -297,12 +298,15 @@
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
+                    @if ($asksUserMessage)
+                        <x-moderation.user-message-field model="moderationUserMessage" />
+                    @endif
                 </div>
 
                 {{-- Footer Actions --}}
                 <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                     <flux:button
-                        x-on:click="$wire.showSoftDeleteModal = false; $wire.moderationReason = ''"
+                        x-on:click="$wire.showSoftDeleteModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
                         variant="outline"
                         size="sm"
                     >
@@ -310,6 +314,8 @@
                     </flux:button>
                     <flux:button
                         wire:click="softDeleteComment"
+                        x-bind:disabled="!$wire.moderationReason.trim() || ({{ $asksUserMessage ? 'true' : 'false' }} && !$wire
+                            .moderationUserMessage.trim())"
                         variant="primary"
                         size="sm"
                         icon="eye-slash"
@@ -440,6 +446,7 @@
 
     {{-- Permanently Remove Comment Modal --}}
     @if ($showHardDeleteModal)
+        @php($asksUserMessage = $this->showModerationUserMessage($hardDeletingCommentId))
         <flux:modal
             wire:model.self="showHardDeleteModal"
             class="md:w-[500px] lg:w-[600px]"
@@ -502,6 +509,9 @@
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
+                    @if ($asksUserMessage)
+                        <x-moderation.user-message-field model="moderationUserMessage" />
+                    @endif
                 </div>
 
                 {{-- Footer Actions --}}
@@ -518,7 +528,7 @@
 
                     <div class="flex gap-3">
                         <flux:button
-                            x-on:click="$wire.showHardDeleteModal = false; $wire.moderationReason = ''"
+                            x-on:click="$wire.showHardDeleteModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
                             variant="outline"
                             size="sm"
                         >
@@ -526,6 +536,8 @@
                         </flux:button>
                         <flux:button
                             wire:click="hardDeleteComment"
+                            x-bind:disabled="!$wire.moderationReason.trim() || ({{ $asksUserMessage ? 'true' : 'false' }} && !$wire
+                                .moderationUserMessage.trim())"
                             variant="primary"
                             size="sm"
                             icon="trash"
@@ -584,7 +596,7 @@
                 {{-- Footer Actions --}}
                 <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                     <flux:button
-                        x-on:click="$wire.showPinModal = false; $wire.moderationReason = ''"
+                        x-on:click="$wire.showPinModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
                         variant="outline"
                         size="sm"
                     >
@@ -650,7 +662,7 @@
                 {{-- Footer Actions --}}
                 <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                     <flux:button
-                        x-on:click="$wire.showUnpinModal = false; $wire.moderationReason = ''"
+                        x-on:click="$wire.showUnpinModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
                         variant="outline"
                         size="sm"
                     >
@@ -727,6 +739,7 @@
 
     {{-- Mark as Spam Modal --}}
     @if ($showMarkAsSpamModal)
+        @php($asksUserMessage = $this->showModerationUserMessage($spamActionCommentId))
         <flux:modal
             wire:model.self="showMarkAsSpamModal"
             class="md:w-[500px] lg:w-[600px]"
@@ -761,16 +774,20 @@
 
                     <flux:textarea
                         wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
+                    @if ($asksUserMessage)
+                        <x-moderation.user-message-field model="moderationUserMessage" />
+                    @endif
                 </div>
 
                 {{-- Footer Actions --}}
                 <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                     <flux:button
-                        x-on:click="$wire.showMarkAsSpamModal = false; $wire.moderationReason = ''"
+                        x-on:click="$wire.showMarkAsSpamModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
                         variant="outline"
                         size="sm"
                     >
@@ -778,6 +795,8 @@
                     </flux:button>
                     <flux:button
                         wire:click="markCommentAsSpam"
+                        x-bind:disabled="!$wire.moderationReason.trim() || ({{ $asksUserMessage ? 'true' : 'false' }} && !$wire
+                            .moderationUserMessage.trim())"
                         variant="primary"
                         size="sm"
                         icon="shield-exclamation"
@@ -835,7 +854,7 @@
                 {{-- Footer Actions --}}
                 <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                     <flux:button
-                        x-on:click="$wire.showMarkAsCleanModal = false; $wire.moderationReason = ''"
+                        x-on:click="$wire.showMarkAsCleanModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
                         variant="outline"
                         size="sm"
                     >
@@ -915,6 +934,7 @@
 
     {{-- Restore Comment Modal --}}
     @if ($showRestoreModal)
+        @php($asksUserMessage = $this->showModerationUserMessage($restoringCommentId))
         <flux:modal
             wire:model.self="showRestoreModal"
             class="md:w-[500px] lg:w-[600px]"
@@ -954,12 +974,15 @@
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
+                    @if ($asksUserMessage)
+                        <x-moderation.user-message-field model="moderationUserMessage" />
+                    @endif
                 </div>
 
                 {{-- Footer Actions --}}
                 <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
                     <flux:button
-                        x-on:click="$wire.showRestoreModal = false; $wire.moderationReason = ''"
+                        x-on:click="$wire.showRestoreModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
                         variant="outline"
                         size="sm"
                     >
@@ -967,6 +990,8 @@
                     </flux:button>
                     <flux:button
                         wire:click="restoreComment"
+                        x-bind:disabled="!$wire.moderationReason.trim() || ({{ $asksUserMessage ? 'true' : 'false' }} && !$wire
+                            .moderationUserMessage.trim())"
                         variant="primary"
                         size="sm"
                         icon="arrow-path"

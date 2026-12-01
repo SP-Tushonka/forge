@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Override;
 
@@ -50,6 +51,7 @@ use Override;
  * @property Model|null $visitable
  * @property User|null $user
  * @property-read Collection<int, Report> $reports
+ * @property-read Collection<int, Message> $moderatorMessages
  */
 final class TrackingEvent extends Model
 {
@@ -90,6 +92,16 @@ final class TrackingEvent extends Model
     }
 
     /**
+     * Get the Moderator chat entries this action posted, one per recipient.
+     *
+     * @return HasMany<Message, $this>
+     */
+    public function moderatorMessages(): HasMany
+    {
+        return $this->hasMany(Message::class);
+    }
+
+    /**
      * Get the TrackingEventType enum instance for this event.
      */
     public function getEventType(): ?TrackingEventType
@@ -108,7 +120,14 @@ final class TrackingEvent extends Model
     {
         $query->whereIn('event_name', array_map(fn (TrackingEventType $type): string => $type->value, TrackingEventType::moderationActions()))
             ->where('is_moderation_action', true)
-            ->with(['user', 'reports.reporter'])
+            ->with([
+                'user',
+                'reports.reporter',
+                'moderatorMessages:id,conversation_id,tracking_event_id',
+                'moderatorMessages.conversation:id,hash_id,user1_id,user2_id,moderator_chat_number',
+                'moderatorMessages.conversation.user1:id,name,system_key',
+                'moderatorMessages.conversation.user2:id,name,system_key',
+            ])
             ->with([
                 'visitable' => fn ($morphTo) => $morphTo->morphWith([ // @phpstan-ignore method.nonObject
                     // @pest-ignore-type

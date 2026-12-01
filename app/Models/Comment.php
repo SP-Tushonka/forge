@@ -298,11 +298,10 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
             return sprintf("Comment on %s's profile", $commentable->name);
         }
 
-        if (method_exists($commentable, 'name') && property_exists($commentable, 'name') && is_string($commentable->name) && $commentable->name !== '') {
-            return 'Comment on '.$commentable->name;
-        }
+        // Read without ->name: issues and lists have no name, and strict mode throws on a missing attribute.
+        $name = $commentable instanceof Model ? $commentable->getAttributeValue('name') : null;
 
-        return 'Comment';
+        return is_string($name) && $name !== '' ? 'Comment on '.$name : 'Comment';
     }
 
     /**

@@ -2669,6 +2669,7 @@ describe('Deletion', function (): void {
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
                 ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -2695,6 +2696,7 @@ describe('Deletion', function (): void {
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
                 ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -2743,6 +2745,7 @@ describe('Deletion', function (): void {
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmSoftDeleteComment', $comment->id)
                 ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('softDeleteComment')
                 ->assertSuccessful();
 
@@ -2930,6 +2933,7 @@ describe('Deletion', function (): void {
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
                 ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -3106,6 +3110,7 @@ describe('Deletion', function (): void {
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
                 ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -3350,6 +3355,23 @@ describe('Display', function (): void {
         Livewire::test('comment-component', ['commentable' => $mod])
             ->assertSee('This is the root comment.')
             ->assertSee('reply', false);
+    });
+
+    // Authors load with a column list that omits system_key, and a photo-less avatar checks for the moderator account.
+    it('renders a thread whose author has no profile photo', function (): void {
+        $author = User::factory()->create(['profile_photo_path' => null]);
+        $list = ModList::factory()->public()->create();
+
+        Comment::factory()->create([
+            'commentable_type' => $list->getMorphClass(),
+            'commentable_id' => $list->id,
+            'user_id' => $author->id,
+            'body' => 'A comment from an author without a photo.',
+        ]);
+
+        $this->get($list->detailUrl())
+            ->assertOk()
+            ->assertSeeText('A comment from an author without a photo.');
     });
 });
 
@@ -4378,6 +4400,8 @@ describe('SpamRibbon', function (): void {
         $this->actingAs($moderator);
 
         Livewire::test('comment-component', ['commentable' => $mod])
+            ->set('moderationReason', 'Advertising')
+            ->set('moderationUserMessage', 'Please keep comments on topic.')
             ->call('markCommentAsSpam', $comment->id)
             ->assertDispatched('comment-updated', $comment->id, spam: true);
 
@@ -4426,6 +4450,7 @@ describe('SpamRibbon', function (): void {
 
         Livewire::test('comment-component', ['commentable' => $mod])
             ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please keep comments on topic.')
             ->call('softDeleteComment', $comment->id)
             ->assertDispatched('comment-updated', $comment->id, deleted: true);
 
@@ -4449,6 +4474,7 @@ describe('SpamRibbon', function (): void {
 
         Livewire::test('comment-component', ['commentable' => $mod])
             ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please keep comments on topic.')
             ->call('restoreComment', $comment->id)
             ->assertDispatched('comment-updated', $comment->id, deleted: false);
 

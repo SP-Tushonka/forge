@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\Mod;
+use App\Services\ModeratorChatService;
 use App\Traits\Livewire\ModerationActionMenu;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -66,6 +67,11 @@ new class extends Component
     public string $moderationReason = '';
 
     /**
+     * The message the mod's authors receive from Moderator.
+     */
+    public string $moderationUserMessage = '';
+
+    /**
      * The route name of the current page on initialization of the component.
      */
     #[Locked]
@@ -118,6 +124,15 @@ new class extends Component
     }
 
     /**
+     * Staff acting on someone else's mod also write its authors a message, when it has any.
+     */
+    #[Computed]
+    public function showModerationUserMessage(): bool
+    {
+        return $this->showModerationReason && resolve(ModeratorChatService::class)->recipientsFor($this->mod)->isNotEmpty();
+    }
+
+    /**
      * Features the mod.
      */
     public function feature(): void
@@ -139,6 +154,7 @@ new class extends Component
         Flux::toast(heading: 'Mod Featured', text: 'The mod has been successfully featured.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -165,6 +181,7 @@ new class extends Component
         Flux::toast(heading: 'Mod Unfeatured', text: 'The mod has been successfully unfeatured.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -177,6 +194,7 @@ new class extends Component
 
         $this->authorize('disable', $mod);
         $this->validateModerationReason();
+        $this->validateModerationUserMessage();
 
         $mod->disabled = true;
         $mod->save();
@@ -185,7 +203,11 @@ new class extends Component
         $user = Auth::user();
         $isModerationAction = $user && ! $mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
 
-        Track::eventSync(TrackingEventType::MOD_DISABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        $event = Track::eventSync(TrackingEventType::MOD_DISABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+
+        if ($this->showModerationUserMessage) {
+            resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $this->moderationUserMessage);
+        }
 
         $this->modDisabled = true;
         $this->clearPermissionCache(sprintf('mod.%d.permissions.%s', $this->modId, (string) Auth::id()));
@@ -196,6 +218,7 @@ new class extends Component
         Flux::toast(heading: 'Mod Disabled', text: 'The mod has been successfully disabled.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -208,6 +231,7 @@ new class extends Component
 
         $this->authorize('enable', $mod);
         $this->validateModerationReason();
+        $this->validateModerationUserMessage();
 
         $mod->disabled = false;
         $mod->save();
@@ -216,7 +240,11 @@ new class extends Component
         $user = Auth::user();
         $isModerationAction = $user && ! $mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
 
-        Track::eventSync(TrackingEventType::MOD_ENABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        $event = Track::eventSync(TrackingEventType::MOD_ENABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+
+        if ($this->showModerationUserMessage) {
+            resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $this->moderationUserMessage);
+        }
 
         $this->modDisabled = false;
         $this->clearPermissionCache(sprintf('mod.%d.permissions.%s', $this->modId, (string) Auth::id()));
@@ -227,6 +255,7 @@ new class extends Component
         Flux::toast(heading: 'Mod Enabled', text: 'The mod has been successfully enabled.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -259,6 +288,7 @@ new class extends Component
         Flux::toast(heading: 'Mod Published', text: 'The mod has been successfully published.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 
@@ -289,6 +319,7 @@ new class extends Component
         Flux::toast(heading: 'Mod Unpublished', text: 'The mod has been successfully unpublished.', variant: 'success');
 
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
         $this->menuOpen = false;
     }
 };

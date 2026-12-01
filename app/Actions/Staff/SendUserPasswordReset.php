@@ -8,6 +8,7 @@ use App\Enums\TrackingEventType;
 use App\Exceptions\StaffActionException;
 use App\Facades\Track;
 use App\Models\User;
+use App\Services\ModeratorChatService;
 use App\Support\StaffActionLimiter;
 use App\Support\UndeliverableAddress;
 use Illuminate\Support\Facades\Gate;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Password;
 
 final class SendUserPasswordReset
 {
-    public function execute(User $staff, User $target, string $reason): void
+    public function execute(User $staff, User $target, string $reason, string $userMessage): void
     {
         Gate::forUser($staff)->authorize('sendPasswordReset', $target);
 
@@ -45,11 +46,13 @@ final class SendUserPasswordReset
             });
         }
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::USER_PASSWORD_RESET_SENT,
             $target,
             isModerationAction: true,
             reason: $reason,
         );
+
+        resolve(ModeratorChatService::class)->postActionEntry($event, $target, $userMessage);
     }
 }

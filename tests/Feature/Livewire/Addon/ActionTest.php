@@ -94,7 +94,7 @@ describe('addon deletion from addon detail page', function (): void {
                 'addonId' => $addon->id,
                 'slug' => $addon->slug,
             ])
-            ->call('deleteAddon', $addon, 'addon.show', 'Policy violation');
+            ->call('deleteAddon', $addon, 'addon.show', 'Policy violation', 'Your addon was removed.');
 
         expect(Addon::query()->find($addon->id))->toBeNull();
     });
@@ -149,7 +149,7 @@ describe('addon deletion from mod show page', function (): void {
                 'modId' => $mod->id,
                 'slug' => $mod->slug,
             ])
-            ->call('deleteAddon', $addon, '', 'Policy violation');
+            ->call('deleteAddon', $addon, '', 'Policy violation', 'Your addon was removed.');
 
         expect(Addon::query()->find($addon->id))->toBeNull();
     });
@@ -380,6 +380,7 @@ describe('enable/disable', function (): void {
         Livewire::actingAs($user)
             ->test('addon.action', getAddonActionProps($addon))
             ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please fix the listing.')
             ->call('disable')
             ->assertSet('addonDisabled', true);
 
@@ -395,6 +396,7 @@ describe('enable/disable', function (): void {
         Livewire::actingAs($user)
             ->test('addon.action', getAddonActionProps($addon))
             ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please fix the listing.')
             ->call('enable')
             ->assertSet('addonDisabled', false);
 
@@ -422,6 +424,7 @@ describe('enable/disable', function (): void {
         Livewire::actingAs($user)
             ->test('addon.action', getAddonActionProps($addon))
             ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please fix the listing.')
             ->call('disable')
             ->assertSet('addonDisabled', true);
 
@@ -432,6 +435,7 @@ describe('enable/disable', function (): void {
         Livewire::actingAs($user)
             ->test('addon.action', getAddonActionProps($addon))
             ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please fix the listing.')
             ->call('enable')
             ->assertSet('addonDisabled', false);
 

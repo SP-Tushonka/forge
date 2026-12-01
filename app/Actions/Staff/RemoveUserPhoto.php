@@ -4,19 +4,18 @@ declare(strict_types=1);
 
 namespace App\Actions\Staff;
 
-use App\Enums\StaffActionType;
 use App\Enums\TrackingEventType;
 use App\Enums\UserImageType;
 use App\Exceptions\StaffActionException;
 use App\Facades\Track;
 use App\Models\User;
-use App\Notifications\StaffAccountActionNotification;
+use App\Services\ModeratorChatService;
 use App\Support\StaffActionLimiter;
 use Illuminate\Support\Facades\Gate;
 
 final class RemoveUserPhoto
 {
-    public function execute(User $staff, User $target, UserImageType $image, string $reason): void
+    public function execute(User $staff, User $target, UserImageType $image, string $reason, string $userMessage): void
     {
         Gate::forUser($staff)->authorize('removePhotos', $target);
 
@@ -31,7 +30,7 @@ final class RemoveUserPhoto
             UserImageType::CoverPhoto => $target->deleteCoverPhoto(),
         };
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::USER_PHOTO_REMOVE,
             $target,
             ['image' => $image->value],
@@ -39,6 +38,6 @@ final class RemoveUserPhoto
             reason: $reason,
         );
 
-        $target->notify(new StaffAccountActionNotification(StaffActionType::PhotoRemoved, $reason));
+        resolve(ModeratorChatService::class)->postActionEntry($event, $target, $userMessage);
     }
 }

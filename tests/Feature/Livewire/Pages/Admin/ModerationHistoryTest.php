@@ -11,6 +11,7 @@ use App\Models\ModList;
 use App\Models\ModVersion;
 use App\Models\TrackingEvent;
 use App\Models\User;
+use App\Services\ModeratorChatService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Features\SupportTesting\Testable;
@@ -185,6 +186,31 @@ it('shows the hide filter only on user history', function (): void {
 
 it('shows the empty state', function (): void {
     historyFor('mod', Mod::factory()->create()->id)->assertSee('No moderation actions for this mod.');
+});
+
+it("links a row to each recipient's chat", function (): void {
+    $mod = Mod::factory()->create();
+    $coAuthor = User::factory()->create();
+    $mod->additionalAuthors()->attach($coAuthor);
+    $event = historyEvent(TrackingEventType::MOD_DISABLE, $mod);
+
+    $messages = app(ModeratorChatService::class)->postActionEntry($event, $mod, 'msg');
+    expect($messages)->toHaveCount(2);
+
+    $component = historyFor('mod', $mod->id);
+
+    foreach ($messages as $message) {
+        $chat = $message->conversation;
+        $component->assertSeeHtml('href="'.route('moderator-chat', $chat->hash_id).'"')
+            ->assertSee('Chat with '.$chat->moderatorChatUser()->name);
+    }
+});
+
+it('shows no chat link on rows without chats', function (): void {
+    $mod = Mod::factory()->create();
+    historyEvent(TrackingEventType::MOD_DISABLE, $mod);
+
+    historyFor('mod', $mod->id)->assertDontSee('Chat with');
 });
 
 it("credits an issue ban to the banned user, not the mod's owner", function (): void {

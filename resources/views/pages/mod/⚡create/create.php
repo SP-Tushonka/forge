@@ -396,7 +396,7 @@ new #[Layout('layouts::base')] class extends Component
             'allowedIssueTypes.*' => [Rule::enum(ModIssueType::class)],
             'subscribeToComments' => 'boolean',
             'authorIds' => 'array|max:10',
-            'authorIds.*' => ['exists:users,id', 'distinct', new NoBlockRelationship(auth()->user())],
+            'authorIds.*' => [Rule::exists('users', 'id')->whereNull('system_key'), 'distinct', new NoBlockRelationship(auth()->user())],
             'disableProfileBindingNotice' => 'boolean',
             'cheatNotice' => 'boolean',
         ];

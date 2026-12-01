@@ -45,7 +45,7 @@ describe('version deletion from addon detail page', function (): void {
                 'addonId' => $addon->id,
                 'slug' => $addon->slug,
             ])
-            ->call('deleteAddonVersion', $version);
+            ->call('deleteAddonVersion', $version, 'Broken download link', 'Please upload a working build.');
 
         expect(AddonVersion::query()->find($version->id))->toBeNull();
     });

@@ -80,8 +80,7 @@
                                     @if ($claim->status === \App\Enums\ModClaimStatus::Pending)
                                         <div class="flex justify-end gap-2">
                                             <flux:button
-                                                wire:click="approve({{ $claim->id }})"
-                                                wire:confirm="{{ __('Assign this mod to the claimant?') }}"
+                                                wire:click="confirm({{ $claim->id }}, 'approve')"
                                                 variant="primary"
                                                 size="sm"
                                                 icon="check"
@@ -90,8 +89,7 @@
                                                 {{ __('Approve') }}
                                             </flux:button>
                                             <flux:button
-                                                wire:click="reject({{ $claim->id }})"
-                                                wire:confirm="{{ __('Reject this claim?') }}"
+                                                wire:click="confirm({{ $claim->id }}, 'reject')"
                                                 variant="danger"
                                                 size="sm"
                                                 icon="x-mark"
@@ -124,4 +122,37 @@
             @endif
         </div>
     </div>
+
+    <flux:modal
+        wire:model.self="showDecisionModal"
+        class="md:w-[500px]"
+    >
+        <div class="flex flex-col gap-4">
+            <flux:heading size="lg">
+                {{ $pendingDecision === 'approve' ? __('Assign this mod to the claimant?') : __('Reject this claim?') }}
+            </flux:heading>
+
+            <flux:textarea
+                wire:model="claimReason"
+                label="{{ __('Reason') }}"
+                badge="Required"
+                rows="3"
+            />
+
+            <x-moderation.user-message-field model="claimUserMessage" />
+
+            <div class="flex justify-end gap-2">
+                <flux:button
+                    variant="ghost"
+                    wire:click="cancel"
+                >{{ __('Cancel') }}</flux:button>
+                <flux:button
+                    wire:click="decide"
+                    x-bind:disabled="!$wire.claimReason.trim() || !$wire.claimUserMessage.trim()"
+                    variant="{{ $pendingDecision === 'approve' ? 'primary' : 'danger' }}"
+                    data-test="claim-decide"
+                >{{ __('Confirm') }}</flux:button>
+            </div>
+        </div>
+    </flux:modal>
 </div>

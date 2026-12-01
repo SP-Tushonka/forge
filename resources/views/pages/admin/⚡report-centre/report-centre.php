@@ -15,14 +15,17 @@ use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Notifications\ReportSubmittedNotification;
 use App\Notifications\UserBannedNotification;
+use App\Services\ModeratorChatService;
 use App\Services\ReportActionService;
 use Carbon\CarbonInterface;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Pagination\LengthAwarePaginator as BaseLengthAwarePaginator;
+use Illuminate\Support\Collection as SupportCollection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Session;
@@ -54,6 +57,9 @@ new #[Layout('layouts::base')] class extends Component
     /** Moderator's reason for the action */
     #[Validate('required|string|max:1000')]
     public string $actionNote = '';
+
+    /** The message the content's authors receive from Moderator */
+    public string $actionUserMessage = '';
 
     /** Whether the action modal is visible */
     public bool $showActionModal = false;
@@ -162,6 +168,17 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
+     * Whether the action modal asks for a User Message.
+     */
+    #[Computed]
+    public function showActionUserMessage(): bool
+    {
+        $report = $this->activeReportId === 0 ? null : Report::query()->with('reportable')->find($this->activeReportId);
+
+        return $report instanceof Report && $this->actionMessageRecipients($report)->isNotEmpty();
+    }
+
+    /**
      * Assign the report to the current user.
      */
     public function pickUp(int $reportId): void
@@ -198,6 +215,7 @@ new #[Layout('layouts::base')] class extends Component
         $this->activeReportId = $reportId;
         $this->selectedAction = $action;
         $this->actionNote = '';
+        $this->actionUserMessage = '';
         $this->banDuration = '24_hours';
         $this->resolveAfterAction = false;
         $this->showActionModal = true;
@@ -262,9 +280,19 @@ new #[Layout('layouts::base')] class extends Component
         $report = Report::query()->with('reportable')->findOrFail($this->activeReportId);
         $this->authorize('update', $report);
 
-        $this->validate();
+        // Captured before the action, which may delete the content
+        $recipients = $this->actionMessageRecipients($report);
 
-        match ($this->selectedAction) {
+        /** @var array<string, mixed> $rules */
+        $rules = $this->getRules();
+
+        if ($recipients->isNotEmpty()) {
+            $rules['actionUserMessage'] = 'required|string|max:1000';
+        }
+
+        $this->validate($rules);
+
+        $reportAction = match ($this->selectedAction) {
             'ban_user' => $this->executeBanUser($report),
             'unban_user' => $this->executeUnbanUser($report),
             'disable_mod' => $this->executeDisableMod($report),
@@ -279,8 +307,13 @@ new #[Layout('layouts::base')] class extends Component
             default => null,
         };
 
+        // Posted after the action's transaction has committed
+        if ($reportAction instanceof ReportAction && $recipients->isNotEmpty()) {
+            resolve(ModeratorChatService::class)->postActionEntry($reportAction->trackingEvent, $report->reportable, $this->actionUserMessage, $recipients);
+        }
+
         $this->showActionModal = false;
-        $this->reset(['activeReportId', 'actionNote', 'selectedAction', 'banDuration', 'resolveAfterAction']);
+        $this->reset(['activeReportId', 'actionNote', 'actionUserMessage', 'selectedAction', 'banDuration', 'resolveAfterAction']);
 
         Flux::toast(text: 'Action taken and linked to report.');
         $this->dispatch('$refresh');
@@ -341,14 +374,14 @@ new #[Layout('layouts::base')] class extends Component
     /**
      * Execute a user ban action.
      */
-    private function executeBanUser(Report $report): void
+    private function executeBanUser(Report $report): ReportAction
     {
         $user = $this->getUserToBan($report);
         $this->authorize('ban', $user);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(
+        return $service->takeAction(
             report: $report,
             eventType: TrackingEventType::USER_BAN,
             trackable: $user,
@@ -377,14 +410,14 @@ new #[Layout('layouts::base')] class extends Component
     /**
      * Execute a user unban action.
      */
-    private function executeUnbanUser(Report $report): void
+    private function executeUnbanUser(Report $report): ReportAction
     {
         $user = $this->getUserToBan($report);
         $this->authorize('unban', $user);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(
+        return $service->takeAction(
             report: $report,
             eventType: TrackingEventType::USER_UNBAN,
             trackable: $user,
@@ -402,109 +435,109 @@ new #[Layout('layouts::base')] class extends Component
     /**
      * Execute a mod disable action.
      */
-    private function executeDisableMod(Report $report): void
+    private function executeDisableMod(Report $report): ?ReportAction
     {
         $mod = $report->reportable;
 
         if (! $mod instanceof Mod) {
-            return;
+            return null;
         }
 
         $this->authorize('disable', $mod);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(report: $report, eventType: TrackingEventType::MOD_DISABLE, trackable: $mod, actionCallback: fn () => $mod->update(['disabled' => true]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+        return $service->takeAction(report: $report, eventType: TrackingEventType::MOD_DISABLE, trackable: $mod, actionCallback: fn () => $mod->update(['disabled' => true]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
     }
 
     /**
      * Execute an addon disable action.
      */
-    private function executeDisableAddon(Report $report): void
+    private function executeDisableAddon(Report $report): ?ReportAction
     {
         $addon = $report->reportable;
 
         if (! $addon instanceof Addon) {
-            return;
+            return null;
         }
 
         $this->authorize('disable', $addon);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(report: $report, eventType: TrackingEventType::ADDON_DISABLE, trackable: $addon, actionCallback: fn () => $addon->update(['disabled' => true]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+        return $service->takeAction(report: $report, eventType: TrackingEventType::ADDON_DISABLE, trackable: $addon, actionCallback: fn () => $addon->update(['disabled' => true]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
     }
 
     /**
      * Execute a mod enable action.
      */
-    private function executeEnableMod(Report $report): void
+    private function executeEnableMod(Report $report): ?ReportAction
     {
         $mod = $report->reportable;
 
         if (! $mod instanceof Mod) {
-            return;
+            return null;
         }
 
         $this->authorize('disable', $mod);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(report: $report, eventType: TrackingEventType::MOD_ENABLE, trackable: $mod, actionCallback: fn () => $mod->update(['disabled' => false]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+        return $service->takeAction(report: $report, eventType: TrackingEventType::MOD_ENABLE, trackable: $mod, actionCallback: fn () => $mod->update(['disabled' => false]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
     }
 
     /**
      * Execute an addon enable action.
      */
-    private function executeEnableAddon(Report $report): void
+    private function executeEnableAddon(Report $report): ?ReportAction
     {
         $addon = $report->reportable;
 
         if (! $addon instanceof Addon) {
-            return;
+            return null;
         }
 
         $this->authorize('disable', $addon);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(report: $report, eventType: TrackingEventType::ADDON_ENABLE, trackable: $addon, actionCallback: fn () => $addon->update(['disabled' => false]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+        return $service->takeAction(report: $report, eventType: TrackingEventType::ADDON_ENABLE, trackable: $addon, actionCallback: fn () => $addon->update(['disabled' => false]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
     }
 
     /**
      * Execute a mod list disable action.
      */
-    private function executeDisableModList(Report $report): void
+    private function executeDisableModList(Report $report): ?ReportAction
     {
         $modList = $report->reportable;
 
         if (! $modList instanceof ModList) {
-            return;
+            return null;
         }
 
         $this->authorize('disable', $modList);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(report: $report, eventType: TrackingEventType::MOD_LIST_DISABLE, trackable: $modList, actionCallback: fn () => $modList->update(['disabled' => true]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+        return $service->takeAction(report: $report, eventType: TrackingEventType::MOD_LIST_DISABLE, trackable: $modList, actionCallback: fn () => $modList->update(['disabled' => true]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
     }
 
     /**
      * Execute a mod list enable action.
      */
-    private function executeEnableModList(Report $report): void
+    private function executeEnableModList(Report $report): ?ReportAction
     {
         $modList = $report->reportable;
 
         if (! $modList instanceof ModList) {
-            return;
+            return null;
         }
 
         $this->authorize('enable', $modList);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(report: $report, eventType: TrackingEventType::MOD_LIST_ENABLE, trackable: $modList, actionCallback: fn () => $modList->update(['disabled' => false]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+        return $service->takeAction(report: $report, eventType: TrackingEventType::MOD_LIST_ENABLE, trackable: $modList, actionCallback: fn () => $modList->update(['disabled' => false]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
     }
 
     /**
@@ -517,19 +550,19 @@ new #[Layout('layouts::base')] class extends Component
      * removal. After deletion the report's reportable resolves to null, which
      * the report centre already renders as a "content has been deleted" state.
      */
-    private function executeDeleteModList(Report $report): void
+    private function executeDeleteModList(Report $report): ?ReportAction
     {
         $modList = $report->reportable;
 
         if (! $modList instanceof ModList) {
-            return;
+            return null;
         }
 
         $this->authorize('delete', $modList);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(
+        return $service->takeAction(
             report: $report,
             eventType: TrackingEventType::MOD_LIST_DELETE,
             trackable: $modList,
@@ -547,37 +580,54 @@ new #[Layout('layouts::base')] class extends Component
     /**
      * Execute a comment soft delete action.
      */
-    private function executeDeleteComment(Report $report): void
+    private function executeDeleteComment(Report $report): ?ReportAction
     {
         $comment = $report->reportable;
 
         if (! $comment instanceof Comment) {
-            return;
+            return null;
         }
 
         $this->authorize('softDelete', $comment);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(report: $report, eventType: TrackingEventType::COMMENT_SOFT_DELETE, trackable: $comment, actionCallback: fn () => $comment->update(['deleted_at' => now(), 'deleted_by' => auth()->id(), 'staff_moderated_at' => now()]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+        return $service->takeAction(report: $report, eventType: TrackingEventType::COMMENT_SOFT_DELETE, trackable: $comment, actionCallback: fn () => $comment->update(['deleted_at' => now(), 'deleted_by' => auth()->id(), 'staff_moderated_at' => now()]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
     }
 
     /**
      * Execute a comment restore action.
      */
-    private function executeRestoreComment(Report $report): void
+    private function executeRestoreComment(Report $report): ?ReportAction
     {
         $comment = $report->reportable;
 
         if (! $comment instanceof Comment) {
-            return;
+            return null;
         }
 
         $this->authorize('restore', $comment);
 
         $service = resolve(ReportActionService::class);
 
-        $service->takeAction(report: $report, eventType: TrackingEventType::COMMENT_RESTORE, trackable: $comment, actionCallback: fn () => $comment->update(['deleted_at' => null, 'deleted_by' => null, 'staff_moderated_at' => now()]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+        return $service->takeAction(report: $report, eventType: TrackingEventType::COMMENT_RESTORE, trackable: $comment, actionCallback: fn () => $comment->update(['deleted_at' => null, 'deleted_by' => null, 'staff_moderated_at' => now()]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+    }
+
+    /**
+     * The authors told about the action in their Moderator chat. Bans keep their own notification instead.
+     *
+     * @return SupportCollection<int, User>
+     */
+    private function actionMessageRecipients(Report $report): SupportCollection
+    {
+        /** @var Model|null $subject */
+        $subject = $report->reportable;
+
+        if ($subject === null || in_array($this->selectedAction, ['ban_user', 'unban_user'], true)) {
+            return collect();
+        }
+
+        return resolve(ModeratorChatService::class)->recipientsFor($subject);
     }
 
     /**

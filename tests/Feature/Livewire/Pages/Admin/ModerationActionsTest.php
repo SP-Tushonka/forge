@@ -8,6 +8,7 @@ use App\Models\Report;
 use App\Models\ReportAction;
 use App\Models\TrackingEvent;
 use App\Models\User;
+use App\Services\ModeratorChatService;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -219,6 +220,42 @@ it('paginates actions correctly', function (): void {
 
     expect($component->instance()->actions->count())->toBeLessThanOrEqual(25)
         ->and($component->instance()->actions->total())->toBe(30);
+});
+
+it("links a row to each recipient's chat", function (): void {
+    $mod = Mod::factory()->create();
+    $mod->additionalAuthors()->attach(User::factory()->create());
+    $event = TrackingEvent::factory()->moderationAction()->create([
+        'event_name' => TrackingEventType::MOD_DISABLE->value,
+        'visitor_id' => $this->adminUser->id,
+        'visitable_type' => Mod::class,
+        'visitable_id' => $mod->id,
+    ]);
+
+    $messages = app(ModeratorChatService::class)->postActionEntry($event, $mod, 'msg');
+    expect($messages)->toHaveCount(2);
+
+    $this->actingAs($this->adminUser);
+    $component = Livewire::test('pages::admin.moderation-actions');
+
+    foreach ($messages as $message) {
+        $chat = $message->conversation;
+        $component->assertSeeHtml('href="'.route('moderator-chat', $chat->hash_id).'"')
+            ->assertSee('Chat with '.$chat->moderatorChatUser()->name);
+    }
+});
+
+it('shows no chat link on rows without chats', function (): void {
+    TrackingEvent::factory()->moderationAction()->create([
+        'event_name' => TrackingEventType::MOD_DISABLE->value,
+        'visitor_id' => $this->adminUser->id,
+        'visitable_type' => Mod::class,
+        'visitable_id' => Mod::factory()->create()->id,
+    ]);
+
+    $this->actingAs($this->adminUser);
+
+    Livewire::test('pages::admin.moderation-actions')->assertDontSee('Chat with');
 });
 
 it('renders the target, reason and detach menu through the shared row', function (): void {

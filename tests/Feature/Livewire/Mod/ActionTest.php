@@ -71,7 +71,7 @@ describe('mod deletion from homepage', function (): void {
 
         Livewire::actingAs($user)
             ->test('pages::homepage')
-            ->call('deleteMod', $mod->id, '', 'Policy violation');
+            ->call('deleteMod', $mod->id, '', 'Policy violation', 'Your mod was removed.');
 
         expect(Mod::query()->find($mod->id))->toBeNull();
     });
@@ -100,7 +100,7 @@ describe('mod deletion from mod listing', function (): void {
 
         Livewire::actingAs($user)
             ->test('pages::mod.index')
-            ->call('deleteMod', $mod->id, '', 'Policy violation');
+            ->call('deleteMod', $mod->id, '', 'Policy violation', 'Your mod was removed.');
 
         expect(Mod::query()->find($mod->id))->toBeNull();
     });
@@ -132,7 +132,7 @@ describe('mod deletion from mod detail page', function (): void {
                 'modId' => $mod->id,
                 'slug' => $mod->slug,
             ])
-            ->call('deleteMod', $mod->id, 'mod.show', 'Policy violation')
+            ->call('deleteMod', $mod->id, 'mod.show', 'Policy violation', 'Your mod was removed.')
             ->assertRedirect(route('mods'));
 
         expect(Mod::query()->find($mod->id))->toBeNull();
@@ -169,7 +169,7 @@ describe('mod deletion from user profile', function (): void {
             ->test('user.show.mods-tab', [
                 'userId' => $userProfile->id,
             ])
-            ->call('deleteMod', $mod->id, '', 'Policy violation')
+            ->call('deleteMod', $mod->id, '', 'Policy violation', 'Your mod was removed.')
             ->assertSuccessful();
 
         expect(Mod::query()->find($mod->id))->toBeNull();

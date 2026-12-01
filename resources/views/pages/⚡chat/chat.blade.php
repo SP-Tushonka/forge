@@ -81,7 +81,12 @@
                                         <div class="truncate font-medium">
                                             <x-user-name :user="$conversation->other_user" />
                                         </div>
-                                        @if ($selectedConversation?->id !== $conversation->id && $conversation->unread_count > 0)
+                                        @if ($conversation->isModeratorChat() && $conversation->isClosed())
+                                            <flux:badge
+                                                size="sm"
+                                                class="flex-shrink-0"
+                                            >{{ __('Closed') }}</flux:badge>
+                                        @endif                                        @if ($selectedConversation?->id !== $conversation->id && $conversation->unread_count > 0)
                                             <flux:badge
                                                 color="red"
                                                 size="sm"
@@ -156,25 +161,31 @@
                             </div>
                             <div>
                                 <div class="font-medium">
-                                    <a
-                                        href="{{ $selectedConversation->other_user->profile_url }}"
-                                        class="group"
-                                        data-test="chat-header-profile-link"
-                                    >
-                                        <x-user-name
-                                            :user="$selectedConversation->other_user"
-                                            class="group-hover:underline"
-                                        />
-                                    </a>
-                                </div>
-                                <div class="text-xs">
-                                    @if ($this->isUserOnline($selectedConversation->other_user))
-                                        <span class="text-green-400">{{ __('Online') }}</span>
+                                    @if ($selectedConversation->isModeratorChat())
+                                        <span>{{ __('Moderator') }}</span>
                                     @else
-                                        <span
-                                            class="text-gray-400">{{ $this->getUserLastSeen($selectedConversation->other_user) }}</span>
+                                        <a
+                                            href="{{ $selectedConversation->other_user->profile_url }}"
+                                            class="group"
+                                            data-test="chat-header-profile-link"
+                                        >
+                                            <x-user-name
+                                                :user="$selectedConversation->other_user"
+                                                class="group-hover:underline"
+                                            />
+                                        </a>
                                     @endif
                                 </div>
+                                @unless ($selectedConversation->isModeratorChat())
+                                    <div class="text-xs">
+                                        @if ($this->isUserOnline($selectedConversation->other_user))
+                                            <span class="text-green-400">{{ __('Online') }}</span>
+                                        @else
+                                            <span
+                                                class="text-gray-400">{{ $this->getUserLastSeen($selectedConversation->other_user) }}</span>
+                                        @endif
+                                    </div>
+                                @endunless
                             </div>
                         </div>
                     @else
@@ -204,29 +215,33 @@
                                 <flux:icon.ellipsis-vertical class="h-5 w-5" />
                             </flux:button>
                             <flux:menu>
-                                <flux:menu.item
-                                    icon="user"
-                                    href="{{ $selectedConversation->other_user->profile_url }}"
-                                >{{ __('View Profile') }}</flux:menu.item>
-                                <flux:menu.separator />
-                                @if ($this->isNotificationEnabled())
+                                @unless ($selectedConversation->isModeratorChat())
                                     <flux:menu.item
-                                        icon="bell-slash"
-                                        wire:click="toggleNotifications"
-                                    >{{ __('Disable Notifications') }}</flux:menu.item>
-                                @else
-                                    <flux:menu.item
-                                        icon="bell"
-                                        wire:click="toggleNotifications"
-                                    >{{ __('Enable Notifications') }}</flux:menu.item>
-                                @endif
-                                <flux:menu.separator />
+                                        icon="user"
+                                        href="{{ $selectedConversation->other_user->profile_url }}"
+                                    >{{ __('View Profile') }}</flux:menu.item>
+                                    <flux:menu.separator />
+                                    @if ($this->isNotificationEnabled())
+                                        <flux:menu.item
+                                            icon="bell-slash"
+                                            wire:click="toggleNotifications"
+                                        >{{ __('Disable Notifications') }}</flux:menu.item>
+                                    @else
+                                        <flux:menu.item
+                                            icon="bell"
+                                            wire:click="toggleNotifications"
+                                        >{{ __('Enable Notifications') }}</flux:menu.item>
+                                    @endif
+                                    <flux:menu.separator />
+                                @endunless
                                 <flux:menu.item
                                     icon="archive-box"
                                     variant="danger"
                                     wire:click="openArchiveModal"
                                 >{{ __('Archive Conversation') }}</flux:menu.item>
-                                @if ($this->isUserBlocked)
+                                @if ($selectedConversation->isModeratorChat())
+                                    {{-- Moderator cannot be blocked --}}
+                                @elseif ($this->isUserBlocked)
                                     <flux:menu.separator />
                                     <flux:menu.item
                                         icon="shield-check"
@@ -524,7 +539,11 @@
                 </div>
 
                 {{-- Message Input Area or Blocked Message --}}
-                @if ($this->isConversationBlocked)
+                @if ($selectedConversation->isClosed())
+                    <div class="border-t border-gray-800 bg-gray-900 p-4 text-center text-sm text-gray-400">
+                        {{ __('This chat is closed.') }}
+                    </div>
+                @elseif ($this->isConversationBlocked)
                     <div class="border-t border-gray-800 bg-gray-900 p-4 text-center">
                         <div class="text-gray-400">
                             <flux:icon
@@ -717,6 +736,7 @@
     {{-- Block User Modal --}}
     @if (
         $selectedConversation?->other_user &&
+            !$selectedConversation->isModeratorChat() &&
             ($this->isUserBlocked || auth()->user()?->can('block', $selectedConversation->other_user)))
         <flux:modal
             wire:model.live="showBlockModal"

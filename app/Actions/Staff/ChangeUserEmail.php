@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\StaffAccountActionNotification;
 use App\Rules\NotDisposableEmail;
 use App\Services\AccountRecoveryService;
+use App\Services\ModeratorChatService;
 use App\Support\StaffActionLimiter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -28,7 +29,7 @@ final class ChangeUserEmail
         private readonly AccountRecoveryService $accountRecovery = new AccountRecoveryService,
     ) {}
 
-    public function execute(User $staff, User $target, string $newEmail, string $reason): void
+    public function execute(User $staff, User $target, string $newEmail, string $reason, string $userMessage): void
     {
         Gate::forUser($staff)->authorize('changeEmail', $target);
 
@@ -53,7 +54,7 @@ final class ChangeUserEmail
             ])->save();
         });
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::USER_EMAIL_CHANGE,
             $target,
             isModerationAction: true,
@@ -61,10 +62,12 @@ final class ChangeUserEmail
         );
 
         Notification::route('mail', $old)
-            ->notify(new StaffAccountActionNotification(StaffActionType::EmailChanged, $reason));
+            ->notify(new StaffAccountActionNotification(StaffActionType::EmailChanged, $userMessage, viaChat: true));
 
-        $target->notify(new StaffAccountActionNotification(StaffActionType::EmailChanged, $reason));
+        $target->notify(new StaffAccountActionNotification(StaffActionType::EmailChanged, $userMessage, viaChat: true));
 
         $target->sendEmailVerificationNotification();
+
+        resolve(ModeratorChatService::class)->postActionEntry($event, $target, $userMessage);
     }
 }

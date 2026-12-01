@@ -8,6 +8,7 @@ use App\Contracts\Commentable;
 use App\Contracts\Reportable;
 use App\Contracts\Trackable;
 use App\Enums\IssueNotificationLevel;
+use App\Models\Scopes\ExcludeSystemUsersScope;
 use App\Notifications\ResetPassword;
 use App\Notifications\VerifyEmail;
 use App\Observers\UserObserver;
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Attributes\Appends;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
@@ -55,6 +57,7 @@ use Stevebauman\Purify\Facades\Purify;
 
 /**
  * @property int $id
+ * @property string|null $system_key
  * @property int|null $hub_id
  * @property int|null $discord_id
  * @property string $name
@@ -109,6 +112,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @implements Commentable<self>
  */
 #[ObservedBy([UserObserver::class])]
+#[ScopedBy([ExcludeSystemUsersScope::class])]
 #[Appends([
     'profile_photo_url',
     'cover_photo_url',
@@ -132,7 +136,9 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
-    use HasProfilePhoto;
+    use HasProfilePhoto {
+        defaultProfilePhotoUrl as private initialsProfilePhotoUrl;
+    }
 
     /** @use HasReports<User> */
     use HasReports;
@@ -151,6 +157,8 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
      * The domain-separation string mixed into the derived email tombstone salt.
      */
     private const string EMAIL_TOMBSTONE_SALT_CONTEXT = 'forge-email-tombstone-v1';
+
+    private const string MODERATOR_KEY = 'moderator';
 
     /**
      * Get the storage path for profile photos.
@@ -186,6 +194,51 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
         throw_if(mb_strlen($tombstone) !== 60, RuntimeException::class, 'Email tombstone hashing failed.');
 
         return $tombstone;
+    }
+
+    /**
+     * The hidden placeholder account that stands in for the moderators as the anonymous chat participant, created on
+     * first use. It is excluded from every user query by {@see ExcludeSystemUsersScope}.
+     */
+    public static function moderatorAccount(): self
+    {
+        return self::query()
+            ->withoutGlobalScope(ExcludeSystemUsersScope::class)
+            ->firstOrCreate(['system_key' => self::MODERATOR_KEY], [
+                'name' => 'Moderator',
+                'email' => 'moderator@system.invalid',
+                'password' => null,
+            ]);
+    }
+
+    /**
+     * The Moderator account's id, or null while none exists. Unlike moderatorAccount() it never creates the account.
+     */
+    public static function moderatorAccountId(): ?int
+    {
+        $id = self::query()
+            ->withoutGlobalScope(ExcludeSystemUsersScope::class)
+            ->where('system_key', self::MODERATOR_KEY)
+            ->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * Whether a display name is the one reserved for the moderator account.
+     */
+    public static function isReservedName(string $name): bool
+    {
+        return mb_strtolower(mb_trim($name)) === self::MODERATOR_KEY;
+    }
+
+    /**
+     * Users loaded with a column list (comment authors, mod owners) lack system_key, and strict mode throws on reading
+     * it; `??` reads it as null, and the moderator account is never loaded that way.
+     */
+    public function isModeratorAccount(): bool
+    {
+        return ($this->system_key ?? null) === self::MODERATOR_KEY;
     }
 
     /**
@@ -639,6 +692,10 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
      */
     public function shouldBeSearchable(): bool
     {
+        if ($this->isModeratorAccount()) {
+            return false;
+        }
+
         $this->loadMissing(['bans']);
 
         return $this->isNotBanned();
@@ -731,6 +788,10 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
      */
     public function routeNotificationForMail(): ?string
     {
+        if ($this->isModeratorAccount()) {
+            return null;
+        }
+
         return UndeliverableAddress::check($this->email) ? null : $this->email;
     }
 
@@ -1145,6 +1206,16 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
                 return $clean;
             }
         )->shouldCache();
+    }
+
+    /**
+     * The moderator account shows the shield image instead of initials.
+     */
+    protected function defaultProfilePhotoUrl(): string
+    {
+        return $this->isModeratorAccount()
+            ? asset('images/moderator-avatar.svg')
+            : $this->initialsProfilePhotoUrl();
     }
 
     /**

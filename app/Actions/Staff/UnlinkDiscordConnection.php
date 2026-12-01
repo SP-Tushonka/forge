@@ -10,6 +10,7 @@ use App\Exceptions\StaffActionException;
 use App\Facades\Track;
 use App\Models\User;
 use App\Notifications\StaffAccountActionNotification;
+use App\Services\ModeratorChatService;
 use App\Support\StaffActionLimiter;
 use App\Support\UndeliverableAddress;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Gate;
  */
 final class UnlinkDiscordConnection
 {
-    public function execute(User $staff, User $target, string $reason): void
+    public function execute(User $staff, User $target, string $reason, string $userMessage): void
     {
         Gate::forUser($staff)->authorize('unlinkDiscord', $target);
 
@@ -46,13 +47,15 @@ final class UnlinkDiscordConnection
             $target->oAuthConnections()->where('provider', 'discord')->delete();
         });
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::USER_DISCORD_UNLINK,
             $target,
             isModerationAction: true,
             reason: $reason,
         );
 
-        $target->notify(new StaffAccountActionNotification(StaffActionType::DiscordUnlinked, $reason));
+        $target->notify(new StaffAccountActionNotification(StaffActionType::DiscordUnlinked, $userMessage, viaChat: true));
+
+        resolve(ModeratorChatService::class)->postActionEntry($event, $target, $userMessage);
     }
 }

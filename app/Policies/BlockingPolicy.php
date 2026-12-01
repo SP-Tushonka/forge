@@ -14,6 +14,10 @@ final class BlockingPolicy
      */
     public function block(User $user, User $target): Response
     {
+        if ($target->isModeratorAccount()) {
+            return Response::deny('You cannot block the moderators.');
+        }
+
         // Cannot block yourself
         if ($user->id === $target->id) {
             return Response::deny('You cannot block yourself.');

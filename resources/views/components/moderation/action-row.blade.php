@@ -183,6 +183,17 @@
         @else
             <span class="text-sm italic text-gray-500">Removed</span>
         @endif
+        @foreach ($action->moderatorMessages as $message)
+            <div>
+                <flux:link
+                    href="{{ route('moderator-chat', $message->conversation->hash_id) }}"
+                    class="text-xs"
+                    wire:navigate
+                >
+                    Chat with {{ $message->conversation->moderatorChatUser()->name }}
+                </flux:link>
+            </div>
+        @endforeach
     </td>
 
     {{-- Reason --}}

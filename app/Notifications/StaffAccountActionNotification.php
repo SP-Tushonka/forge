@@ -25,6 +25,7 @@ final class StaffAccountActionNotification extends Notification implements Prese
     public function __construct(
         public StaffActionType $action,
         public ?string $reason = null,
+        public bool $viaChat = false,
     ) {}
 
     public static function presentDatabaseNotification(DatabaseNotification $record): NotificationPresentation
@@ -53,13 +54,14 @@ final class StaffAccountActionNotification extends Notification implements Prese
      * Account security notices always reach the user, regardless of their
      * moderation email preference. This matches UserBannedNotification.
      *
-     * An on-demand notifiable has no database channel.
+     * An on-demand notifiable has no database channel, and a notice whose message already
+     * reached the user's Moderator chat skips the bell.
      *
      * @return array<int, string>
      */
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User ? ['database', 'mail'] : ['mail'];
+        return $notifiable instanceof User && ! $this->viaChat ? ['database', 'mail'] : ['mail'];
     }
 
     public function toMail(object $notifiable): NotificationMailMessage
@@ -72,7 +74,7 @@ final class StaffAccountActionNotification extends Notification implements Prese
             ->line($this->action->body());
 
         if ($this->reason !== null && $this->reason !== '') {
-            $message->line('**Reason given by staff:** '.$this->reason);
+            $message->line(($this->viaChat ? '**Message from the moderators:** ' : '**Reason given by staff:** ').$this->reason);
         }
 
         $message->line('');

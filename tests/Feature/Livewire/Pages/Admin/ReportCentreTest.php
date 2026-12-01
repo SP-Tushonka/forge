@@ -592,6 +592,7 @@ describe('Mod List reports', function (): void {
         Livewire::test('pages::admin.report-centre')
             ->call('openActionModal', $report->id, 'disable_mod_list')
             ->set('actionNote', 'Reported content')
+            ->set('actionUserMessage', 'Please rename your list.')
             ->set('resolveAfterAction', true)
             ->call('executeAction');
 
@@ -617,6 +618,7 @@ describe('Mod List reports', function (): void {
         Livewire::test('pages::admin.report-centre')
             ->call('openActionModal', $report->id, 'enable_mod_list')
             ->set('actionNote', 'Reported content')
+            ->set('actionUserMessage', 'Your list is visible again.')
             ->call('executeAction');
 
         expect($modList->fresh()->disabled)->toBeFalse()
@@ -640,6 +642,7 @@ describe('Mod List reports', function (): void {
         Livewire::test('pages::admin.report-centre')
             ->call('openActionModal', $report->id, 'delete_mod_list')
             ->set('actionNote', 'Reported content')
+            ->set('actionUserMessage', 'Your list was removed.')
             ->call('executeAction');
 
         expect(ModList::query()->find($modList->id))->toBeNull()
@@ -680,6 +683,7 @@ describe('Mod List reports', function (): void {
         Livewire::test('pages::admin.report-centre')
             ->call('openActionModal', $report->id, 'delete_mod_list')
             ->set('actionNote', 'Reported content')
+            ->set('actionUserMessage', 'Your list was removed.')
             ->call('executeAction')
             ->assertForbidden();
 

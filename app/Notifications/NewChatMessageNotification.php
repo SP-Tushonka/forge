@@ -136,9 +136,13 @@ final class NewChatMessageNotification extends Notification implements Presentab
                 ->line('> '.$messagePreview);
         }
 
-        return $mailMessage
-            ->action('View Conversation', $this->conversation->url)
-            ->footer(sprintf('You can [unsubscribe](%s) from notifications for this conversation.', $unsubscribeUrl));
+        $mailMessage->action('View Conversation', $this->conversation->url);
+
+        if ($this->conversation->isModeratorChat()) {
+            return $mailMessage;
+        }
+
+        return $mailMessage->footer(sprintf('You can [unsubscribe](%s) from notifications for this conversation.', $unsubscribeUrl));
     }
 
     /**

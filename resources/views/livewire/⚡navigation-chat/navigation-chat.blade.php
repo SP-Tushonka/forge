@@ -63,7 +63,7 @@
                                                 color="auto"
                                                 color:seed="{{ $conversation->other_user->id }}"
                                             />
-                                            @if (isset($onlineUsers[$conversation->other_user->id]))
+                                            @if (!$conversation->isModeratorChat() && isset($onlineUsers[$conversation->other_user->id]))
                                                 <span
                                                     class="absolute bottom-0 right-0 block h-2 w-2 rounded-full bg-green-400 ring-2 ring-gray-900"
                                                 ></span>
@@ -75,6 +75,9 @@
                                                     <span class="truncate text-sm font-medium">
                                                         <x-user-name :user="$conversation->other_user" />
                                                     </span>
+                                                    @if ($conversation->isModeratorChat() && $conversation->isClosed())
+                                                        <flux:badge size="sm">{{ __('Closed') }}</flux:badge>
+                                                    @endif
                                                     @if ($conversation->unread_count > 0)
                                                         <flux:badge
                                                             color="red"
