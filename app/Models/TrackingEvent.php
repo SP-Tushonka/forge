@@ -129,8 +129,7 @@ final class TrackingEvent extends Model
                 'moderatorMessages.conversation.user2:id,name,system_key',
             ])
             ->with([
-                'visitable' => fn ($morphTo) => $morphTo->morphWith([ // @phpstan-ignore method.nonObject
-                    // @pest-ignore-type
+                'visitable' => fn (MorphTo $morphTo) => $morphTo->morphWith([ // @phpstan-ignore argument.type
                     Mod::class => ['owner:id,name'],
                     Addon::class => ['owner:id,name'],
                     ModVersion::class => ['mod:id,name,slug,owner_id', 'mod.owner:id,name'],
