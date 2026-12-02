@@ -14,7 +14,13 @@ dataset('staff action event types', [
     TrackingEventType::USER_DISCORD_UNLINK,
     TrackingEventType::USER_ACCOUNT_LOCK,
     TrackingEventType::USER_PHOTO_REMOVE,
+    TrackingEventType::USER_WARN,
 ]);
+
+it('titles the warning chat entry and leaves it out of the permanent ban trail', function (): void {
+    expect(TrackingEventType::USER_WARN->moderatorChatTitle())->toBe('Warning')
+        ->and(TrackingEventType::banAuditTrail())->not->toContain(TrackingEventType::USER_WARN);
+});
 
 it('flags every staff action as a moderation action', function (TrackingEventType $type): void {
     expect($type->isModerationAction())->toBeTrue()

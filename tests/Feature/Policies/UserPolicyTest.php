@@ -302,6 +302,43 @@ describe('initiateChat Policy Method', function (): void {
     });
 });
 
+dataset('warn matrix', [
+    ['admin', 'regular', true], ['admin', 'moderator', true], ['admin', 'seniorModerator', true], ['admin', 'admin', false],
+    ['seniorModerator', 'regular', true], ['seniorModerator', 'moderator', true], ['seniorModerator', 'seniorModerator', false], ['seniorModerator', 'admin', false],
+    ['moderator', 'regular', true], ['moderator', 'moderator', false], ['moderator', 'seniorModerator', false], ['moderator', 'admin', false],
+    ['regular', 'regular', false],
+]);
+
+describe('warn and viewWarnings Policy Methods', function (): void {
+    it('decides who may warn whom', function (string $issuerRole, string $targetRole, bool $allowed): void {
+        $make = fn (string $role): User => $role === 'regular' ? User::factory()->create() : User::factory()->{$role}()->create();
+
+        expect($this->policy->warn($make($issuerRole), $make($targetRole)))->toBe($allowed);
+    })->with('warn matrix');
+
+    it('never lets anyone warn themselves', function (): void {
+        expect($this->policy->warn($this->admin, $this->admin))->toBeFalse();
+    });
+
+    it('refuses to warn a permanently banned member', function (): void {
+        $this->user->ban(['comment' => 'Permanent', 'expired_at' => null]);
+
+        expect($this->policy->warn($this->admin, $this->user->fresh()))->toBeFalse();
+    });
+
+    it('allows warning a temporarily banned member', function (): void {
+        $this->user->ban(['comment' => 'Temporary', 'expired_at' => now()->addDays(3)]);
+
+        expect($this->policy->warn($this->admin, $this->user->fresh()))->toBeTrue();
+    });
+
+    it('lets the member and every moderator role view warnings', function (): void {
+        expect($this->policy->viewWarnings($this->user, $this->user))->toBeTrue()
+            ->and($this->policy->viewWarnings($this->moderator, $this->user))->toBeTrue()
+            ->and($this->policy->viewWarnings($this->otherUser, $this->user))->toBeFalse();
+    });
+});
+
 describe('ignoreContent', function (): void {
     it('allows ignoring another user, staff included', function (): void {
         expect($this->user->can('ignoreContent', $this->otherUser))->toBeTrue()

@@ -31,6 +31,12 @@ it('is private, like every other moderation event', function (TrackingEventType 
     expect($type->isPrivate())->toBeTrue();
 })->with('mod ownership event types');
 
+it('keeps every moderation action off public profiles', function (): void {
+    $public = array_filter(TrackingEventType::moderationActions(), fn (TrackingEventType $type): bool => ! $type->isPrivate());
+
+    expect($public)->toBe([]);
+});
+
 it('surfaces staff mod edits and deletions on the moderation log', function (): void {
     // The moderation-actions page filters on moderationActions() AND the is_moderation_action
     // column. Before this change these two were flagged on the row but filtered out by name.

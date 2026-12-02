@@ -969,6 +969,49 @@ describe('moderation history link', function (): void {
     });
 });
 
+describe('profile actions', function (): void {
+    beforeEach(function (): void {
+        $this->profileUser = User::factory()->create();
+        $this->profileUrl = route('user.show', ['userId' => $this->profileUser->id, 'slug' => $this->profileUser->slug]);
+    });
+
+    it('shows members the more-actions menu but not the moderation menu', function (): void {
+        $this->actingAs(User::factory()->create())
+            ->get($this->profileUrl)
+            ->assertSee('data-test="profile-more-actions"', false)
+            ->assertDontSee('data-test="profile-moderation-actions"', false);
+    });
+
+    it('renders the profile actions once', function (): void {
+        $html = $this->actingAs(User::factory()->create())
+            ->get($this->profileUrl)
+            ->getContent();
+
+        expect(mb_substr_count($html, 'data-test="profile-more-actions"'))->toBe(1);
+    });
+
+    it('gives moderators the warn action', function (): void {
+        $this->actingAs(User::factory()->moderator()->create())
+            ->get($this->profileUrl)
+            ->assertSee('data-test="profile-moderation-actions"', false)
+            ->assertSee('Warn User')
+            ->assertDontSee('Ban User');
+    });
+
+    it('gives staff warn and ban', function (): void {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get($this->profileUrl)
+            ->assertSee('Warn User')
+            ->assertSee('Ban User');
+    });
+
+    it('shows owners no actions', function (): void {
+        $this->actingAs($this->profileUser)
+            ->get($this->profileUrl)
+            ->assertDontSee('data-test="profile-more-actions"', false);
+    });
+});
+
 describe('mods tab sorting', function (): void {
     beforeEach(function (): void {
         Livewire::withoutLazyLoading();

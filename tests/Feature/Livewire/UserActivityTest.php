@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\SpamStatus;
 use App\Enums\TrackingEventType;
 use App\Models\Comment;
 use App\Models\Mod;
@@ -522,6 +523,7 @@ describe('UserActivity Component', function (): void {
                 TrackingEventType::ACCOUNT_DELETE,
                 TrackingEventType::MOD_REPORT,
                 TrackingEventType::COMMENT_REPORT,
+                TrackingEventType::COMMENT_SOFT_DELETE,
             ];
 
             $component = Livewire::test('user-activity', ['user' => $this->user])
@@ -543,7 +545,6 @@ describe('UserActivity Component', function (): void {
             $publicEventTypes = [
                 TrackingEventType::COMMENT_CREATE,
                 TrackingEventType::COMMENT_EDIT,
-                TrackingEventType::COMMENT_SOFT_DELETE,
                 TrackingEventType::COMMENT_LIKE,
                 TrackingEventType::COMMENT_UNLIKE,
             ];
@@ -804,7 +805,7 @@ describe('UserActivity Component', function (): void {
                 'event_name' => TrackingEventType::COMMENT_CREATE->value,
             ]);
 
-            $component = Livewire::test('user-activity', ['user' => $testUser]);
+            $component = Livewire::actingAs($testUser)->test('user-activity', ['user' => $testUser]);
 
             // Should not throw an error
             expect($component->get('recentActivity'))->toHaveCount(1);
@@ -1058,6 +1059,74 @@ describe('UserActivity Component', function (): void {
             $recentActivity = $component->get('recentActivity');
 
             expect($recentActivity)->toBeEmpty();
+        });
+    });
+
+    describe('removed comment privacy', function (): void {
+        it("hides a moderator's comment removals from other users", function (): void {
+            $moderator = User::factory()->moderator()->create();
+            $this->comment->update(['deleted_at' => now(), 'deleted_by' => $moderator->id]);
+            TrackingEvent::factory()->create([
+                'visitor_id' => $moderator->id,
+                'visitor_type' => User::class,
+                'visitable_type' => Comment::class,
+                'visitable_id' => $this->comment->id,
+                'event_name' => TrackingEventType::COMMENT_SOFT_DELETE->value,
+            ]);
+
+            Livewire::test('user-activity', ['user' => $moderator])
+                ->assertDontSee('Soft deleted comment')
+                ->assertDontSee('Test comment for tracking');
+
+            Livewire::actingAs(User::factory()->create())
+                ->test('user-activity', ['user' => $moderator])
+                ->assertDontSee('Soft deleted comment')
+                ->assertDontSee('Test comment for tracking');
+        });
+
+        it('hides activity on a deleted comment from other users', function (): void {
+            $this->comment->update(['deleted_at' => now(), 'deleted_by' => $this->user->id]);
+
+            Livewire::test('user-activity', ['user' => $this->user])
+                ->assertDontSee('Test comment for tracking');
+
+            Livewire::actingAs(User::factory()->create())
+                ->test('user-activity', ['user' => $this->user])
+                ->assertDontSee('Test comment for tracking');
+        });
+
+        it('hides activity on a comment that no longer exists from other users', function (): void {
+            TrackingEvent::factory()->create([
+                'visitor_id' => $this->user->id,
+                'visitor_type' => User::class,
+                'visitable_type' => Comment::class,
+                'visitable_id' => 99999,
+                'event_name' => TrackingEventType::COMMENT_CREATE->value,
+                'event_data' => ['snapshot' => ['comment_body' => 'Removed within the edit window']],
+            ]);
+
+            Livewire::test('user-activity', ['user' => $this->user])
+                ->assertDontSee('Removed within the edit window');
+        });
+
+        it('hides activity on a comment not cleared by the spam check from other users', function (SpamStatus $status): void {
+            $this->comment->update(['spam_status' => $status]);
+
+            Livewire::actingAs(User::factory()->create())
+                ->test('user-activity', ['user' => $this->user])
+                ->assertDontSee('Test comment for tracking');
+        })->with([SpamStatus::SPAM, SpamStatus::PENDING]);
+
+        it('still shows activity on a deleted comment to its author and to staff', function (): void {
+            $this->comment->update(['deleted_at' => now(), 'deleted_by' => $this->user->id]);
+
+            Livewire::actingAs($this->user)
+                ->test('user-activity', ['user' => $this->user])
+                ->assertSee('Test comment for tracking');
+
+            Livewire::actingAs(User::factory()->moderator()->create())
+                ->test('user-activity', ['user' => $this->user])
+                ->assertSee('Test comment for tracking');
         });
     });
 });

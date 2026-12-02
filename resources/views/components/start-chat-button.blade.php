@@ -3,6 +3,7 @@
     variant="outline"
     :size="$size"
     class="whitespace-nowrap"
+    aria-label="{{ __('Chat') }}"
 >
     <div class="flex items-center">
         <flux:icon.chat-bubble-left-ellipsis
@@ -10,9 +11,9 @@
             @class([
                 'size-3' => $size === 'xs',
                 'size-4' => $size !== 'xs',
-                'mr-1.5',
+                'sm:mr-1.5',
             ])
         />
-        {{ __('Chat') }}
+        <span class="max-sm:hidden">{{ __('Chat') }}</span>
     </div>
 </flux:button>
