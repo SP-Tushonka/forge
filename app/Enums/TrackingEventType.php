@@ -70,6 +70,8 @@ enum TrackingEventType: string
     case ADDON_DELETE = 'addon_delete';
 
     case ADDON_REPORT = 'addon_report';
+    case ADDON_REACT = 'addon_react';
+    case ADDON_UNREACT = 'addon_unreact';
 
     case ADDON_ATTACH = 'addon_attach';
 
@@ -271,6 +273,8 @@ enum TrackingEventType: string
             self::ADDON_EDIT => 'Edited addon',
             self::ADDON_DELETE => 'Deleted addon',
             self::ADDON_REPORT => 'Reported addon',
+            self::ADDON_REACT => 'Reacted to addon',
+            self::ADDON_UNREACT => 'Removed addon reaction',
             self::ADDON_ATTACH => 'Attached addon',
             self::ADDON_DETACH => 'Detached addon',
             self::ADDON_DISABLE => 'Disabled addon',
@@ -370,6 +374,8 @@ enum TrackingEventType: string
             self::ADDON_EDIT => 'User edited an addon',
             self::ADDON_DELETE => 'User deleted an addon',
             self::ADDON_REPORT => 'User reported an addon',
+            self::ADDON_REACT => 'User reacted to an addon',
+            self::ADDON_UNREACT => 'User removed their reaction from an addon',
             self::ADDON_ATTACH => 'User attached an addon to its parent mod',
             self::ADDON_DETACH => 'User detached an addon from its parent mod',
             self::ADDON_DISABLE => 'Moderator disabled an addon',
@@ -451,7 +457,7 @@ enum TrackingEventType: string
         return match ($this) {
             self::MOD_CREATE, self::MOD_EDIT, self::MOD_DELETE, self::MOD_REPORT, self::MOD_REACT, self::MOD_UNREACT, self::MOD_FEATURE, self::MOD_UNFEATURE, self::MOD_DISABLE, self::MOD_ENABLE, self::MOD_PUBLISH, self::MOD_UNPUBLISH, self::MOD_CLAIM_INITIATED, self::MOD_CLAIM_VERIFIED, self::MOD_CLAIM_REJECTED, self::MOD_OWNERSHIP_TRANSFER, self::MOD_OWNERSHIP_CLEARED => Mod::class,
             self::MOD_DOWNLOAD, self::VERSION_CREATE, self::VERSION_EDIT, self::VERSION_DELETE, self::VERSION_DISABLE, self::VERSION_ENABLE, self::VERSION_PUBLISH, self::VERSION_UNPUBLISH => ModVersion::class,
-            self::ADDON_CREATE, self::ADDON_EDIT, self::ADDON_DELETE, self::ADDON_REPORT, self::ADDON_ATTACH, self::ADDON_DETACH, self::ADDON_DISABLE, self::ADDON_ENABLE, self::ADDON_PUBLISH, self::ADDON_UNPUBLISH => Addon::class,
+            self::ADDON_CREATE, self::ADDON_EDIT, self::ADDON_DELETE, self::ADDON_REPORT, self::ADDON_REACT, self::ADDON_UNREACT, self::ADDON_ATTACH, self::ADDON_DETACH, self::ADDON_DISABLE, self::ADDON_ENABLE, self::ADDON_PUBLISH, self::ADDON_UNPUBLISH => Addon::class,
             self::ADDON_DOWNLOAD, self::ADDON_VERSION_CREATE, self::ADDON_VERSION_EDIT, self::ADDON_VERSION_DELETE, self::ADDON_VERSION_DISABLE, self::ADDON_VERSION_ENABLE, self::ADDON_VERSION_PUBLISH, self::ADDON_VERSION_UNPUBLISH => AddonVersion::class,
             self::COMMENT_CREATE, self::COMMENT_EDIT, self::COMMENT_SOFT_DELETE, self::COMMENT_HARD_DELETE, self::COMMENT_LIKE, self::COMMENT_UNLIKE, self::COMMENT_REPORT, self::COMMENT_PIN, self::COMMENT_UNPIN, self::COMMENT_RESTORE, self::COMMENT_MARK_SPAM, self::COMMENT_MARK_CLEAN => Comment::class,
             self::USER_BAN, self::USER_UNBAN, self::USER_BANNED, self::USER_UNBANNED, self::ALT_INVESTIGATION,
@@ -507,6 +513,7 @@ enum TrackingEventType: string
             self::ADDON_EDIT => 'pencil-square',
             self::ADDON_DELETE => 'trash',
             self::ADDON_REPORT => 'flag',
+            self::ADDON_REACT, self::ADDON_UNREACT => 'face-smile',
             self::ADDON_ATTACH => 'link',
             self::ADDON_DETACH => 'link-slash',
             self::ADDON_DISABLE => 'eye-slash',
@@ -610,6 +617,8 @@ enum TrackingEventType: string
             self::ADDON_EDIT => 'rose',
             self::ADDON_DELETE => 'red',
             self::ADDON_REPORT => 'orange',
+            self::ADDON_REACT => 'pink',
+            self::ADDON_UNREACT => 'zinc',
             self::ADDON_ATTACH => 'green',
             self::ADDON_DETACH => 'amber',
             self::ADDON_DISABLE => 'red',
@@ -711,7 +720,7 @@ enum TrackingEventType: string
     {
         return match ($this) {
             self::COMMENT_CREATE, self::COMMENT_EDIT, self::COMMENT_SOFT_DELETE, self::COMMENT_LIKE, self::COMMENT_UNLIKE,
-            self::MOD_REACT, self::MOD_UNREACT,
+            self::MOD_REACT, self::MOD_UNREACT, self::ADDON_REACT, self::ADDON_UNREACT,
             self::ISSUE_CREATE, self::ISSUE_EDIT, self::ISSUE_REACT, self::ISSUE_UNREACT => false,
             default => true,
         };

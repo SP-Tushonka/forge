@@ -733,6 +733,15 @@ final class CommentPolicy
             }
         }
 
+        if ($comment->commentable_type === Addon::class) {
+            /** @var Addon $addon */
+            $addon = $comment->commentable;
+
+            if ($addon->owner_id === $user->id || $addon->additionalAuthors->contains($user)) {
+                return true;
+            }
+        }
+
         // For list comments, check if the user owns the list
         if ($comment->commentable_type === ModList::class) {
             /** @var ModList $modList */
@@ -751,7 +760,7 @@ final class CommentPolicy
     }
 
     /**
-     * Determine whether the user should see the pin action in the comment actions (for mod authors/owners).
+     * Determine whether the user should see the pin action in the comment actions (for mod/addon authors and owners).
      */
     public function showOwnerPinAction(User $user, Comment $comment): bool
     {
@@ -777,6 +786,15 @@ final class CommentPolicy
 
             // Check if the user is one of the mod authors
             if ($mod->additionalAuthors->contains($user)) {
+                return true;
+            }
+        }
+
+        if ($comment->commentable_type === Addon::class) {
+            /** @var Addon $addon */
+            $addon = $comment->commentable;
+
+            if ($addon->owner_id === $user->id || $addon->additionalAuthors->contains($user)) {
                 return true;
             }
         }

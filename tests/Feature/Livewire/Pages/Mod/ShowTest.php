@@ -271,3 +271,20 @@ describe('last download notice', function (): void {
             ->assertDontSee('Update available');
     });
 });
+
+describe('endorsement count refresh', function (): void {
+    it('refreshes the count on a mod endorsement event and ignores an addon one', function (): void {
+        $mod = createVisibleModForShow(['endorsements_count' => 31, 'downloads' => 0]);
+
+        $component = Livewire::test('pages::mod.show', ['modId' => $mod->id, 'slug' => $mod->slug])
+            ->assertSeeHtml('title="Exactly 31"');
+
+        Mod::query()->whereKey($mod->id)->update(['endorsements_count' => 77]);
+
+        $component->dispatch('endorsement-changed', kind: 'addon', id: $mod->id, endorsed: true)
+            ->assertSeeHtml('title="Exactly 31"');
+
+        $component->dispatch('endorsement-changed', kind: 'mod', id: $mod->id, endorsed: true)
+            ->assertSeeHtml('title="Exactly 77"');
+    });
+});

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Models\Addon;
 use App\Models\Mod;
+use App\Models\ModVersion;
+use App\Models\SptVersion;
 use App\Models\User;
 use App\Policies\AddonPolicy;
 
@@ -69,6 +71,36 @@ describe('view', function (): void {
 
         // Regular owners cannot view disabled addons per the policy.
         expect($owner->can('view', $addon))->toBeFalse();
+    });
+
+    describe('with an unpublished parent mod', function (): void {
+        beforeEach(function (): void {
+            $this->owner = User::factory()->create();
+            $this->stranger = User::factory()->create();
+            $this->mod = Mod::factory()->create(['published_at' => null]);
+            $this->addon = Addon::factory()->for($this->mod)->for($this->owner, 'owner')->published()->withVersions(1)->create();
+        });
+
+        it('hides the addon from a guest and a stranger', function (): void {
+            $policy = new AddonPolicy();
+
+            expect($policy->view(null, $this->addon))->toBeFalse()
+                ->and($this->stranger->can('view', $this->addon))->toBeFalse();
+        });
+
+        it('hides the addon when the parent is scheduled for the future', function (): void {
+            $this->mod->update(['published_at' => now()->addWeek()]);
+
+            expect((new AddonPolicy())->view(null, $this->addon->fresh()))->toBeFalse()
+                ->and($this->stranger->can('view', $this->addon->fresh()))->toBeFalse();
+        });
+
+        it('still lets the addon owner and a moderator view it', function (): void {
+            $moderator = User::factory()->moderator()->create();
+
+            expect($this->owner->can('view', $this->addon))->toBeTrue()
+                ->and($moderator->can('view', $this->addon))->toBeTrue();
+        });
     });
 });
 
@@ -379,5 +411,140 @@ describe('report', function (): void {
         $addon->additionalAuthors()->attach($author);
 
         expect($author->can('report', $addon))->toBeFalse();
+    });
+});
+
+describe('endorse', function (): void {
+    it('allows a verified stranger whose account is old enough', function (): void {
+        $user = User::factory()->create(['created_at' => now()->subDays(8)]);
+        $addon = Addon::factory()->create();
+
+        expect((new AddonPolicy)->endorse($user, $addon)->allowed())->toBeTrue();
+    });
+
+    it('allows the owner of the parent mod', function (): void {
+        $modOwner = User::factory()->create(['created_at' => now()->subDays(8)]);
+        $mod = Mod::factory()->create(['owner_id' => $modOwner->id]);
+        $addon = Addon::factory()->create(['mod_id' => $mod->id]);
+
+        expect((new AddonPolicy)->endorse($modOwner, $addon)->allowed())->toBeTrue();
+    });
+
+    it('denies an unverified email address', function (): void {
+        $user = User::factory()->unverified()->create(['created_at' => now()->subDays(8)]);
+        $addon = Addon::factory()->create();
+
+        $result = (new AddonPolicy)->endorse($user, $addon);
+
+        expect($result->denied())->toBeTrue()
+            ->and($result->message())->toBe('You must verify your email address before endorsing an addon.');
+    });
+
+    it('denies the addon owner', function (): void {
+        $user = User::factory()->create(['created_at' => now()->subDays(8)]);
+        $addon = Addon::factory()->for($user, 'owner')->create();
+
+        $result = (new AddonPolicy)->endorse($user, $addon);
+
+        expect($result->denied())->toBeTrue()
+            ->and($result->message())->toBe('You cannot endorse your own addon.');
+    });
+
+    it('denies an additional author', function (): void {
+        $author = User::factory()->create(['created_at' => now()->subDays(8)]);
+        $addon = Addon::factory()->create();
+        $addon->additionalAuthors()->attach($author);
+
+        $result = (new AddonPolicy)->endorse($author, $addon);
+
+        expect($result->denied())->toBeTrue()
+            ->and($result->message())->toBe('You cannot endorse your own addon.');
+    });
+
+    it('denies an account younger than seven days', function (): void {
+        $user = User::factory()->create(['created_at' => now()->subDays(6)]);
+        $addon = Addon::factory()->create();
+
+        $result = (new AddonPolicy)->endorse($user, $addon);
+
+        expect($result->denied())->toBeTrue()
+            ->and($result->message())->toBe('Your account must be at least 7 days old to endorse an addon.');
+    });
+});
+
+function viewableAddon(array $modAttributes = []): Addon
+{
+    $mod = Mod::factory()->create(['disabled' => false, 'published_at' => now()->subHour(), ...$modAttributes]);
+
+    // A matching constraint survives the pivot re-resolution that any later SptVersion triggers.
+    $sptVersion = SptVersion::factory()->create();
+    ModVersion::factory()->for($mod)->create([
+        'disabled' => false,
+        'published_at' => now()->subHour(),
+        'spt_version_constraint' => $sptVersion->version,
+    ]);
+
+    return Addon::factory()
+        ->hasVersions(1, ['published_at' => now()->subHour(), 'disabled' => false])
+        ->create(['mod_id' => $mod->id, 'disabled' => false, 'published_at' => now()->subHour()]);
+}
+
+describe('react', function (): void {
+    it('allows a verified account regardless of age', function (): void {
+        $user = User::factory()->create(['created_at' => now()->subDay()]);
+        $addon = viewableAddon();
+
+        expect((new AddonPolicy)->react($user, $addon)->allowed())->toBeTrue();
+    });
+
+    it('hides an addon whose parent mod is unpublished', function (): void {
+        $user = User::factory()->create();
+        $addon = viewableAddon(['published_at' => null]);
+
+        $result = (new AddonPolicy)->react($user, $addon);
+
+        expect($result->denied())->toBeTrue()
+            ->and($result->status())->toBe(404);
+    });
+
+    it('hides an addon whose parent mod is disabled', function (): void {
+        $user = User::factory()->create();
+        $addon = viewableAddon(['disabled' => true]);
+
+        $result = (new AddonPolicy)->react($user, $addon);
+
+        expect($result->denied())->toBeTrue()
+            ->and($result->status())->toBe(404);
+    });
+
+    it('denies an unverified email address', function (): void {
+        $user = User::factory()->unverified()->create();
+        $addon = viewableAddon();
+
+        $result = (new AddonPolicy)->react($user, $addon);
+
+        expect($result->denied())->toBeTrue()
+            ->and($result->message())->toBe('You must verify your email address before reacting.');
+    });
+
+    it('denies the addon owner', function (): void {
+        $user = User::factory()->create();
+        $addon = Addon::factory()->for($user, 'owner')->create();
+
+        $result = (new AddonPolicy)->react($user, $addon);
+
+        expect($result->denied())->toBeTrue()
+            ->and($result->message())->toBe('You cannot react to your own addon.');
+    });
+
+    it('denies an additional author', function (): void {
+        $author = User::factory()->create();
+        $addon = Addon::factory()->create();
+        $addon->additionalAuthors()->attach($author);
+
+        $result = (new AddonPolicy)->react($author, $addon);
+
+        expect($result->denied())->toBeTrue()
+            ->and($result->message())->toBe('You cannot react to your own addon.');
     });
 });

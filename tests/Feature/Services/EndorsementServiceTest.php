@@ -2,14 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Models\Addon;
+use App\Models\AddonEndorsement;
 use App\Models\Mod;
 use App\Models\ModEndorsement;
 use App\Models\User;
-use App\Services\ModEndorsementService;
+use App\Services\EndorsementService;
 use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
-    $this->service = resolve(ModEndorsementService::class);
+    $this->service = resolve(EndorsementService::class);
 });
 
 describe('endorsing', function (): void {
@@ -202,4 +204,99 @@ it('keeps each user and mod pairing on its own counter', function (): void {
         ->and($otherMod->refresh()->endorsements_count)->toBe(1)
         ->and(ModEndorsement::query()->count())->toBe(3)
         ->and(ModEndorsement::query()->active()->count())->toBe(2);
+});
+
+describe('addons', function (): void {
+    it('creates the row and moves the addon counter up by one', function (): void {
+        $user = User::factory()->create();
+        $addon = Addon::factory()->create();
+
+        expect($this->service->endorse($user, $addon))->toBeTrue();
+
+        $endorsement = AddonEndorsement::query()->sole();
+
+        expect($endorsement->user_id)->toBe($user->id)
+            ->and($endorsement->addon_id)->toBe($addon->id)
+            ->and($endorsement->revoked_at)->toBeNull()
+            ->and($addon->refresh()->endorsements_count)->toBe(1);
+    });
+
+    it('revives a withdrawn endorsement without touching endorsed_at', function (): void {
+        $user = User::factory()->create();
+        $addon = Addon::factory()->create();
+
+        $this->service->endorse($user, $addon);
+        $anchor = AddonEndorsement::query()->sole()->endorsed_at;
+
+        $this->travel(10)->days();
+
+        $this->service->revoke($user, $addon);
+        expect($this->service->endorse($user, $addon))->toBeTrue();
+
+        $endorsement = AddonEndorsement::query()->sole();
+
+        expect($endorsement->endorsed_at->toIso8601String())->toBe($anchor->toIso8601String())
+            ->and($endorsement->revoked_at)->toBeNull()
+            ->and($addon->refresh()->endorsements_count)->toBe(1);
+    });
+
+    it('sets revoked_at and moves the addon counter down by one', function (): void {
+        $user = User::factory()->create();
+        $addon = Addon::factory()->create();
+
+        $this->service->endorse($user, $addon);
+
+        expect($this->service->revoke($user, $addon))->toBeTrue()
+            ->and(AddonEndorsement::query()->sole()->revoked_at)->not->toBeNull()
+            ->and($addon->refresh()->endorsements_count)->toBe(0);
+    });
+
+    it('never takes a drifted addon counter below zero', function (): void {
+        $user = User::factory()->create();
+        $addon = Addon::factory()->create();
+
+        $this->service->endorse($user, $addon);
+
+        DB::table('addons')->where('id', $addon->id)->update(['endorsements_count' => 0]);
+
+        $this->service->revoke($user, $addon);
+
+        expect($addon->refresh()->endorsements_count)->toBe(0);
+    });
+
+    it('reports the resulting state through toggle', function (): void {
+        $user = User::factory()->create();
+        $addon = Addon::factory()->create();
+
+        expect($this->service->toggle($user, $addon))->toBeTrue()
+            ->and($addon->refresh()->endorsements_count)->toBe(1)
+            ->and($this->service->toggle($user, $addon))->toBeFalse()
+            ->and($addon->refresh()->endorsements_count)->toBe(0);
+    });
+
+    it('ignores withdrawn rows in isEndorsedBy', function (): void {
+        $user = User::factory()->create();
+        $addon = Addon::factory()->create();
+
+        $this->service->endorse($user, $addon);
+
+        expect($this->service->isEndorsedBy($user, $addon))->toBeTrue();
+
+        $this->service->revoke($user, $addon);
+
+        expect($this->service->isEndorsedBy($user, $addon))->toBeFalse();
+    });
+
+    it('does not create a mod row when an addon sharing its id is endorsed', function (): void {
+        $user = User::factory()->create();
+        $mod = Mod::factory()->create();
+        $addon = Addon::factory()->create(['id' => $mod->id]);
+
+        $this->service->endorse($user, $addon);
+
+        expect(AddonEndorsement::query()->count())->toBe(1)
+            ->and(ModEndorsement::query()->count())->toBe(0)
+            ->and($this->service->isEndorsedBy($user, $mod))->toBeFalse()
+            ->and($mod->refresh()->endorsements_count)->toBe(0);
+    });
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Addon;
 use App\Models\User;
 use App\Traits\Livewire\ModeratesAddon;
+use App\Traits\Livewire\ProvidesReactionSummary;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Lazy;
@@ -14,6 +15,7 @@ use Livewire\WithPagination;
 new #[Lazy] class extends Component
 {
     use ModeratesAddon;
+    use ProvidesReactionSummary;
     use WithPagination;
 
     /**
@@ -57,5 +59,27 @@ new #[Lazy] class extends Component
         $paginator->fragment('addons');
 
         return $paginator;
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function reactableIds(): array
+    {
+        $ids = [];
+
+        foreach ($this->addons->items() as $addon) {
+            $ids[] = $addon->id;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @return class-string<Addon>
+     */
+    protected function reactableClass(): string
+    {
+        return Addon::class;
     }
 };

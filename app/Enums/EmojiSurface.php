@@ -59,7 +59,7 @@ enum EmojiSurface: string
         return match ($this) {
             self::Comments => 'Comment text',
             self::CommentReactions => 'Comment reacts',
-            self::ModReactions => 'Mod reacts',
+            self::ModReactions => 'Mod & addon reacts',
             self::ModDescription => 'Mod description',
         };
     }

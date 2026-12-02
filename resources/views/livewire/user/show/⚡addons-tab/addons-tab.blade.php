@@ -47,6 +47,9 @@
             @foreach ($this->addons as $addon)
                 <x-addon.card
                     :addon="$addon"
+                    :endorsements-count="$addon->endorsements_count"
+                    :reaction-counts="$this->reactionSummary->countsFor($addon->id)"
+                    :reaction-whitelist="$this->reactionWhitelist"
                     wire:key="user-addon-card-{{ $addon->id }}"
                 />
             @endforeach

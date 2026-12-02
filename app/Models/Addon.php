@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Contracts\Commentable;
+use App\Contracts\Reactable;
 use App\Contracts\Reportable;
 use App\Contracts\Trackable;
 use App\Contracts\VersionedCommentable;
@@ -15,6 +16,7 @@ use App\Observers\AddonObserver;
 use App\Support\Api\V0\PublicViewpoint;
 use App\Support\IgnoredContent;
 use App\Traits\HasComments;
+use App\Traits\HasReactions;
 use App\Traits\HasReports;
 use Carbon\CarbonImmutable;
 use Database\Factories\AddonFactory;
@@ -54,6 +56,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property array<int|string, string>|null $thumbnail_variants
  * @property int|null $license_id
  * @property int $downloads
+ * @property int $endorsements_count
  * @property bool $disabled
  * @property bool $contains_ads
  * @property bool $comments_disabled
@@ -74,6 +77,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property-read Collection<int, User> $additionalAuthors
  * @property-read Collection<int, AddonVersion> $versions
  * @property-read Collection<int, SourceCodeLink> $sourceCodeLinks
+ * @property-read Collection<int, AddonEndorsement> $endorsements
  * @property-read AddonVersion|null $latestVersion
  *
  * @implements Commentable<self>
@@ -83,7 +87,7 @@ use Stevebauman\Purify\Facades\Purify;
 #[Appends([
     'detail_url',
 ])]
-final class Addon extends Model implements Commentable, Reportable, Trackable, VersionedCommentable
+final class Addon extends Model implements Commentable, Reactable, Reportable, Trackable, VersionedCommentable
 {
     /** @use HasComments<self> */
     use HasComments;
@@ -91,11 +95,23 @@ final class Addon extends Model implements Commentable, Reportable, Trackable, V
     /** @use HasFactory<AddonFactory> */
     use HasFactory;
 
+    /** @use HasReactions<self> */
+    use HasReactions;
+
     /** @use HasReports<Addon> */
     use HasReports;
 
     use Searchable;
     use Visitable;
+
+    /**
+     * An addon takes reactions only while it is enabled and published. Derived from instance attributes alone, as on
+     * Mod, because the visibility helpers return null when the flags were not selected.
+     */
+    public function canReceiveReactions(): bool
+    {
+        return ! $this->disabled && $this->published_at !== null && ! $this->published_at->isFuture();
+    }
 
     /**
      * The relationship between an addon and its parent mod.
@@ -222,6 +238,36 @@ final class Addon extends Model implements Commentable, Reportable, Trackable, V
 
         return $this->owner_id === $user->id ||
                $this->additionalAuthors()->where('user_id', $user->id)->exists();
+    }
+
+    /**
+     * The relationship between an addon and its endorsements, withdrawn ones included.
+     *
+     * @return HasMany<AddonEndorsement, $this>
+     */
+    public function endorsements(): HasMany
+    {
+        return $this->hasMany(AddonEndorsement::class);
+    }
+
+    /**
+     * Move the denormalised endorsement counter up by one.
+     */
+    public function incrementEndorsements(): void
+    {
+        DB::table('addons')->where('id', $this->id)->increment('endorsements_count');
+    }
+
+    /**
+     * Move it back down. Guarded so a withdrawal can never take a drifted counter below zero, which would either
+     * error or wrap on an unsigned column. UpdateEndorsementsJob repairs the drift itself.
+     */
+    public function decrementEndorsements(): void
+    {
+        DB::table('addons')
+            ->where('id', $this->id)
+            ->where('endorsements_count', '>', 0)
+            ->decrement('endorsements_count');
     }
 
     /**
@@ -624,6 +670,7 @@ final class Addon extends Model implements Commentable, Reportable, Trackable, V
     {
         return [
             'thumbnail_variants' => 'array',
+            'endorsements_count' => 'integer',
             'disabled' => 'boolean',
             'contains_ads' => 'boolean',
             'comments_disabled' => 'boolean',

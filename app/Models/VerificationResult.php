@@ -9,6 +9,7 @@ use App\Enums\VerificationCheckType;
 use App\Enums\VerificationStatus;
 use App\Enums\VerificationTrigger;
 use App\Jobs\RunVerificationJob;
+use App\Models\Scopes\PublishedScope;
 use App\Observers\VerificationResultObserver;
 use App\Support\DataTransferObjects\VerificationCheck;
 use Carbon\CarbonImmutable;
@@ -98,13 +99,14 @@ final class VerificationResult extends Model
     }
 
     /**
-     * The polymorphic relationship to the parent model (ModVersion or AddonVersion).
+     * The polymorphic relationship to the parent model (ModVersion or AddonVersion). Unscoped because the queue worker
+     * has no authenticated user, and a run belongs to its version whatever its publish state.
      *
      * @return MorphTo<Model, $this>
      */
     public function verifiable(): MorphTo
     {
-        return $this->morphTo();
+        return $this->morphTo()->withoutGlobalScope(PublishedScope::class);
     }
 
     /**

@@ -547,6 +547,16 @@ describe('staff ruling lock', function (): void {
         expect($this->policy->unpin($modOwner, $comment))->toBeFalse();
     });
 
+    it('stops an addon owner pinning a comment staff have ruled on', function (): void {
+        $addonOwner = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $addonOwner->id]);
+        $comment = Comment::factory()->for($addon, 'commentable')->create([
+            'staff_moderated_at' => now(),
+        ]);
+
+        expect($this->policy->pin($addonOwner, $comment))->toBeFalse();
+    });
+
     it('stops a mod author, not just the owner', function (): void {
         $modAuthor = User::factory()->create();
         $mod = Mod::factory()->create();
@@ -659,6 +669,29 @@ describe('unpin Policy Method', function (): void {
         ]);
 
         expect($this->policy->unpin($this->user, $comment))->toBeFalse();
+    });
+
+    it('returns true for an addon owner undoing their own pin', function (): void {
+        $addonOwner = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $addonOwner->id]);
+        $comment = Comment::factory()->for($addon, 'commentable')->create([
+            'pinned_at' => now(),
+            'pinned_by' => $addonOwner->id,
+        ]);
+
+        expect($this->policy->unpin($addonOwner, $comment))->toBeTrue();
+    });
+
+    it('returns false for an addon owner undoing a moderator pin', function (): void {
+        $addonOwner = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $addonOwner->id]);
+        $comment = Comment::factory()->for($addon, 'commentable')->create([
+            'pinned_at' => now(),
+            'pinned_by' => $this->moderator->id,
+        ]);
+
+        expect($this->policy->pin($addonOwner, $comment))->toBeTrue()
+            ->and($this->policy->unpin($addonOwner, $comment))->toBeFalse();
     });
 });
 
@@ -1191,6 +1224,53 @@ describe('pin authorization', function (): void {
 
         // Moderator should not see the owner pin action (they use the moderation dropdown)
         expect($moderator->can('showOwnerPinAction', $comment))->toBeFalse();
+    });
+
+    it('allows addon owners and co-authors to pin a root addon comment', function (): void {
+        $owner = User::factory()->create();
+        $author = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $owner->id]);
+        $addon->additionalAuthors()->attach($author);
+        $comment = Comment::factory()->for($addon, 'commentable')->create();
+
+        expect($owner->can('pin', $comment))->toBeTrue()
+            ->and($author->can('pin', $comment))->toBeTrue();
+    });
+
+    it('prevents regular users and owners of a different addon from pinning an addon comment', function (): void {
+        $otherOwner = User::factory()->create();
+        Addon::factory()->create(['owner_id' => $otherOwner->id]);
+        $comment = Comment::factory()->for(Addon::factory()->create(), 'commentable')->create();
+
+        expect($this->user->can('pin', $comment))->toBeFalse()
+            ->and($otherOwner->can('pin', $comment))->toBeFalse();
+    });
+
+    it('prevents pinning addon reply comments', function (): void {
+        $owner = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $owner->id]);
+        $root = Comment::factory()->for($addon, 'commentable')->create();
+        $reply = Comment::factory()->for($addon, 'commentable')->create([
+            'parent_id' => $root->id,
+            'root_id' => $root->id,
+        ]);
+
+        expect($owner->can('pin', $root))->toBeTrue()
+            ->and($owner->can('pin', $reply))->toBeFalse()
+            ->and($owner->can('showOwnerPinAction', $reply))->toBeFalse();
+    });
+
+    it('shows owner pin actions only to addon owners and co-authors', function (): void {
+        $owner = User::factory()->create();
+        $author = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $owner->id]);
+        $addon->additionalAuthors()->attach($author);
+        $comment = Comment::factory()->for($addon, 'commentable')->create();
+
+        expect($owner->can('showOwnerPinAction', $comment))->toBeTrue()
+            ->and($author->can('showOwnerPinAction', $comment))->toBeTrue()
+            ->and($this->user->can('showOwnerPinAction', $comment))->toBeFalse()
+            ->and($this->moderator->can('showOwnerPinAction', $comment))->toBeFalse();
     });
 });
 

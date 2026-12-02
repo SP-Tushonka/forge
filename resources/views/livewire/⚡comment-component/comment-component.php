@@ -290,22 +290,6 @@ new class extends Component
     }
 
     /**
-     * @return class-string<Comment>
-     */
-    protected function reactableClass(): string
-    {
-        return Comment::class;
-    }
-
-    /**
-     * The bar beneath a comment, which staff restrict separately from writing :shortcode: in the comment itself.
-     */
-    protected function reactionSurface(): EmojiSurface
-    {
-        return EmojiSurface::CommentReactions;
-    }
-
-    /**
      * Get the IDs of users blocked by the authenticated user.
      *
      * @return list<int>
@@ -535,29 +519,6 @@ new class extends Component
         $this->deletingCommentId = null;
 
         $this->dispatch('$refresh');
-    }
-
-    /**
-     * Confirm a reaction target really belongs to the commentable this component is rendering. Without it the shared
-     * trait would accept any comment id on the site.
-     */
-    protected function guardReactable(Model $reactable): void
-    {
-        if ($reactable instanceof Comment) {
-            $this->validateCommentBelongsToCommentable($reactable);
-        }
-    }
-
-    protected function afterReactionToggled(Model $reactable): void
-    {
-        if (! $reactable instanceof Comment) {
-            return;
-        }
-
-        $reactable->loadCount('reactions');
-        $this->updateCachedDescendant($reactable);
-
-        unset($this->reactionSummary);
     }
 
     /**
@@ -1377,6 +1338,56 @@ new class extends Component
             'showDescendants' => $this->showDescendants,
             'loadedDescendants' => $this->loadedDescendants,
         ];
+    }
+
+    /**
+     * Whether the signed-in user is commenting on their own content (or is staff), so update-request warnings do not apply.
+     */
+    #[Computed]
+    public function trustedCommenter(): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && $this->isExemptFromRateLimit($user);
+    }
+
+    /**
+     * @return class-string<Comment>
+     */
+    protected function reactableClass(): string
+    {
+        return Comment::class;
+    }
+
+    /**
+     * The bar beneath a comment, which staff restrict separately from writing :shortcode: in the comment itself.
+     */
+    protected function reactionSurface(): EmojiSurface
+    {
+        return EmojiSurface::CommentReactions;
+    }
+
+    /**
+     * Confirm a reaction target really belongs to the commentable this component is rendering. Without it the shared
+     * trait would accept any comment id on the site.
+     */
+    protected function guardReactable(Model $reactable): void
+    {
+        if ($reactable instanceof Comment) {
+            $this->validateCommentBelongsToCommentable($reactable);
+        }
+    }
+
+    protected function afterReactionToggled(Model $reactable): void
+    {
+        if (! $reactable instanceof Comment) {
+            return;
+        }
+
+        $reactable->loadCount('reactions');
+        $this->updateCachedDescendant($reactable);
+
+        unset($this->reactionSummary);
     }
 
     /**

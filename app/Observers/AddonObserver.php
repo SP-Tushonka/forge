@@ -43,7 +43,9 @@ final readonly class AddonObserver
 
         $this->thumbnailService->deleteVariants($disk, $addon->thumbnail_variants);
 
-        // Polymorphic relations are not cascaded by the DB; remove list references here.
+        // Polymorphic relations are not cascaded by the DB; remove list references and reactions here.
+        $addon->reactions()->delete();
+
         ModListItem::query()
             ->where('listable_type', Addon::class)
             ->where('listable_id', $addon->id)

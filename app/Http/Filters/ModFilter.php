@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Filters;
 
 use App\Enums\FikaCompatibility;
+use App\Enums\ModSortOrder;
 use App\Models\Mod;
-use App\Models\ModVersion;
 use App\Models\SptVersion;
 use App\Support\SemiJoinHint;
 use Illuminate\Database\Eloquent\Builder;
@@ -142,67 +142,7 @@ final class ModFilter
             return $this->builder;
         }
 
-        return match ($type) {
-            'updated' => $this->orderByLatestVersionCreatedAt(),
-            'downloaded' => $this->builder->orderByDesc('mods.downloads'),
-            'favourited' => $this->orderByFavouriteCount(),
-            'endorsed' => $this->orderByEndorsementCount(),
-            default => $this->builder->latest('mods.created_at'),
-        };
-    }
-
-    /**
-     * Order mods by their denormalized favourite count, breaking ties by newest creation date.
-     *
-     * @return Builder<Mod>
-     */
-    private function orderByFavouriteCount(): Builder
-    {
-        return $this->builder
-            ->orderByDesc('mods.favourites_count')
-            ->latest('mods.created_at');
-    }
-
-    /**
-     * Order mods by their denormalized endorsement count, breaking ties by newest creation date.
-     *
-     * @return Builder<Mod>
-     */
-    private function orderByEndorsementCount(): Builder
-    {
-        return $this->builder
-            ->orderByDesc('mods.endorsements_count')
-            ->latest('mods.created_at');
-    }
-
-    /**
-     * Order mods by their latest version's created_at date.
-     *
-     * @return Builder<Mod>
-     */
-    private function orderByLatestVersionCreatedAt(): Builder
-    {
-        $showDisabled = auth()->user()?->isModOrAdmin() ?? false;
-
-        return $this->builder
-            ->addSelect([
-                'latest_version_created_at' => ModVersion::query()
-                    ->select('mod_versions.created_at')
-                    ->whereColumn('mod_versions.mod_id', 'mods.id')
-                    ->whereNotNull('mod_versions.published_at')
-                    ->where('mod_versions.disabled', false)
-                    ->whereExists(function (QueryBuilder $query) use ($showDisabled): void {
-                        $query->select(DB::raw(1))
-                            ->from('mod_version_spt_version')
-                            ->join('spt_versions', 'mod_version_spt_version.spt_version_id', '=', 'spt_versions.id')
-                            ->whereColumn('mod_version_spt_version.mod_version_id', 'mod_versions.id')
-                            ->unless($showDisabled, fn (QueryBuilder $q) => $q->whereNotNull('spt_versions.publish_date')
-                                ->where('spt_versions.publish_date', '<=', now()));
-                    })
-                    ->latest('mod_versions.created_at')
-                    ->limit(1),
-            ])
-            ->latest('latest_version_created_at');
+        return $this->builder->sortedBy(ModSortOrder::tryFrom($type) ?? ModSortOrder::Created);
     }
 
     /**

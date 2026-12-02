@@ -48,7 +48,7 @@ describe('Staff emoji surface columns', function (): void {
             ->waitForText('Reaction emoji')
             ->assertSee('Comment text')
             ->assertSee('Comment reacts')
-            ->assertSee('Mod reacts')
+            ->assertSee('Mod & addon reacts')
             ->assertSee('Mod description')
             ->assertPresent('@emoji-surface-fire-comments')
             ->assertPresent('@emoji-surface-fire-comment_reactions')

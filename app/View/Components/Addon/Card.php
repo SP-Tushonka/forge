@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\View\Components\Addon;
 
 use App\Models\Addon as AddonModel;
+use App\Models\Emoji;
 use App\Models\ModVersion;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\View\Component;
 use Illuminate\View\View;
 
@@ -14,10 +16,16 @@ final class Card extends Component
 {
     /**
      * Create a new component instance.
+     *
+     * @param  array<int, int>  $reactionCounts
+     * @param  SupportCollection<int, Emoji>|null  $reactionWhitelist
      */
     public function __construct(
         public AddonModel $addon,
         public ?int $selectedModVersionId = null,
+        public ?int $endorsementsCount = null,
+        public array $reactionCounts = [],
+        public ?SupportCollection $reactionWhitelist = null,
     ) {
         //
     }
