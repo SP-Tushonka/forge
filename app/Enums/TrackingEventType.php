@@ -724,7 +724,7 @@ enum TrackingEventType: string
     public function isPrivate(): bool
     {
         return match ($this) {
-            self::COMMENT_CREATE, self::COMMENT_EDIT, self::COMMENT_SOFT_DELETE, self::COMMENT_LIKE, self::COMMENT_UNLIKE,
+            self::COMMENT_CREATE, self::COMMENT_EDIT, self::COMMENT_LIKE, self::COMMENT_UNLIKE,
             self::MOD_REACT, self::MOD_UNREACT, self::ADDON_REACT, self::ADDON_UNREACT,
             self::ISSUE_CREATE, self::ISSUE_EDIT, self::ISSUE_REACT, self::ISSUE_UNREACT => false,
             default => true,
