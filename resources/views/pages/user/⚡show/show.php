@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Models\Ban;
+use App\Models\Report;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
+use App\Models\UserWarning;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
@@ -74,17 +76,27 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function getActiveBan(): ?Ban
     {
-        if ($this->user->isNotBanned()) {
+        return auth()->user()?->isModOrAdmin() ? $this->user->banInForce() : null;
+    }
+
+    /**
+     * Warnings the viewer may see; owners get active ones without the reason or issuer.
+     *
+     * @return Collection<int, UserWarning>|null
+     */
+    public function visibleWarnings(): ?Collection
+    {
+        $viewer = auth()->user();
+
+        if (! $viewer?->can('viewWarnings', $this->user)) {
             return null;
         }
 
-        /** @var Ban|null */
-        return $this->user
-            ->bans()
-            ->where(function (Builder $query): void {
-                $query->whereNull('expired_at')->orWhere('expired_at', '>', now());
-            })
-            ->first();
+        $warnings = $viewer->isModOrAdmin()
+            ? $this->user->warnings()->with(['issuedBy', 'ban'])->latest()->get()
+            : $this->user->warnings()->active()->latest()->get(['id', 'user_id', 'user_message', 'created_at', 'expires_at']);
+
+        return $warnings->isEmpty() ? null : $warnings;
     }
 
     /**
@@ -114,6 +126,9 @@ new #[Layout('layouts::base')] class extends Component
             'addonCount' => $this->getAddonCount(),
             'activeBan' => $this->getActiveBan(),
             'robots' => $this->getRobots(),
+            'warnings' => $this->visibleWarnings(),
+            'warningsDetailed' => (bool) auth()->user()?->isModOrAdmin(),
+            'showModerationMenu' => Gate::any(['warn', 'ban'], $this->user) || Gate::allows('viewAny', Report::class),
         ];
     }
 
@@ -139,13 +154,7 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         // For guests and normal users, redirect to banned user page
-        /** @var Ban|null $activeBan */
-        $activeBan = $this->user
-            ->bans()
-            ->where(function (Builder $query): void {
-                $query->whereNull('expired_at')->orWhere('expired_at', '>', now());
-            })
-            ->first();
+        $activeBan = $this->user->banInForce();
 
         // Flash ban expiry date to session if available
         if ($activeBan && $activeBan->getAttribute('expired_at')) {

@@ -16,8 +16,6 @@ new class extends Component
 
     public User $user;
 
-    public string $size = 'sm';
-
     public bool $showModal = false;
 
     /**

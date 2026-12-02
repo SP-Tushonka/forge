@@ -42,9 +42,6 @@ new class extends Component
     /** Controls visibility of the unban modal */
     public bool $showUnbanModal = false;
 
-    /** The size of the button */
-    public string $size = 'sm';
-
     /** The selected report to link to the ban action */
     public int $selectedReportId = 0;
 

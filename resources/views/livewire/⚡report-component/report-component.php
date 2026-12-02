@@ -43,7 +43,7 @@ new class extends Component
     public bool $canReportItem = false;
 
     /**
-     * The type of the report button to output. Options are 'link', 'button', or 'comment'.
+     * The type of the report button to output. Options are 'link', 'button', 'comment', or 'menu-item'.
      */
     #[Locked]
     public string $variant;

@@ -730,7 +730,7 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
             return $this->bans->contains(fn (Ban $ban): bool => $ban->expired_at === null || $ban->expired_at->isFuture());
         }
 
-        $state = Cache::remember(self::banStateCacheKey($this->id), now()->addHour(), fn (): string => $this->freshBanState());
+        $state = $this->banState();
 
         if ($state === 'permanent') {
             return true;
@@ -741,6 +741,39 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
         }
 
         return CarbonImmutable::parse($state)->isFuture();
+    }
+
+    /**
+     * Check if the user has a ban that never expires, reading the same sources as isBanned().
+     */
+    public function isPermanentlyBanned(): bool
+    {
+        if ($this->relationLoaded('bans')) {
+            return $this->bans->contains(fn (Ban $ban): bool => $ban->expired_at === null);
+        }
+
+        return $this->banState() === 'permanent';
+    }
+
+    /**
+     * The active ban that ends last, a permanent ban winning over any temporary one.
+     */
+    public function banInForce(): ?Ban
+    {
+        $active = $this->bans()
+            ->where(fn (Builder $query): Builder => $query->whereNull('expired_at')->orWhere('expired_at', '>', now()))
+            ->get();
+
+        return $active->first(fn (Ban $ban): bool => $ban->expired_at === null)
+            ?? $active->sortByDesc(fn (Ban $ban): int => $ban->expired_at?->getTimestamp() ?? 0)->first();
+    }
+
+    /**
+     * @return HasMany<UserWarning, $this>
+     */
+    public function warnings(): HasMany
+    {
+        return $this->hasMany(UserWarning::class);
     }
 
     /**
@@ -1393,6 +1426,11 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
         IgnoredContent::flush();
         Cache::forget(sprintf('user:%s:nav-updated-mods-count', $this->id));
         Cache::forget(sprintf('user:%s:nav-created-mods-count', $this->id));
+    }
+
+    private function banState(): string
+    {
+        return Cache::remember(self::banStateCacheKey($this->id), now()->addHour(), fn (): string => $this->freshBanState());
     }
 
     /**

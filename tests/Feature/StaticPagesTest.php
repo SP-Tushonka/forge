@@ -42,4 +42,17 @@ describe('static pages', function (): void {
     it('renders the banned user page', function (): void {
         $this->get('/user-banned')->assertOk();
     });
+
+    it('publishes the warning ladder', function (): void {
+        $this->get('/community-standards')
+            ->assertSee('2 active warnings: 7-day ban')
+            ->assertSee('3 active warnings: 30-day ban')
+            ->assertSee('4 active warnings: permanent ban')
+            ->assertDontSee('Temporary Restrictions');
+    });
+
+    it('publishes how long warnings are kept', function (): void {
+        $this->get('/privacy-policy')
+            ->assertSee('A warning counts toward automatic bans for 2 years');
+    });
 });

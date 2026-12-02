@@ -10,13 +10,14 @@
             variant="outline"
             size="{{ $size }}"
             class="whitespace-nowrap"
+            aria-label="{{ __('Following') }}"
         >
             <div class="flex items-center">
                 <flux:icon.heart
                     variant="solid"
-                    class="{{ $size === 'xs' ? 'size-3' : 'size-4' }} mr-1.5 text-red-500"
+                    class="{{ $size === 'xs' ? 'size-3' : 'size-4' }} text-red-500 sm:mr-1.5"
                 />
-                {{ __('Following') }}
+                <span class="max-sm:hidden">{{ __('Following') }}</span>
             </div>
         </flux:button>
     @else
@@ -26,13 +27,14 @@
             variant="outline"
             size="{{ $size }}"
             class="whitespace-nowrap"
+            aria-label="{{ __('Follow') }}"
         >
             <div class="flex items-center">
                 <flux:icon.heart
                     variant="outline"
-                    class="{{ $size === 'xs' ? 'size-3' : 'size-4' }} mr-1.5 text-white"
+                    class="{{ $size === 'xs' ? 'size-3' : 'size-4' }} text-white sm:mr-1.5"
                 />
-                {{ __('Follow') }}
+                <span class="max-sm:hidden">{{ __('Follow') }}</span>
             </div>
         </flux:button>
     @endif

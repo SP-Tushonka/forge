@@ -65,7 +65,7 @@
         />
     </x-slot>
 
-    <p><strong>Effective Date:</strong> August 26, 2025<br><strong>Last Updated:</strong> August 26, 2025</p>
+    <p><strong>Effective Date:</strong> August 26, 2025<br><strong>Last Updated:</strong> December 2, 2026</p>
 
     <h2 id="community-vision">1. Our Community Vision</h2>
 
@@ -366,16 +366,22 @@
 
     <h2 id="consequences-appeals">8. Consequences and Appeals</h2>
 
-    <h3 id="8-1-progressive-enforcement">8.1 Progressive Enforcement</h3>
+    <h3 id="8-1-progressive-enforcement">8.1 Warnings and Progressive Enforcement</h3>
 
-    <h4 id="typical-progression">Typical Progression:</h4>
-    <ol>
-        <li><strong>Informal Warning:</strong> Staff guidance on rule adherence</li>
-        <li><strong>Formal Warning:</strong> Official notice added to account</li>
-        <li><strong>Temporary Restrictions:</strong> Limited posting, messaging, or upload privileges</li>
-        <li><strong>Temporary Suspension:</strong> Account temporarily disabled</li>
-        <li><strong>Permanent Ban:</strong> Complete removal from the platform</li>
-    </ol>
+    <p>Moderators may first remind you of the rules informally. For rule breaks that don't call for a ban, a moderator
+        may give you a formal warning. You'll receive it as a message from Moderator explaining what happened.</p>
+
+    <p>Warnings add up. A warning stays active for 2 years after it is issued, and bans are applied automatically as
+        active warnings build up:</p>
+    <ul>
+        <li>2 active warnings: 7-day ban</li>
+        <li>3 active warnings: 30-day ban</li>
+        <li>4 active warnings: permanent ban</li>
+    </ul>
+
+    <p>You can see your active warnings on your profile. Other members can't. A warning can also be issued while you
+        are serving a temporary ban, for example for an earlier violation found later; if it reaches the next step, the
+        new ban starts then.</p>
 
     <h4 id="factors-considered">Factors Considered:</h4>
     <ul>
@@ -531,5 +537,5 @@
             >Content Guidelines</a>, and <a href="{{ route('static.dmca') }}">DMCA Copyright Notice</a> to govern your
             use of The Forge.</em></p>
 
-    <p><em>Last updated: August 26, 2025</em></p>
+    <p><em>Last updated: December 2, 2026</em></p>
 </x-layouts::static-toc>

@@ -57,7 +57,7 @@ Route::middleware('cache.headers:public;max_age=31536000;immutable')->withoutMid
     ProtectAgainstSpam::class,
 ])->get('/avatars/{initials}.svg', DefaultAvatarController::class)->name('avatar.default');
 
-Route::middleware('auth.banned')->group(function (): void {
+Route::middleware('reject.banned')->group(function (): void {
 
     Route::livewire('/', 'pages::homepage')
         ->name('home');
