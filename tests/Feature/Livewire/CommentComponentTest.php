@@ -56,6 +56,41 @@ function createModerator(): User
     return User::factory()->moderator()->create();
 }
 
+dataset('ownContentCommenters', [
+    'mod owner' => function (): array {
+        $mod = Mod::factory()->create();
+
+        return [$mod, $mod->owner];
+    },
+    'mod co-author' => function (): array {
+        $mod = Mod::factory()->create();
+        $coAuthor = User::factory()->create();
+        $mod->additionalAuthors()->attach($coAuthor);
+
+        return [$mod, $coAuthor];
+    },
+    'addon owner' => function (): array {
+        $addon = Addon::factory()->create();
+
+        return [$addon, $addon->owner];
+    },
+    'issue on own mod' => function (): array {
+        $issue = ModIssue::factory()->create();
+
+        return [$issue, $issue->mod->owner];
+    },
+    'mod list owner' => function (): array {
+        $list = ModList::factory()->create();
+
+        return [$list, $list->owner];
+    },
+    'own profile' => function (): array {
+        $user = User::factory()->create();
+
+        return [$user, $user];
+    },
+]);
+
 describe('Creation', function (): void {
     describe('permissions', function (): void {
         it('should not allow a guest to create a comment', function (): void {
@@ -365,40 +400,7 @@ describe('Creation', function (): void {
                 ->count();
 
             expect($comments)->toBe(2);
-        })->with([
-            'mod owner' => function (): array {
-                $mod = Mod::factory()->create();
-
-                return [$mod, $mod->owner];
-            },
-            'mod co-author' => function (): array {
-                $mod = Mod::factory()->create();
-                $coAuthor = User::factory()->create();
-                $mod->additionalAuthors()->attach($coAuthor);
-
-                return [$mod, $coAuthor];
-            },
-            'addon owner' => function (): array {
-                $addon = Addon::factory()->create();
-
-                return [$addon, $addon->owner];
-            },
-            'issue on own mod' => function (): array {
-                $issue = ModIssue::factory()->create();
-
-                return [$issue, $issue->mod->owner];
-            },
-            'mod list owner' => function (): array {
-                $list = ModList::factory()->create();
-
-                return [$list, $list->owner];
-            },
-            'own profile' => function (): array {
-                $user = User::factory()->create();
-
-                return [$user, $user];
-            },
-        ]);
+        })->with('ownContentCommenters');
 
         it('should not count comments on own content towards the rate limit elsewhere', function (): void {
             $ownMod = Mod::factory()->create();
@@ -2668,6 +2670,8 @@ describe('Deletion', function (): void {
 
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -2693,6 +2697,8 @@ describe('Deletion', function (): void {
 
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -2740,6 +2746,8 @@ describe('Deletion', function (): void {
 
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmSoftDeleteComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('softDeleteComment')
                 ->assertSuccessful();
 
@@ -2826,6 +2834,28 @@ describe('Deletion', function (): void {
             $comment->refresh();
             expect($comment->pinned_at)->not->toBeNull()
                 ->and($comment->pinned_by)->toBe($modOwner->id);
+        });
+
+        it('records the addon owner when they pin a comment', function (): void {
+            $addon = Addon::factory()->create();
+            $addonOwner = $addon->owner;
+
+            $comment = Comment::factory()->create([
+                'commentable_type' => Addon::class,
+                'commentable_id' => $addon->id,
+                'user_id' => User::factory()->create()->id,
+            ]);
+
+            $this->actingAs($addonOwner);
+
+            Livewire::test('comment-component', ['commentable' => $addon])
+                ->call('confirmPinComment', $comment->id)
+                ->call('pinComment')
+                ->assertSuccessful();
+
+            $comment->refresh();
+            expect($comment->pinned_at)->not->toBeNull()
+                ->and($comment->pinned_by)->toBe($addonOwner->id);
         });
 
         it('prevents a mod owner from undoing a moderator pin', function (): void {
@@ -2926,6 +2956,8 @@ describe('Deletion', function (): void {
             $this->actingAs($moderator);
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -3101,6 +3133,8 @@ describe('Deletion', function (): void {
 
             Livewire::test('comment-component', ['commentable' => $mod])
                 ->call('confirmRestoreComment', $comment->id)
+                ->set('moderationReason', 'Policy violation')
+                ->set('moderationUserMessage', 'Please keep comments on topic.')
                 ->call('restoreComment')
                 ->assertSuccessful();
 
@@ -3345,6 +3379,23 @@ describe('Display', function (): void {
         Livewire::test('comment-component', ['commentable' => $mod])
             ->assertSee('This is the root comment.')
             ->assertSee('reply', false);
+    });
+
+    // Authors load with a column list that omits system_key, and a photo-less avatar checks for the moderator account.
+    it('renders a thread whose author has no profile photo', function (): void {
+        $author = User::factory()->create(['profile_photo_path' => null]);
+        $list = ModList::factory()->public()->create();
+
+        Comment::factory()->create([
+            'commentable_type' => $list->getMorphClass(),
+            'commentable_id' => $list->id,
+            'user_id' => $author->id,
+            'body' => 'A comment from an author without a photo.',
+        ]);
+
+        $this->get($list->detailUrl())
+            ->assertOk()
+            ->assertSeeText('A comment from an author without a photo.');
     });
 });
 
@@ -4373,6 +4424,8 @@ describe('SpamRibbon', function (): void {
         $this->actingAs($moderator);
 
         Livewire::test('comment-component', ['commentable' => $mod])
+            ->set('moderationReason', 'Advertising')
+            ->set('moderationUserMessage', 'Please keep comments on topic.')
             ->call('markCommentAsSpam', $comment->id)
             ->assertDispatched('comment-updated', $comment->id, spam: true);
 
@@ -4420,6 +4473,8 @@ describe('SpamRibbon', function (): void {
         $this->actingAs($moderator);
 
         Livewire::test('comment-component', ['commentable' => $mod])
+            ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please keep comments on topic.')
             ->call('softDeleteComment', $comment->id)
             ->assertDispatched('comment-updated', $comment->id, deleted: true);
 
@@ -4442,6 +4497,8 @@ describe('SpamRibbon', function (): void {
         $this->actingAs($moderator);
 
         Livewire::test('comment-component', ['commentable' => $mod])
+            ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please keep comments on topic.')
             ->call('restoreComment', $comment->id)
             ->assertDispatched('comment-updated', $comment->id, deleted: false);
 
@@ -5090,4 +5147,99 @@ describe('comment watching', function (): void {
             ->call('toggleSubscription')
             ->assertSee('Watching comments');
     });
+});
+
+describe('update request warning', function (): void {
+    it('is hidden from people commenting on their own content', function (array $case): void {
+        [$commentable, $user] = $case;
+
+        Livewire::actingAs($user)
+            ->test('comment-component', ['commentable' => $commentable])
+            ->assertSee('Post Comment')
+            ->assertDontSee('Potential Update Request Detected');
+    })->with('ownContentCommenters');
+
+    it('is hidden from addon co-authors and moderators', function (array $case): void {
+        [$commentable, $user] = $case;
+
+        Livewire::actingAs($user)
+            ->test('comment-component', ['commentable' => $commentable])
+            ->assertSee('Post Comment')
+            ->assertDontSee('Potential Update Request Detected');
+    })->with([
+        'addon co-author' => function (): array {
+            $addon = Addon::factory()->create();
+            $coAuthor = User::factory()->create();
+            $addon->additionalAuthors()->attach($coAuthor);
+
+            return [$addon, $coAuthor];
+        },
+        'moderator on someone else\'s mod' => fn (): array => [Mod::factory()->create(), createModerator()],
+    ]);
+
+    it('is still shown to other commenters', function (): void {
+        Livewire::actingAs(User::factory()->create())
+            ->test('comment-component', ['commentable' => Mod::factory()->create()])
+            ->assertSee('Potential Update Request Detected');
+    });
+
+    it('is hidden in the reply form for the mod owner', function (): void {
+        $mod = Mod::factory()->create();
+        $comment = Comment::factory()->create([
+            'commentable_id' => $mod->id,
+            'commentable_type' => $mod::class,
+        ]);
+
+        Livewire::actingAs($mod->owner)
+            ->test('comment-component', ['commentable' => $mod])
+            ->call('toggleReplyForm', $comment->id)
+            ->assertSee('Post Reply')
+            ->assertDontSee('Potential Update Request Detected');
+    });
+
+    it('is shown in the reply form for other commenters', function (): void {
+        $mod = Mod::factory()->create();
+        $comment = Comment::factory()->create([
+            'commentable_id' => $mod->id,
+            'commentable_type' => $mod::class,
+        ]);
+
+        $component = Livewire::actingAs(User::factory()->create())
+            ->test('comment-component', ['commentable' => $mod])
+            ->call('toggleReplyForm', $comment->id)
+            ->assertSee('Post Reply');
+
+        expect(mb_substr_count($component->html(), 'Potential Update Request Detected'))->toBe(2);
+    });
+});
+
+describe('mandatory moderation reason', function (): void {
+    it('rejects a staff comment action without a reason', function (string $confirm, string $action): void {
+        $admin = User::factory()->admin()->create();
+        $mod = createPublishedMod();
+        $deletedAt = $action === 'restoreComment' ? now()->subMinute() : null;
+
+        $comment = Comment::factory()->create([
+            'commentable_type' => Mod::class,
+            'commentable_id' => $mod->id,
+            'user_id' => User::factory()->create()->id,
+            'deleted_at' => $deletedAt,
+        ]);
+
+        $this->actingAs($admin);
+
+        Livewire::test('comment-component', ['commentable' => $mod])
+            ->call($confirm, $comment->id)
+            ->set('moderationReason', '   ')
+            ->call($action)
+            ->assertHasErrors(['moderationReason' => 'required']);
+
+        $fresh = Comment::query()->find($comment->id);
+        expect($fresh)->not->toBeNull()
+            ->and($fresh->deleted_at?->timestamp)->toBe($deletedAt?->timestamp);
+    })->with([
+        ['confirmSoftDeleteComment', 'softDeleteComment'],
+        ['confirmHardDeleteComment', 'hardDeleteComment'],
+        ['confirmRestoreComment', 'restoreComment'],
+    ]);
 });

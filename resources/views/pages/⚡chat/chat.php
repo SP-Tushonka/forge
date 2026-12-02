@@ -592,6 +592,10 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function isUserOnline(User $otherUser): bool
     {
+        if ($otherUser->isModeratorAccount()) {
+            return false;
+        }
+
         $currentUser = Auth::user();
         if ($currentUser && $currentUser->isBlockedMutually($otherUser)) {
             return false;
@@ -605,6 +609,10 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function getUserLastSeen(User $otherUser): ?string
     {
+        if ($otherUser->isModeratorAccount()) {
+            return null;
+        }
+
         $currentUser = Auth::user();
         if ($currentUser && $currentUser->isBlockedMutually($otherUser)) {
             return __('Not available');
@@ -767,7 +775,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function toggleNotifications(): void
     {
-        if (! $this->selectedConversation instanceof Conversation) {
+        if (! $this->selectedConversation instanceof Conversation || $this->selectedConversation->isModeratorChat()) {
             return;
         }
 

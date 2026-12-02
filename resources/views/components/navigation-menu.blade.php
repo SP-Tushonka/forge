@@ -132,6 +132,13 @@
                             @endpersist
                         @endauth
 
+                        {{-- Moderator Chats Dropdown --}}
+                        @can('viewAny', \App\Models\Report::class)
+                            @persist('navigation-moderator-chat')
+                                <livewire:navigation-moderator-chat />
+                            @endpersist
+                        @endcan
+
                         {{-- Moderation/Staff Dropdown --}}
                         @auth
                             @if (auth()->user()->isModOrAdmin())
@@ -422,6 +429,17 @@
                     <flux:icon.chat-bubble-left-ellipsis class="h-5 w-5" />
                     <span>{{ __('Chat') }}</span>
                 </a>
+                {{-- Mobile Moderator Chats Button --}}
+                @can('viewAny', \App\Models\Report::class)
+                    <a
+                        href="{{ route('moderator-chat') }}"
+                        wire:navigate
+                        class="inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-gray-300 transition duration-150 ease-in-out hover:bg-gray-700/50 hover:text-white"
+                    >
+                        <flux:icon.shield-check class="h-5 w-5" />
+                        <span class="sr-only">{{ __('Moderator chats') }}</span>
+                    </a>
+                @endcan
             </div>
             <div class="mx-3 py-3">
                 <div class="space-y-1">

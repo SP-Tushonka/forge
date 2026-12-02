@@ -142,6 +142,7 @@
                             <flux:textarea
                                 wire:model="reason"
                                 label="Reason"
+                                badge="Required"
                                 description="Why this account is being watched. Every admin sees it on each alert, and it is included in alert emails, so do not paste IP addresses or email addresses."
                                 rows="2"
                             />

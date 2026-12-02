@@ -65,7 +65,7 @@
         />
     </x-slot>
 
-    <p><strong>Effective Date:</strong> September 27, 2026<br><strong>Last Updated:</strong> September 29, 2026</p>
+    <p><strong>Effective Date:</strong> September 27, 2026<br><strong>Last Updated:</strong> December 2, 2026</p>
 
     <h2 id="introduction">1. Introduction</h2>
 
@@ -266,7 +266,7 @@
         <li><strong>While your account exists:</strong> we keep your account and what you post</li>
         <li><strong>When you delete your account:</strong> it is deleted immediately, along with your comments,
             reactions, endorsements, issues, mod lists, the record of which mod versions you downloaded, your mod
-            subscriptions, follows, blocks, the mods and members you ignore, the reports you filed, your Discord link,
+            subscriptions, follows, blocks, the mods and members you ignore, the reports you filed, the warnings on your account, your Discord link,
             and your private conversations. Deleting a conversation this way removes it for the other person too.
             Activity records and notifications linked to your account are deleted within a day. Ban records and account
             monitoring are the exceptions; see 6.3 and 6.4</li>
@@ -303,6 +303,9 @@
         <li>Records of bans being issued and lifted, including the banned account's username and email address at the
             time</li>
         <li>Reports that led to moderation action, and the record of that action</li>
+        <li>Warnings on your account, including the moderator's internal note and the message sent to you, for as long
+            as your account exists. A warning counts toward automatic bans for 2 years; after that it stays on record,
+            marked as expired</li>
     </ul>
     <p>While an account ban is in force, we also keep the email addresses, IP addresses and device identifiers linked to the banned
         account, even if the account is deleted, so the ban can be enforced. They are deleted within a day of the ban

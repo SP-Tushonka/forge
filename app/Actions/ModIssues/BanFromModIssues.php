@@ -23,7 +23,15 @@ final readonly class BanFromModIssues
             ['banned_by' => $actor->id, 'reason' => $reason, 'expires_at' => $expiresAt],
         );
 
-        Track::event(TrackingEventType::ISSUE_BAN, $mod, ['banned_user_id' => $target->id]);
+        $isStaff = $actor->isModOrAdmin();
+
+        Track::eventSync(
+            TrackingEventType::ISSUE_BAN,
+            $mod,
+            ['banned_user_id' => $target->id],
+            isModerationAction: $isStaff,
+            reason: $isStaff ? $reason : null,
+        );
 
         return $ban;
     }

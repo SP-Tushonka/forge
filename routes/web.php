@@ -57,7 +57,7 @@ Route::middleware('cache.headers:public;max_age=31536000;immutable')->withoutMid
     ProtectAgainstSpam::class,
 ])->get('/avatars/{initials}.svg', DefaultAvatarController::class)->name('avatar.default');
 
-Route::middleware('auth.banned')->group(function (): void {
+Route::middleware('reject.banned')->group(function (): void {
 
     Route::livewire('/', 'pages::homepage')
         ->name('home');
@@ -251,6 +251,16 @@ Route::middleware('auth.banned')->group(function (): void {
         Route::livewire('/moderation-actions', 'pages::admin.moderation-actions')
             ->can('viewAny', Report::class)
             ->name('moderation-actions');
+
+        Route::livewire('/moderation-history/{type}/{id}', 'pages::admin.moderation-history')
+            ->where(['type' => 'user|mod|addon', 'id' => '[0-9]+'])
+            ->can('viewAny', Report::class)
+            ->name('moderation-history');
+
+        Route::livewire('/moderator-chat/{conversationHash?}', 'pages::admin.moderator-chat')
+            ->where(['conversationHash' => '[a-zA-Z0-9]+'])
+            ->can('viewAny', Report::class)
+            ->name('moderator-chat');
 
         Route::livewire('/mod-claims', 'pages::admin.mod-claims')
             ->can('viewAny', ModClaim::class)

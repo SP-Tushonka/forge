@@ -7,6 +7,7 @@ use App\Models\License;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
+use App\Models\TrackingEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
 use Livewire\Livewire;
@@ -93,7 +94,7 @@ describe('addon deletion from addon detail page', function (): void {
                 'addonId' => $addon->id,
                 'slug' => $addon->slug,
             ])
-            ->call('deleteAddon', $addon, 'addon.show');
+            ->call('deleteAddon', $addon, 'addon.show', 'Policy violation', 'Your addon was removed.');
 
         expect(Addon::query()->find($addon->id))->toBeNull();
     });
@@ -148,7 +149,7 @@ describe('addon deletion from mod show page', function (): void {
                 'modId' => $mod->id,
                 'slug' => $mod->slug,
             ])
-            ->call('deleteAddon', $addon);
+            ->call('deleteAddon', $addon, '', 'Policy violation', 'Your addon was removed.');
 
         expect(Addon::query()->find($addon->id))->toBeNull();
     });
@@ -378,6 +379,8 @@ describe('enable/disable', function (): void {
 
         Livewire::actingAs($user)
             ->test('addon.action', getAddonActionProps($addon))
+            ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please fix the listing.')
             ->call('disable')
             ->assertSet('addonDisabled', true);
 
@@ -392,6 +395,8 @@ describe('enable/disable', function (): void {
 
         Livewire::actingAs($user)
             ->test('addon.action', getAddonActionProps($addon))
+            ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please fix the listing.')
             ->call('enable')
             ->assertSet('addonDisabled', false);
 
@@ -418,6 +423,8 @@ describe('enable/disable', function (): void {
         // Moderator can disable.
         Livewire::actingAs($user)
             ->test('addon.action', getAddonActionProps($addon))
+            ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please fix the listing.')
             ->call('disable')
             ->assertSet('addonDisabled', true);
 
@@ -427,10 +434,82 @@ describe('enable/disable', function (): void {
         // Moderator can enable.
         Livewire::actingAs($user)
             ->test('addon.action', getAddonActionProps($addon))
+            ->set('moderationReason', 'Policy violation')
+            ->set('moderationUserMessage', 'Please fix the listing.')
             ->call('enable')
             ->assertSet('addonDisabled', false);
 
         $addon->refresh();
         expect($addon->disabled)->toBeFalse();
+    });
+});
+
+describe('mandatory moderation reason', function (): void {
+    it('rejects a staff addon action without a reason and leaves the addon unchanged', function (string $method): void {
+        $moderator = User::factory()->moderator()->create();
+        $disabled = $method === 'enable';
+        $addon = Addon::factory()->create(['mod_id' => Mod::factory()->create()->id, 'disabled' => $disabled]);
+
+        Livewire::actingAs($moderator)
+            ->test('addon.action', getAddonActionProps($addon))
+            ->set('moderationReason', '   ')
+            ->call($method)
+            ->assertHasErrors(['moderationReason' => 'required']);
+
+        expect($addon->fresh()->disabled)->toBe($disabled)
+            ->and(TrackingEvent::query()->where('visitable_id', $addon->id)->where('is_moderation_action', true)->exists())->toBeFalse();
+    })->with(['disable', 'enable']);
+
+    it('does not require a reason when staff act on their own addon', function (): void {
+        $admin = User::factory()->admin()->create();
+        $addon = Addon::factory()->create([
+            'mod_id' => Mod::factory()->create()->id,
+            'owner_id' => $admin->id,
+            'disabled' => false,
+        ]);
+
+        Livewire::actingAs($admin)
+            ->test('addon.action', getAddonActionProps($addon))
+            ->call('disable')
+            ->assertHasNoErrors();
+
+        expect($addon->fresh()->disabled)->toBeTrue();
+    });
+
+    it('rejects a staff delete without a reason', function (): void {
+        $mod = Mod::factory()->create();
+        $addon = Addon::factory()->create(['mod_id' => $mod->id]);
+        $admin = User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)
+            ->test('pages::mod.show', [
+                'modId' => $mod->id,
+                'slug' => $mod->slug,
+            ])
+            ->call('deleteAddon', $addon, '', '')
+            ->assertHasErrors(['reason' => 'required']);
+
+        expect(Addon::query()->find($addon->id))->not->toBeNull();
+    });
+});
+
+describe('moderation history link', function (): void {
+    it("links staff to the addon's moderation history", function (): void {
+        $addon = Addon::factory()->create();
+
+        Livewire::actingAs(User::factory()->moderator()->create())
+            ->test('addon.action', getAddonActionProps($addon))
+            ->call('loadMenu')
+            ->assertSee(route('moderation-history', ['type' => 'addon', 'id' => $addon->id]));
+    });
+
+    it('does not link owners to moderation history', function (): void {
+        $owner = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $owner->id]);
+
+        Livewire::actingAs($owner)
+            ->test('addon.action', getAddonActionProps($addon))
+            ->call('loadMenu')
+            ->assertDontSee('Moderation History');
     });
 });

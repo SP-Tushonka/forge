@@ -29,24 +29,6 @@ new #[Layout('layouts::base')] class extends Component
     use ModeratesAddon;
     use ModeratesMod;
 
-    protected function ignorableSubject(): Mod
-    {
-        return $this->mod;
-    }
-
-    protected function ignorableUrl(): string
-    {
-        return $this->mod->detail_url;
-    }
-
-    /**
-     * Reacting to the mod itself. Distinct from the summarised figure on mod cards, which staff restrict separately.
-     */
-    protected function reactionSurface(): EmojiSurface
-    {
-        return EmojiSurface::ModReactions;
-    }
-
     /**
      * The mod being shown.
      */
@@ -86,10 +68,12 @@ new #[Layout('layouts::base')] class extends Component
      * otherwise sit stale until the next page load. The counter is written raw, without model events, so nothing
      * else on the page needs re-reading.
      */
-    #[On('mod-endorsement-changed')]
-    public function refreshEndorsementCount(int $modId): void
+    #[On('endorsement-changed')]
+    public function refreshEndorsementCount(string $kind, int $id): void
     {
-        if ($modId !== $this->mod->id) {
+        if ($kind !== 'mod' || $id !== $this->mod->id) {
+            $this->skipRender();
+
             return;
         }
 
@@ -98,16 +82,6 @@ new #[Layout('layouts::base')] class extends Component
         if ($fresh instanceof Mod) {
             $this->mod->endorsements_count = $fresh->endorsements_count;
         }
-    }
-
-    /**
-     * Only the one mod on this page carries a bar.
-     *
-     * @return list<int>
-     */
-    protected function reactableIds(): array
-    {
-        return [$this->mod->id];
     }
 
     /**
@@ -287,7 +261,6 @@ new #[Layout('layouts::base')] class extends Component
         return $this->mod->latestLegacyVersion;
     }
 
-
     /**
      * Get view data.
      *
@@ -316,6 +289,34 @@ new #[Layout('layouts::base')] class extends Component
             'fikaStatus' => $this->mod->getOverallFikaCompatibility(),
             'presenceSummary' => $this->getPresenceSummary(),
         ];
+    }
+
+    protected function ignorableSubject(): Mod
+    {
+        return $this->mod;
+    }
+
+    protected function ignorableUrl(): string
+    {
+        return $this->mod->detail_url;
+    }
+
+    /**
+     * Reacting to the mod itself. Distinct from the summarised figure on mod cards, which staff restrict separately.
+     */
+    protected function reactionSurface(): EmojiSurface
+    {
+        return EmojiSurface::ModReactions;
+    }
+
+    /**
+     * Only the one mod on this page carries a bar.
+     *
+     * @return list<int>
+     */
+    protected function reactableIds(): array
+    {
+        return [$this->mod->id];
     }
 
     /**

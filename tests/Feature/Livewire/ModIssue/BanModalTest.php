@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\TrackingEventType;
+use App\Models\TrackingEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -41,4 +43,43 @@ it('refuses to ban a co-author', function (): void {
         ->test('mod-issue.ban-modal', ['modId' => $this->mod->id])
         ->dispatch('ban-from-issues', userId: $author->id)
         ->assertForbidden();
+});
+
+it('requires a reason when staff ban from issues', function (): void {
+    $moderator = User::factory()->moderator()->create();
+    $member = User::factory()->create();
+
+    $component = Livewire::actingAs($moderator)
+        ->test('mod-issue.ban-modal', ['modId' => $this->mod->id])
+        ->dispatch('ban-from-issues', userId: $member->id)
+        ->set('reason', '   ')
+        ->call('ban')
+        ->assertHasErrors(['reason' => 'required']);
+
+    expect($this->mod->issueBans()->exists())->toBeFalse();
+
+    $component->set('reason', 'Harassing the author')
+        ->call('ban')
+        ->assertHasNoErrors();
+
+    $event = TrackingEvent::query()->where('event_name', TrackingEventType::ISSUE_BAN->value)->sole();
+
+    expect($this->mod->issueBans()->exists())->toBeTrue()
+        ->and($event->is_moderation_action)->toBeTrue()
+        ->and($event->reason)->toBe('Harassing the author');
+});
+
+it('lets the mod owner ban without a reason', function (): void {
+    $member = User::factory()->create();
+
+    Livewire::actingAs($this->owner)
+        ->test('mod-issue.ban-modal', ['modId' => $this->mod->id])
+        ->dispatch('ban-from-issues', userId: $member->id)
+        ->call('ban')
+        ->assertHasNoErrors();
+
+    $event = TrackingEvent::query()->where('event_name', TrackingEventType::ISSUE_BAN->value)->sole();
+
+    expect($event->is_moderation_action)->toBeFalse()
+        ->and($event->reason)->toBeNull();
 });

@@ -10,6 +10,7 @@ use App\Models\ModVersion;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /**
@@ -947,5 +948,225 @@ describe('search indexing', function (): void {
 
         $response->assertStatus(200);
         $response->assertDontSee('noindex', false);
+    });
+});
+
+describe('moderation history link', function (): void {
+    it("links staff to a user's moderation history", function (): void {
+        $user = User::factory()->create();
+
+        $this->actingAs(User::factory()->moderator()->create())
+            ->get(route('user.show', ['userId' => $user->id, 'slug' => $user->slug]))
+            ->assertSee(route('moderation-history', ['type' => 'user', 'id' => $user->id]));
+    });
+
+    it('does not show moderation history to regular users', function (): void {
+        $user = User::factory()->create();
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('user.show', ['userId' => $user->id, 'slug' => $user->slug]))
+            ->assertDontSee('Moderation History');
+    });
+});
+
+describe('profile actions', function (): void {
+    beforeEach(function (): void {
+        $this->profileUser = User::factory()->create();
+        $this->profileUrl = route('user.show', ['userId' => $this->profileUser->id, 'slug' => $this->profileUser->slug]);
+    });
+
+    it('shows members the more-actions menu but not the moderation menu', function (): void {
+        $this->actingAs(User::factory()->create())
+            ->get($this->profileUrl)
+            ->assertSee('data-test="profile-more-actions"', false)
+            ->assertDontSee('data-test="profile-moderation-actions"', false);
+    });
+
+    it('renders the profile actions once', function (): void {
+        $html = $this->actingAs(User::factory()->create())
+            ->get($this->profileUrl)
+            ->getContent();
+
+        expect(mb_substr_count($html, 'data-test="profile-more-actions"'))->toBe(1);
+    });
+
+    it('gives moderators the warn action', function (): void {
+        $this->actingAs(User::factory()->moderator()->create())
+            ->get($this->profileUrl)
+            ->assertSee('data-test="profile-moderation-actions"', false)
+            ->assertSee('Warn User')
+            ->assertDontSee('Ban User');
+    });
+
+    it('gives staff warn and ban', function (): void {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get($this->profileUrl)
+            ->assertSee('Warn User')
+            ->assertSee('Ban User');
+    });
+
+    it('shows owners no actions', function (): void {
+        $this->actingAs($this->profileUser)
+            ->get($this->profileUrl)
+            ->assertDontSee('data-test="profile-more-actions"', false);
+    });
+});
+
+describe('mods tab sorting', function (): void {
+    beforeEach(function (): void {
+        Livewire::withoutLazyLoading();
+
+        $this->owner = User::factory()->create();
+
+        $this->openTab = fn (array $queryParams = []): Testable => Livewire::actingAs($this->owner)
+            ->withQueryParams($queryParams)
+            ->test('user.show.mods-tab', ['userId' => $this->owner->id]);
+
+        $this->names = fn (Testable $tab): array => collect($tab->instance()->mods->items())->pluck('name')->all();
+
+        $this->makeMod = function (array $attributes): Mod {
+            $mod = Mod::factory()->for($this->owner, 'owner')->create($attributes + [
+                'published_at' => now()->subYear(),
+                'disabled' => false,
+            ]);
+            // The version observer recalculates mods.downloads from the versions, so the version must carry the total.
+            ModVersion::factory()->recycle($mod)->create([
+                'disabled' => false,
+                'published_at' => now()->subDay(),
+            ] + (isset($attributes['downloads']) ? ['downloads' => $attributes['downloads']] : []));
+
+            return $mod;
+        };
+    });
+
+    it('defaults to newest first', function (): void {
+        ($this->makeMod)(['name' => 'Oldest', 'created_at' => now()->subDays(3)]);
+        ($this->makeMod)(['name' => 'Newest', 'created_at' => now()->subDay()]);
+        ($this->makeMod)(['name' => 'Middle', 'created_at' => now()->subDays(2)]);
+
+        $tab = ($this->openTab)();
+
+        expect($tab->get('order'))->toBe('created')
+            ->and(($this->names)($tab))->toBe(['Newest', 'Middle', 'Oldest']);
+    });
+
+    it('sorts by downloads', function (): void {
+        ($this->makeMod)(['name' => 'Low', 'downloads' => 5]);
+        ($this->makeMod)(['name' => 'High', 'downloads' => 500]);
+        ($this->makeMod)(['name' => 'Mid', 'downloads' => 50]);
+
+        $tab = ($this->openTab)()->set('order', 'downloaded');
+
+        expect(($this->names)($tab))->toBe(['High', 'Mid', 'Low']);
+    });
+
+    it('sorts by endorsements', function (): void {
+        ($this->makeMod)(['name' => 'Low', 'endorsements_count' => 1]);
+        ($this->makeMod)(['name' => 'High', 'endorsements_count' => 30]);
+        ($this->makeMod)(['name' => 'Mid', 'endorsements_count' => 10]);
+
+        $tab = ($this->openTab)()->set('order', 'endorsed');
+
+        expect(($this->names)($tab))->toBe(['High', 'Mid', 'Low']);
+    });
+
+    it('sorts by favourites', function (): void {
+        ($this->makeMod)(['name' => 'Low Favs', 'favourites_count' => 1]);
+        ($this->makeMod)(['name' => 'High Favs', 'favourites_count' => 77]);
+
+        $tab = ($this->openTab)()->set('order', 'favourited');
+
+        expect(($this->names)($tab))->toBe(['High Favs', 'Low Favs']);
+    });
+
+    it('sorts by newest published version, listing each owned or co-authored mod once', function (): void {
+        SptVersion::factory()->create(['version' => '1.0.0']);
+        $otherOwner = User::factory()->create();
+
+        $versioned = function (User $modOwner, string $name, int $versionAgeDays): Mod {
+            $mod = Mod::factory()->for($modOwner, 'owner')->create([
+                'name' => $name,
+                'published_at' => now()->subYear(),
+                'disabled' => false,
+            ]);
+            ModVersion::factory()->recycle($mod)->create([
+                'spt_version_constraint' => '1.0.0',
+                'disabled' => false,
+                'published_at' => now()->subDays($versionAgeDays),
+                'created_at' => now()->subDays($versionAgeDays),
+            ]);
+
+            return $mod;
+        };
+
+        $versioned($this->owner, 'Owned Oldest', 30);
+        $versioned($this->owner, 'Owned Multi Author', 1)
+            ->additionalAuthors()->attach([User::factory()->create()->id, User::factory()->create()->id]);
+        $versioned($otherOwner, 'Co-authored Middle', 10)->additionalAuthors()->attach($this->owner);
+
+        $tab = ($this->openTab)()->set('order', 'updated');
+
+        expect(($this->names)($tab))->toBe(['Owned Multi Author', 'Co-authored Middle', 'Owned Oldest'])
+            ->and($tab->instance()->mods->total())->toBe(3);
+    });
+
+    it('falls back to newest first for an unknown sort in the URL', function (): void {
+        ($this->makeMod)(['name' => 'Older', 'created_at' => now()->subDays(2)]);
+        ($this->makeMod)(['name' => 'Newer', 'created_at' => now()->subDay()]);
+
+        $tab = ($this->openTab)(['modSort' => 'bogus']);
+
+        expect($tab->get('order'))->toBe('created')
+            ->and(($this->names)($tab))->toBe(['Newer', 'Older']);
+    });
+
+    it('reads a valid sort from the URL', function (): void {
+        ($this->makeMod)(['name' => 'Low', 'downloads' => 1]);
+        ($this->makeMod)(['name' => 'High', 'downloads' => 100]);
+
+        $tab = ($this->openTab)(['modSort' => 'downloaded']);
+
+        expect($tab->get('order'))->toBe('downloaded')
+            ->and(($this->names)($tab))->toBe(['High', 'Low']);
+    });
+
+    it('orders mods with no published SPT version by newest first when sorting by updated', function (): void {
+        ($this->makeMod)(['name' => 'Older', 'created_at' => now()->subDays(2)]);
+        ($this->makeMod)(['name' => 'Newer', 'created_at' => now()->subDay()]);
+
+        $tab = ($this->openTab)()->set('order', 'updated');
+
+        expect(($this->names)($tab))->toBe(['Newer', 'Older']);
+    });
+
+    it('resets an invalid sort set from the client', function (): void {
+        ($this->openTab)()->set('order', 'bogus')->assertSet('order', 'created');
+    });
+
+    it('returns to the first page when the sort changes', function (): void {
+        foreach (range(1, 11) as $i) {
+            ($this->makeMod)(['name' => 'Mod '.$i, 'downloads' => $i]);
+        }
+
+        ($this->openTab)()
+            ->set('paginators.page', 2)
+            ->assertSet('paginators.page', 2)
+            ->set('order', 'downloaded')
+            ->assertSet('paginators.page', 1);
+    });
+
+    it('lists every sort option and keeps the control on later pages', function (): void {
+        foreach (range(1, 11) as $i) {
+            ($this->makeMod)(['name' => 'Mod '.$i]);
+        }
+
+        ($this->openTab)()
+            ->set('paginators.page', 2)
+            ->assertSee('Sort by:')
+            ->assertSee(['Newest', 'Recently Updated', 'Most Downloaded', 'Most Favourited', 'Most Endorsed']);
+    });
+
+    it('hides the sort control when the user has no mods', function (): void {
+        ($this->openTab)()->assertDontSee('Sort by:');
     });
 });

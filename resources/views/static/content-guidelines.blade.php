@@ -330,12 +330,12 @@ public override SemanticVersioning.Range SptVersion { get; } = new("4.0.0");</co
 
     <h3 id="code-quality">4.2 Code Quality Standards</h3>
     <h4 id="security-requirements">Security Requirements:</h4>
-    <p>No obfuscated code may be present in executable files, as this prevents proper security review and violates
-        transparency standards. Source code must be available for review through publicly accessible repositories that
-        contain the exact code used to generate submitted binaries. No unauthorized network connections or data
-        collection may be implemented without explicit user consent and clear documentation of the purpose and scope of
-        such activities. Modifications to system files outside the SPT directory are prohibited to prevent system
-        instability and security risks.</p>
+    <p>No obfuscated or minified code may be present in executable or source files, as this prevents proper security
+        review and violates transparency standards. Source code must be available for review through publicly 
+        accessible repositories that contain the exact code used to generate submitted binaries. No unauthorized
+        network connections or data collection may be implemented without explicit user consent and clear documentation
+        of the purpose and scope of such activities. Modifications to system files outside the SPT directory are
+        prohibited to prevent system instability and security risks.</p>
     <h4 id="stability-requirements">Stability and Reliability Requirements:</h4>
     <p>Every mod published on The Forge must work as described and must not damage the stability of the game client,
         the SPT server, or the user's system. Mods that are suspected or reported to have major malfunctions,

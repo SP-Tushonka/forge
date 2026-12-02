@@ -21,11 +21,13 @@ use App\Models\ModIssue;
 use App\Models\ModList;
 use App\Models\User;
 use App\Rules\DoesNotContainLogFile;
+use App\Services\ModeratorChatService;
 use App\Support\BatchPermissions;
 use App\Traits\Livewire\HandlesReactions;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -198,6 +200,11 @@ new class extends Component
     public string $moderationReason = '';
 
     /**
+     * The message the comment's author receives from Moderator.
+     */
+    public string $moderationUserMessage = '';
+
+    /**
      * Spam check tracking state.
      *
      * @var array<int, array{inProgress: bool, startedAt: string|null}>
@@ -280,22 +287,6 @@ new class extends Component
         $change = VersionChange::between($version, $this->latestCommentableVersion);
 
         return $change === null ? VersionTagColor::Green : $this->commentable->getCommentVersionTagColor($change);
-    }
-
-    /**
-     * @return class-string<Comment>
-     */
-    protected function reactableClass(): string
-    {
-        return Comment::class;
-    }
-
-    /**
-     * The bar beneath a comment, which staff restrict separately from writing :shortcode: in the comment itself.
-     */
-    protected function reactionSurface(): EmojiSurface
-    {
-        return EmojiSurface::CommentReactions;
     }
 
     /**
@@ -531,29 +522,6 @@ new class extends Component
     }
 
     /**
-     * Confirm a reaction target really belongs to the commentable this component is rendering. Without it the shared
-     * trait would accept any comment id on the site.
-     */
-    protected function guardReactable(Model $reactable): void
-    {
-        if ($reactable instanceof Comment) {
-            $this->validateCommentBelongsToCommentable($reactable);
-        }
-    }
-
-    protected function afterReactionToggled(Model $reactable): void
-    {
-        if (! $reactable instanceof Comment) {
-            return;
-        }
-
-        $reactable->loadCount('reactions');
-        $this->updateCachedDescendant($reactable);
-
-        unset($this->reactionSummary);
-    }
-
-    /**
      * Show pin confirmation modal.
      */
     public function confirmPinComment(int $commentId): void
@@ -624,6 +592,7 @@ new class extends Component
         $this->showPinModal = false;
         $this->pinningCommentId = null;
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
     }
 
     /**
@@ -659,6 +628,7 @@ new class extends Component
         $this->showUnpinModal = false;
         $this->pinningCommentId = null;
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
     }
 
     /**
@@ -687,15 +657,19 @@ new class extends Component
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('softDelete', $comment);
+        $recipients = $this->moderationRecipients($comment);
+        $this->validateModeration($recipients);
 
         $comment->update(['deleted_at' => now(), 'deleted_by' => Auth::id(), 'staff_moderated_at' => now()]);
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::COMMENT_SOFT_DELETE,
             $comment,
             isModerationAction: true,
             reason: $this->moderationReason ?: null
         );
+
+        resolve(ModeratorChatService::class)->postActionEntry($event, $comment, $this->moderationUserMessage, $recipients);
 
         $this->updateCachedDescendant($comment);
 
@@ -705,6 +679,7 @@ new class extends Component
         $this->showSoftDeleteModal = false;
         $this->softDeletingCommentId = null;
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
 
         Flux::toast(heading: 'Comment Deleted', text: 'The comment has been successfully deleted.', variant: 'success');
     }
@@ -839,15 +814,19 @@ new class extends Component
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('restore', $comment);
+        $recipients = $this->moderationRecipients($comment);
+        $this->validateModeration($recipients);
 
         $comment->update(['deleted_at' => null, 'deleted_by' => null, 'staff_moderated_at' => now()]);
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::COMMENT_RESTORE,
             $comment,
             isModerationAction: true,
             reason: $this->moderationReason ?: null
         );
+
+        resolve(ModeratorChatService::class)->postActionEntry($event, $comment, $this->moderationUserMessage, $recipients);
 
         $this->updateCachedDescendant($comment);
 
@@ -857,6 +836,7 @@ new class extends Component
         $this->showRestoreModal = false;
         $this->restoringCommentId = null;
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
 
         Flux::toast(heading: 'Comment Restored', text: 'The comment has been successfully restored.', variant: 'success');
     }
@@ -900,16 +880,20 @@ new class extends Component
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('markAsSpam', $comment);
+        $recipients = $this->moderationRecipients($comment);
+        $this->validateModeration($recipients);
 
         $comment->markAsSpamByModerator((int) auth()->id());
         $this->stampStaffModeration($comment);
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::COMMENT_MARK_SPAM,
             $comment,
             isModerationAction: true,
             reason: $this->moderationReason ?: null
         );
+
+        resolve(ModeratorChatService::class)->postActionEntry($event, $comment, $this->moderationUserMessage, $recipients);
 
         $this->updateCachedDescendant($comment);
 
@@ -920,6 +904,7 @@ new class extends Component
         $this->showMarkAsSpamModal = false;
         $this->spamActionCommentId = null;
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
     }
 
     /**
@@ -955,6 +940,7 @@ new class extends Component
         $this->showMarkAsCleanModal = false;
         $this->spamActionCommentId = null;
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
     }
 
     /**
@@ -1072,6 +1058,8 @@ new class extends Component
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('hardDelete', $comment);
+        $recipients = $this->moderationRecipients($comment);
+        $this->validateModeration($recipients);
 
         // If this is a root comment, delete all descendants.
         if ($comment->isRoot()) {
@@ -1081,17 +1069,20 @@ new class extends Component
         // Delete the comment itself.
         $comment->delete();
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::COMMENT_HARD_DELETE,
             $comment,
             isModerationAction: true,
             reason: $this->moderationReason ?: null
         );
 
+        resolve(ModeratorChatService::class)->postActionEntry($event, $comment, $this->moderationUserMessage, $recipients);
+
         $this->showHardDeleteModal = false;
         $this->hardDeletingCommentId = null;
         $this->hardDeleteDescendantCount = 0;
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
 
         Flux::toast(heading: 'Thread Deleted', text: 'The comment thread has been permanently deleted.', variant: 'success');
     }
@@ -1350,6 +1341,56 @@ new class extends Component
     }
 
     /**
+     * Whether the signed-in user is commenting on their own content (or is staff), so update-request warnings do not apply.
+     */
+    #[Computed]
+    public function trustedCommenter(): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && $this->isExemptFromRateLimit($user);
+    }
+
+    /**
+     * @return class-string<Comment>
+     */
+    protected function reactableClass(): string
+    {
+        return Comment::class;
+    }
+
+    /**
+     * The bar beneath a comment, which staff restrict separately from writing :shortcode: in the comment itself.
+     */
+    protected function reactionSurface(): EmojiSurface
+    {
+        return EmojiSurface::CommentReactions;
+    }
+
+    /**
+     * Confirm a reaction target really belongs to the commentable this component is rendering. Without it the shared
+     * trait would accept any comment id on the site.
+     */
+    protected function guardReactable(Model $reactable): void
+    {
+        if ($reactable instanceof Comment) {
+            $this->validateCommentBelongsToCommentable($reactable);
+        }
+    }
+
+    protected function afterReactionToggled(Model $reactable): void
+    {
+        if (! $reactable instanceof Comment) {
+            return;
+        }
+
+        $reactable->loadCount('reactions');
+        $this->updateCachedDescendant($reactable);
+
+        unset($this->reactionSummary);
+    }
+
+    /**
      * Every comment id on screen: the paginated roots plus any descendants already loaded for them.
      *
      * @param  Collection<int, Comment>  $rootComments
@@ -1587,6 +1628,40 @@ new class extends Component
         $this->modOwnerRestoringCommentId = null;
         $this->pinningCommentId = null;
         $this->moderationReason = '';
+        $this->moderationUserMessage = '';
+    }
+
+    /**
+     * The comment's author is told about a staff action in their Moderator chat, unless the comment is the actor's own.
+     *
+     * @return SupportCollection<int, User>
+     */
+    protected function moderationRecipients(Comment $comment): SupportCollection
+    {
+        return resolve(ModeratorChatService::class)->recipientsFor($comment)
+            ->reject(fn (User $recipient): bool => $recipient->is(Auth::user()))
+            ->values();
+    }
+
+    /**
+     * Whether the staff modal for this comment asks for a User Message.
+     */
+    protected function showModerationUserMessage(?int $commentId): bool
+    {
+        $comment = $commentId === null ? null : Comment::query()->find($commentId);
+
+        return $comment instanceof Comment && $this->moderationRecipients($comment)->isNotEmpty();
+    }
+
+    /**
+     * @param  SupportCollection<int, User>  $recipients
+     */
+    protected function validateModeration(SupportCollection $recipients): void
+    {
+        $this->validate(array_filter([
+            'moderationReason' => 'required|string|max:1000',
+            'moderationUserMessage' => $recipients->isNotEmpty() ? 'required|string|max:1000' : null,
+        ]));
     }
 
     /**

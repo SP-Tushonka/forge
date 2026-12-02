@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Models\Addon;
 use App\Models\Mod;
 use App\Models\Scopes\PublishedScope;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -56,6 +57,35 @@ final class UpdateEndorsementsJob implements ShouldBeUnique, ShouldQueue
                 foreach ($modIdsByCount as $count => $modIds) {
                     DB::table('mods')
                         ->whereIn('id', $modIds)
+                        ->update(['endorsements_count' => $count]);
+                }
+            });
+
+        /** @var array<int, int> $addonEndorsementCounts */
+        $addonEndorsementCounts = DB::table('addon_endorsements')
+            ->whereNull('revoked_at')
+            ->groupBy('addon_id')
+            ->selectRaw('addon_id, COUNT(*) AS endorsements')
+            ->pluck('endorsements', 'addon_id')
+            ->all();
+
+        Addon::query()
+            ->withoutGlobalScope(PublishedScope::class)
+            ->select(['id', 'endorsements_count'])
+            ->chunkById(1000, function (Collection $addons) use ($addonEndorsementCounts): void {
+                $addonIdsByCount = [];
+
+                /** @var Addon $addon */
+                foreach ($addons as $addon) {
+                    $count = $addonEndorsementCounts[$addon->id] ?? 0;
+                    if ($count !== $addon->endorsements_count) {
+                        $addonIdsByCount[$count][] = $addon->id;
+                    }
+                }
+
+                foreach ($addonIdsByCount as $count => $addonIds) {
+                    DB::table('addons')
+                        ->whereIn('id', $addonIds)
                         ->update(['endorsements_count' => $count]);
                 }
             });

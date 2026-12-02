@@ -7,8 +7,10 @@ namespace App\Traits\Livewire;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\ModVersion;
+use App\Services\ModeratorChatService;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 
 /** @phpstan-ignore trait.unused */
 trait ModeratesModVersion
@@ -16,7 +18,7 @@ trait ModeratesModVersion
     /**
      * Delete the mod version. Will automatically synchronize the listing.
      */
-    public function deleteModVersion(ModVersion $version, string $reason = ''): void
+    public function deleteModVersion(ModVersion $version, string $reason = '', string $userMessage = ''): void
     {
         $this->authorize('delete', $version);
 
@@ -24,7 +26,17 @@ trait ModeratesModVersion
         $user = Auth::user();
         $isModerationAction = $user && ! $version->mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
 
-        Track::eventSync(
+        $chats = resolve(ModeratorChatService::class);
+        $recipients = $isModerationAction ? $chats->recipientsFor($version) : collect();
+
+        if ($isModerationAction) {
+            Validator::make(['reason' => $reason, 'userMessage' => $userMessage], array_filter([
+                'reason' => 'required|string|max:1000',
+                'userMessage' => $recipients->isNotEmpty() ? 'required|string|max:1000' : null,
+            ]))->validate();
+        }
+
+        $event = Track::eventSync(
             TrackingEventType::VERSION_DELETE,
             $version,
             isModerationAction: $isModerationAction,
@@ -32,6 +44,10 @@ trait ModeratesModVersion
         );
 
         $version->delete();
+
+        if ($recipients->isNotEmpty()) {
+            $chats->postActionEntry($event, $version, $userMessage, $recipients);
+        }
 
         Flux::toast(heading: 'Version Deleted', text: 'The mod version has been successfully deleted.', variant: 'success');
     }

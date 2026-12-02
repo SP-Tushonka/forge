@@ -177,8 +177,9 @@
             <flux:textarea
                 wire:model="reason"
                 data-test="mod-tool-reason"
-                :label="__('Reason for this edit')"
-                :description="__('Recorded on the moderation log. Required.')"
+                :label="__('Reason')"
+                badge="Required"
+                :description="__('Recorded on the moderation log.')"
                 rows="2"
             />
 
@@ -239,17 +240,32 @@
 
             <flux:textarea
                 wire:model="ownershipReason"
-                :label="__('Reason for this ownership change')"
-                :description="__('Recorded on the moderation log and emailed to the affected users. Required.')"
+                :label="__('Reason')"
+                badge="Required"
+                :description="__('Recorded in the moderation log and included in the email to a new owner, if any.')"
                 rows="2"
             />
+
+            @if ($mod->owner_id !== null)
+                <x-moderation.user-message-field model="ownershipUserMessage" />
+            @endif
 
             <flux:error name="newOwnerId" />
             <flux:error name="action" />
 
             <div class="flex gap-2">
-                <flux:button variant="primary" wire:click="transferOwnership">{{ __('Transfer ownership') }}</flux:button>
-                <flux:button variant="danger" wire:click="clearOwnership">{{ __('Clear owner') }}</flux:button>
+                <flux:button
+                    variant="primary"
+                    wire:click="transferOwnership"
+                    x-bind:disabled="!$wire.ownershipReason.trim() || ({{ $mod->owner_id !== null ? 'true' : 'false' }} && !$wire
+                        .ownershipUserMessage.trim())"
+                >{{ __('Transfer ownership') }}</flux:button>
+                <flux:button
+                    variant="danger"
+                    wire:click="clearOwnership"
+                    x-bind:disabled="!$wire.ownershipReason.trim() || ({{ $mod->owner_id !== null ? 'true' : 'false' }} && !$wire
+                        .ownershipUserMessage.trim())"
+                >{{ __('Clear owner') }}</flux:button>
             </div>
         </flux:card>
 

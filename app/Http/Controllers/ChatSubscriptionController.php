@@ -29,6 +29,11 @@ final class ChatSubscriptionController extends Controller
                 ->with('error', 'You are not a participant in this conversation.');
         }
 
+        if ($conversation->isModeratorChat()) {
+            return to_route('chat', $conversation->hash_id)
+                ->with('error', 'Moderator chats cannot be muted.');
+        }
+
         // Disable notifications for this specific conversation
         $conversation->subscriptions()->updateOrCreate(
             ['user_id' => $user->id],

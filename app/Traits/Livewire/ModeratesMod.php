@@ -7,8 +7,10 @@ namespace App\Traits\Livewire;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\Mod;
+use App\Services\ModeratorChatService;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 
 /** @phpstan-ignore trait.unused */
 trait ModeratesMod
@@ -16,7 +18,7 @@ trait ModeratesMod
     /**
      * Delete the mod. Will automatically synchronize the listing.
      */
-    public function deleteMod(Mod $mod, string $route = '', string $reason = ''): void
+    public function deleteMod(Mod $mod, string $route = '', string $reason = '', string $userMessage = ''): void
     {
         $this->authorize('delete', $mod);
 
@@ -24,7 +26,18 @@ trait ModeratesMod
         $user = Auth::user();
         $isModerationAction = $user && ! $mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
 
-        Track::eventSync(
+        // Captured before the delete: the co-author links may not survive it
+        $chats = resolve(ModeratorChatService::class);
+        $recipients = $isModerationAction ? $chats->recipientsFor($mod) : collect();
+
+        if ($isModerationAction) {
+            Validator::make(['reason' => $reason, 'userMessage' => $userMessage], array_filter([
+                'reason' => 'required|string|max:1000',
+                'userMessage' => $recipients->isNotEmpty() ? 'required|string|max:1000' : null,
+            ]))->validate();
+        }
+
+        $event = Track::eventSync(
             TrackingEventType::MOD_DELETE,
             $mod,
             isModerationAction: $isModerationAction,
@@ -32,6 +45,10 @@ trait ModeratesMod
         );
 
         $mod->delete();
+
+        if ($recipients->isNotEmpty()) {
+            $chats->postActionEntry($event, $mod, $userMessage, $recipients);
+        }
 
         Flux::toast(heading: 'Mod Deleted', text: 'The mod has been successfully deleted.', variant: 'success');
 

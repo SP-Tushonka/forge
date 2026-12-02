@@ -10,13 +10,14 @@ use App\Exceptions\StaffActionException;
 use App\Facades\Track;
 use App\Models\User;
 use App\Notifications\StaffAccountActionNotification;
+use App\Services\ModeratorChatService;
 use App\Support\StaffActionLimiter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 final class RemoveUserTwoFactor
 {
-    public function execute(User $staff, User $target, string $reason): void
+    public function execute(User $staff, User $target, string $reason, string $userMessage): void
     {
         Gate::forUser($staff)->authorize('removeTwoFactor', $target);
 
@@ -38,13 +39,15 @@ final class RemoveUserTwoFactor
             ])->save();
         });
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::USER_MFA_REMOVE,
             $target,
             isModerationAction: true,
             reason: $reason,
         );
 
-        $target->notify(new StaffAccountActionNotification(StaffActionType::TwoFactorRemoved, $reason));
+        $target->notify(new StaffAccountActionNotification(StaffActionType::TwoFactorRemoved, $userMessage, viaChat: true));
+
+        resolve(ModeratorChatService::class)->postActionEntry($event, $target, $userMessage);
     }
 }

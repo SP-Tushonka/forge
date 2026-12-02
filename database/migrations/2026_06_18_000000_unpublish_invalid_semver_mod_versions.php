@@ -3,15 +3,19 @@
 declare(strict_types=1);
 
 use App\Models\ModVersion;
+use App\Models\Scopes\ExcludeSystemUsersScope;
 use App\Models\Scopes\PublishedScope;
 use App\Notifications\ModVersionsDisabledNotification;
 use App\Support\VersionMatcher;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Migrations\Migration;
 
 return new class extends Migration
 {
     public function up(): void
     {
+        // The scope reads users.system_key, which a later migration adds.
+
         // Find versions that are currently public but whose version string Composer can no longer parse. These are
         // valid SemVer values with a label Composer rejects (for example "4.4.1-FikaEnhanced"), which silently break
         // dependency matching. Unpublished drafts are intentionally left alone: they are not public, and the tightened
@@ -37,7 +41,12 @@ return new class extends Migration
         $invalidVersions = ModVersion::query()
             ->withoutGlobalScope(PublishedScope::class)
             ->whereIn('id', $invalidVersionIds)
-            ->with(['mod.owner', 'mod.additionalAuthors'])
+            ->with([
+                'mod.owner' => fn (Relation $query): Relation => $query
+                    ->withoutGlobalScope(ExcludeSystemUsersScope::class),
+                'mod.additionalAuthors' => fn (Relation $query): Relation => $query
+                    ->withoutGlobalScope(ExcludeSystemUsersScope::class),
+            ])
             ->get();
 
         // Build the per-recipient payload, then unpublish each version. Each version is saved individually (rather than

@@ -8,6 +8,7 @@ use App\Exceptions\EmailAlreadyRegisteredException;
 use App\Exceptions\RegistrationsClosedException;
 use App\Jobs\DownloadUserAvatar;
 use App\Models\OAuthConnection;
+use App\Models\Scopes\ExcludeSystemUsersScope;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -180,7 +181,7 @@ final readonly class SocialiteService
         $username = $providerUser->getName() ?: $providerUser->getNickname();
         $suffix = '';
 
-        while (User::whereName($username.$suffix)->exists()) {
+        while (User::isReservedName($username.$suffix) || User::withoutGlobalScope(ExcludeSystemUsersScope::class)->whereName($username.$suffix)->exists()) {
             $suffix = '-'.Str::random(5);
         }
 

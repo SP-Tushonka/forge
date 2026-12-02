@@ -54,7 +54,7 @@ describe('mod deletion - owner vs moderator', function (): void {
                 'modId' => $mod->id,
                 'slug' => $mod->slug,
             ])
-            ->call('deleteMod', $mod->id, 'mod.show', 'Violated terms of service');
+            ->call('deleteMod', $mod->id, 'mod.show', 'Violated terms of service', 'Your mod was removed.');
 
         $event = TrackingEvent::query()
             ->where('event_name', TrackingEventType::MOD_DELETE->value)
@@ -138,6 +138,7 @@ describe('mod disable/enable - always moderation actions', function (): void {
                 'modPublished' => (bool) $mod->published_at,
             ])
             ->set('moderationReason', 'Content violation')
+            ->set('moderationUserMessage', 'Please review the rules.')
             ->call('disable');
 
         $event = TrackingEvent::query()
@@ -165,6 +166,7 @@ describe('mod disable/enable - always moderation actions', function (): void {
                 'modPublished' => (bool) $mod->published_at,
             ])
             ->set('moderationReason', 'Cleared for publication')
+            ->set('moderationUserMessage', 'Please review the rules.')
             ->call('enable');
 
         $event = TrackingEvent::query()
@@ -338,6 +340,7 @@ describe('addon disable - always moderation action', function (): void {
                 'addonPublished' => (bool) $addon->published_at,
             ])
             ->set('moderationReason', 'Content violation')
+            ->set('moderationUserMessage', 'Please review the rules.')
             ->call('disable');
 
         $event = TrackingEvent::query()
@@ -371,6 +374,7 @@ describe('addon version actions - owner vs moderator', function (): void {
                 'versionPublished' => (bool) $version->published_at,
             ])
             ->set('moderationReason', 'Version has security issues')
+            ->set('moderationUserMessage', 'Please review the rules.')
             ->call('disable');
 
         $event = TrackingEvent::query()
@@ -400,6 +404,8 @@ describe('addon version actions - owner vs moderator', function (): void {
                 'versionDisabled' => false,
                 'versionPublished' => (bool) $version->published_at,
             ])
+            ->set('moderationReason', 'Version has security issues')
+            ->set('moderationUserMessage', 'Please review the rules.')
             ->call('disable');
 
         // Verify it uses ADDON_VERSION_DISABLE, not VERSION_DISABLE

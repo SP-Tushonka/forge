@@ -94,7 +94,7 @@
 
                     {{-- Info and versions row --}}
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                        {{-- Left side: Created by and Downloads --}}
+                        {{-- Left side: Created by --}}
                         <div class="flex-1">
                             {{-- Created by info --}}
                             <p class="text-sm text-gray-400">
@@ -117,15 +117,6 @@
                                         @endforeach
                                     @endif
                                 </span>
-                            </p>
-
-                            {{-- Download count --}}
-                            <p
-                                class="mt-1 text-sm text-gray-400"
-                                title="{{ __('Exactly :downloads', ['downloads' => $addon->downloads]) }}"
-                            >
-                                {{ Number::downloads($addon->downloads) }}
-                                {{ __(Str::plural('Download', $addon->downloads)) }}
                             </p>
                         </div>
 
@@ -200,6 +191,32 @@
                                 @endif
                             </div>
                         @endif
+                    </div>
+
+                    <div class="mt-2 flex items-center justify-end gap-3 text-sm text-gray-400">
+                        <x-reaction-summary
+                            :reactable-id="$addon->id"
+                            :counts="$reactionCounts"
+                            :whitelist="$reactionWhitelist"
+                        />
+                        @if ($endorsementsCount !== null)
+                            <div
+                                class="flex items-center gap-1"
+                                title="{{ Number::format($endorsementsCount) }} {{ __(Str::plural('Endorsement', $endorsementsCount)) }}"
+                            >
+                                <span class="pt-0.5">{{ Number::format($endorsementsCount) }}</span>
+                                <flux:icon.hand-thumb-up class="size-5" />
+                            </div>
+                        @endif
+                        <div class="flex items-center gap-1">
+                            <span
+                                class="pt-0.5"
+                                title="{{ Number::format($addon->downloads) }} {{ __(Str::plural('Download', $addon->downloads)) }}"
+                            >
+                                {{ Number::downloads($addon->downloads) }}
+                            </span>
+                            <flux:icon.arrow-down-tray class="size-5" />
+                        </div>
                     </div>
                 </div>
             </div>

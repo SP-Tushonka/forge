@@ -6,6 +6,7 @@ use App\Models\Addon;
 use App\Models\ModVersion;
 use App\Support\IgnoredContent;
 use App\Traits\Livewire\AuthorizesModTab;
+use App\Traits\Livewire\ProvidesReactionSummary;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -19,6 +20,7 @@ use Livewire\WithPagination;
 new #[Lazy] class extends Component
 {
     use AuthorizesModTab;
+    use ProvidesReactionSummary;
     use WithPagination;
 
     /**
@@ -167,5 +169,27 @@ new #[Lazy] class extends Component
             ->orderBy('downloads', 'desc')
             ->paginate(perPage: 10, pageName: 'addonPage')
             ->fragment('addons');
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function reactableIds(): array
+    {
+        $ids = [];
+
+        foreach ($this->addons->items() as $addon) {
+            $ids[] = $addon->id;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @return class-string<Addon>
+     */
+    protected function reactableClass(): string
+    {
+        return Addon::class;
     }
 };

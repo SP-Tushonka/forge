@@ -39,8 +39,8 @@ new #[Layout('layouts::base')] class extends Component
     /** The action type being taken. */
     public string $selectedAction = '';
 
-    /** Optional moderator note for the action. */
-    #[Validate('nullable|string|max:1000')]
+    /** Moderator's reason for the action; required for deletions. */
+    #[Validate('required_if:selectedAction,soft_delete,hard_delete|string|max:1000')]
     public string $actionNote = '';
 
     /** Whether the action modal is visible. */
@@ -78,6 +78,15 @@ new #[Layout('layouts::base')] class extends Component
     public function pendingSpamCount(): int
     {
         return Comment::query()->pendingSpamReview()->count();
+    }
+
+    /**
+     * Mirrors the required_if on $actionNote.
+     */
+    #[Computed]
+    public function noteRequired(): bool
+    {
+        return in_array($this->selectedAction, ['soft_delete', 'hard_delete'], true);
     }
 
     /**

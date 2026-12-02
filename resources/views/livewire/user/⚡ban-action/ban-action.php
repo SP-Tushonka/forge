@@ -32,8 +32,8 @@ new class extends Component
     #[Validate('required|string|in:1_hour,24_hours,7_days,30_days,permanent')]
     public string $duration = '';
 
-    /** Optional reason for the ban */
-    #[Validate('nullable|string|max:255')]
+    /** Reason for the ban or unban */
+    #[Validate('required|string|max:255')]
     public string $reason = '';
 
     /** Controls visibility of the ban modal */
@@ -41,9 +41,6 @@ new class extends Component
 
     /** Controls visibility of the unban modal */
     public bool $showUnbanModal = false;
-
-    /** The size of the button */
-    public string $size = 'sm';
 
     /** The selected report to link to the ban action */
     public int $selectedReportId = 0;
@@ -162,15 +159,17 @@ new class extends Component
     public function unban(): void
     {
         $this->authorize('unban', $this->user);
+        $this->validateOnly('reason');
 
         /** @var User $staff */
         $staff = auth()->user();
 
-        resolve(UnbanUser::class)->execute($staff, $this->user, null);
+        resolve(UnbanUser::class)->execute($staff, $this->user, $this->reason);
 
         Flux::toast(heading: 'User Unbanned', text: 'The user has been successfully unbanned.', variant: 'success');
 
         $this->showUnbanModal = false;
+        $this->reset('reason');
     }
 
     /**

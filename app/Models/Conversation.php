@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Facades\Sqids;
+use App\Models\Scopes\ExcludeSystemUsersScope;
+use App\Services\ModeratorChatService;
 use Carbon\CarbonImmutable;
 use Database\Factories\ConversationFactory;
 use Illuminate\Database\Eloquent\Attributes\Appends;
@@ -23,6 +25,7 @@ use Override;
  * @property string|null $hash_id
  * @property int $user1_id
  * @property int $user2_id
+ * @property int $moderator_chat_number
  * @property int|null $created_by
  * @property CarbonImmutable|null $last_message_at
  * @property int|null $last_message_id
@@ -84,6 +87,7 @@ final class Conversation extends Model
         return self::query()->firstOrCreate([
             'user1_id' => $userId1,
             'user2_id' => $userId2,
+            'moderator_chat_number' => 0,
         ], [
             'created_by' => $creator instanceof User ? $creator->id : $user1->id,
         ]);
@@ -105,7 +109,7 @@ final class Conversation extends Model
      */
     public function user1(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'user1_id');
+        return $this->belongsTo(User::class, 'user1_id')->withoutGlobalScope(ExcludeSystemUsersScope::class);
     }
 
     /**
@@ -115,7 +119,7 @@ final class Conversation extends Model
      */
     public function user2(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'user2_id');
+        return $this->belongsTo(User::class, 'user2_id')->withoutGlobalScope(ExcludeSystemUsersScope::class);
     }
 
     /**
@@ -125,7 +129,7 @@ final class Conversation extends Model
      */
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withoutGlobalScope(ExcludeSystemUsersScope::class);
     }
 
     /**
@@ -170,6 +174,33 @@ final class Conversation extends Model
     public function hasUser(User $user): bool
     {
         return $this->user1_id === $user->id || $this->user2_id === $user->id;
+    }
+
+    public function isModeratorChat(): bool
+    {
+        return $this->moderator_chat_number > 0;
+    }
+
+    /**
+     * A Moderator chat closes once its last message is older than the open window.
+     */
+    public function isClosed(): bool
+    {
+        return $this->isModeratorChat()
+            && $this->last_message_at !== null
+            && $this->last_message_at->lte(now()->subDays(ModeratorChatService::OPEN_DAYS));
+    }
+
+    /**
+     * The participant of a Moderator chat who isn't the hidden Moderator account.
+     */
+    public function moderatorChatUser(): ?User
+    {
+        if (! $this->isModeratorChat()) {
+            return null;
+        }
+
+        return $this->user1->isModeratorAccount() ? $this->user2 : $this->user1;
     }
 
     /**
@@ -350,6 +381,41 @@ final class Conversation extends Model
             $q->where('user1_id', $user->id)
                 ->orWhere('user2_id', $user->id);
         });
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    #[Scope]
+    protected function moderatorChats(Builder $query): Builder
+    {
+        return $query->where('moderator_chat_number', '>', 0);
+    }
+
+    /**
+     * Moderator chats still taking messages: the last one is inside the open window, or there is none yet.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    #[Scope]
+    protected function openModeratorChats(Builder $query): Builder
+    {
+        return $query->moderatorChats()->where(function (Builder $q): void {
+            $q->whereNull('last_message_at')
+                ->orWhere('last_message_at', '>', now()->subDays(ModeratorChatService::OPEN_DAYS));
+        });
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    #[Scope]
+    protected function closedModeratorChats(Builder $query): Builder
+    {
+        return $query->moderatorChats()->where('last_message_at', '<=', now()->subDays(ModeratorChatService::OPEN_DAYS));
     }
 
     /**

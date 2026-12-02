@@ -17,6 +17,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
@@ -372,7 +373,7 @@ new #[Layout('layouts::base')] class extends Component
             'commentsDisabled' => 'boolean',
             'subscribeToComments' => 'boolean',
             'authorIds' => 'array|max:10',
-            'authorIds.*' => ['exists:users,id', 'distinct', new NoBlockRelationship($this->addon->owner, $this->existingAuthorIds())],
+            'authorIds.*' => [Rule::exists('users', 'id')->whereNull('system_key'), 'distinct', new NoBlockRelationship($this->addon->owner, $this->existingAuthorIds())],
         ];
     }
 

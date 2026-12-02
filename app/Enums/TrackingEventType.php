@@ -70,6 +70,8 @@ enum TrackingEventType: string
     case ADDON_DELETE = 'addon_delete';
 
     case ADDON_REPORT = 'addon_report';
+    case ADDON_REACT = 'addon_react';
+    case ADDON_UNREACT = 'addon_unreact';
 
     case ADDON_ATTACH = 'addon_attach';
 
@@ -166,6 +168,10 @@ enum TrackingEventType: string
     case USER_ACCOUNT_LOCK = 'user_account_lock';
 
     case USER_PHOTO_REMOVE = 'user_photo_remove';
+
+    case USER_PROFILE_EDIT = 'user_profile_edit';
+
+    case USER_WARN = 'user_warn';
 
     case MOD_FEATURE = 'mod_feature';
 
@@ -269,6 +275,8 @@ enum TrackingEventType: string
             self::ADDON_EDIT => 'Edited addon',
             self::ADDON_DELETE => 'Deleted addon',
             self::ADDON_REPORT => 'Reported addon',
+            self::ADDON_REACT => 'Reacted to addon',
+            self::ADDON_UNREACT => 'Removed addon reaction',
             self::ADDON_ATTACH => 'Attached addon',
             self::ADDON_DETACH => 'Detached addon',
             self::ADDON_DISABLE => 'Disabled addon',
@@ -338,6 +346,8 @@ enum TrackingEventType: string
             self::USER_DISCORD_UNLINK => 'Unlinked Discord connection',
             self::USER_ACCOUNT_LOCK => 'Locked account',
             self::USER_PHOTO_REMOVE => 'Removed profile image',
+            self::USER_PROFILE_EDIT => 'Edited user profile',
+            self::USER_WARN => 'Warned user',
         };
     }
 
@@ -367,6 +377,8 @@ enum TrackingEventType: string
             self::ADDON_EDIT => 'User edited an addon',
             self::ADDON_DELETE => 'User deleted an addon',
             self::ADDON_REPORT => 'User reported an addon',
+            self::ADDON_REACT => 'User reacted to an addon',
+            self::ADDON_UNREACT => 'User removed their reaction from an addon',
             self::ADDON_ATTACH => 'User attached an addon to its parent mod',
             self::ADDON_DETACH => 'User detached an addon from its parent mod',
             self::ADDON_DISABLE => 'Moderator disabled an addon',
@@ -436,6 +448,8 @@ enum TrackingEventType: string
             self::USER_DISCORD_UNLINK => 'A staff member unlinked this account\'s Discord connection',
             self::USER_ACCOUNT_LOCK => 'A staff member locked this account for incident response',
             self::USER_PHOTO_REMOVE => 'A staff member removed a profile image from this account',
+            self::USER_PROFILE_EDIT => 'A staff member edited this account\'s profile',
+            self::USER_WARN => 'Moderator issued a warning to a user',
         };
     }
 
@@ -447,13 +461,13 @@ enum TrackingEventType: string
         return match ($this) {
             self::MOD_CREATE, self::MOD_EDIT, self::MOD_DELETE, self::MOD_REPORT, self::MOD_REACT, self::MOD_UNREACT, self::MOD_FEATURE, self::MOD_UNFEATURE, self::MOD_DISABLE, self::MOD_ENABLE, self::MOD_PUBLISH, self::MOD_UNPUBLISH, self::MOD_CLAIM_INITIATED, self::MOD_CLAIM_VERIFIED, self::MOD_CLAIM_REJECTED, self::MOD_OWNERSHIP_TRANSFER, self::MOD_OWNERSHIP_CLEARED => Mod::class,
             self::MOD_DOWNLOAD, self::VERSION_CREATE, self::VERSION_EDIT, self::VERSION_DELETE, self::VERSION_DISABLE, self::VERSION_ENABLE, self::VERSION_PUBLISH, self::VERSION_UNPUBLISH => ModVersion::class,
-            self::ADDON_CREATE, self::ADDON_EDIT, self::ADDON_DELETE, self::ADDON_REPORT, self::ADDON_ATTACH, self::ADDON_DETACH, self::ADDON_DISABLE, self::ADDON_ENABLE, self::ADDON_PUBLISH, self::ADDON_UNPUBLISH => Addon::class,
+            self::ADDON_CREATE, self::ADDON_EDIT, self::ADDON_DELETE, self::ADDON_REPORT, self::ADDON_REACT, self::ADDON_UNREACT, self::ADDON_ATTACH, self::ADDON_DETACH, self::ADDON_DISABLE, self::ADDON_ENABLE, self::ADDON_PUBLISH, self::ADDON_UNPUBLISH => Addon::class,
             self::ADDON_DOWNLOAD, self::ADDON_VERSION_CREATE, self::ADDON_VERSION_EDIT, self::ADDON_VERSION_DELETE, self::ADDON_VERSION_DISABLE, self::ADDON_VERSION_ENABLE, self::ADDON_VERSION_PUBLISH, self::ADDON_VERSION_UNPUBLISH => AddonVersion::class,
             self::COMMENT_CREATE, self::COMMENT_EDIT, self::COMMENT_SOFT_DELETE, self::COMMENT_HARD_DELETE, self::COMMENT_LIKE, self::COMMENT_UNLIKE, self::COMMENT_REPORT, self::COMMENT_PIN, self::COMMENT_UNPIN, self::COMMENT_RESTORE, self::COMMENT_MARK_SPAM, self::COMMENT_MARK_CLEAN => Comment::class,
             self::USER_BAN, self::USER_UNBAN, self::USER_BANNED, self::USER_UNBANNED, self::ALT_INVESTIGATION,
             self::USER_EMAIL_CHANGE, self::USER_EMAIL_REMOVE, self::USER_PASSWORD_RESET_SENT,
             self::USER_PASSWORD_INVALIDATE, self::USER_MFA_REMOVE, self::USER_DISCORD_UNLINK,
-            self::USER_ACCOUNT_LOCK, self::USER_PHOTO_REMOVE => User::class,
+            self::USER_ACCOUNT_LOCK, self::USER_PHOTO_REMOVE, self::USER_PROFILE_EDIT, self::USER_WARN => User::class,
             self::MOD_LIST_DISABLE, self::MOD_LIST_ENABLE, self::MOD_LIST_DELETE => ModList::class,
             self::ISSUE_CREATE, self::ISSUE_EDIT, self::ISSUE_DELETE, self::ISSUE_RESTORE, self::ISSUE_REPORT, self::ISSUE_REACT, self::ISSUE_UNREACT => ModIssue::class,
             self::ISSUE_BAN, self::ISSUE_UNBAN => Mod::class,
@@ -503,6 +517,7 @@ enum TrackingEventType: string
             self::ADDON_EDIT => 'pencil-square',
             self::ADDON_DELETE => 'trash',
             self::ADDON_REPORT => 'flag',
+            self::ADDON_REACT, self::ADDON_UNREACT => 'face-smile',
             self::ADDON_ATTACH => 'link',
             self::ADDON_DETACH => 'link-slash',
             self::ADDON_DISABLE => 'eye-slash',
@@ -563,6 +578,8 @@ enum TrackingEventType: string
             self::USER_DISCORD_UNLINK => 'link-slash',
             self::USER_ACCOUNT_LOCK => 'lock-closed',
             self::USER_PHOTO_REMOVE => 'photo',
+            self::USER_PROFILE_EDIT => 'pencil-square',
+            self::USER_WARN => 'exclamation-triangle',
         };
     }
 
@@ -605,6 +622,8 @@ enum TrackingEventType: string
             self::ADDON_EDIT => 'rose',
             self::ADDON_DELETE => 'red',
             self::ADDON_REPORT => 'orange',
+            self::ADDON_REACT => 'pink',
+            self::ADDON_UNREACT => 'zinc',
             self::ADDON_ATTACH => 'green',
             self::ADDON_DETACH => 'amber',
             self::ADDON_DISABLE => 'red',
@@ -668,7 +687,7 @@ enum TrackingEventType: string
             self::MOD_LIST_DELETE => 'red',
             self::EMOJI_UPDATE => 'amber',
             self::EMOJI_DELETE => 'red',
-            self::USER_EMAIL_CHANGE, self::USER_PASSWORD_RESET_SENT, self::USER_PHOTO_REMOVE => 'amber',
+            self::USER_EMAIL_CHANGE, self::USER_PASSWORD_RESET_SENT, self::USER_PHOTO_REMOVE, self::USER_PROFILE_EDIT, self::USER_WARN => 'amber',
             self::USER_EMAIL_REMOVE, self::USER_PASSWORD_INVALIDATE, self::USER_MFA_REMOVE,
             self::USER_DISCORD_UNLINK, self::USER_ACCOUNT_LOCK => 'red',
         };
@@ -705,10 +724,52 @@ enum TrackingEventType: string
     public function isPrivate(): bool
     {
         return match ($this) {
-            self::COMMENT_CREATE, self::COMMENT_EDIT, self::COMMENT_SOFT_DELETE, self::COMMENT_LIKE, self::COMMENT_UNLIKE,
-            self::MOD_REACT, self::MOD_UNREACT,
+            self::COMMENT_CREATE, self::COMMENT_EDIT, self::COMMENT_LIKE, self::COMMENT_UNLIKE,
+            self::MOD_REACT, self::MOD_UNREACT, self::ADDON_REACT, self::ADDON_UNREACT,
             self::ISSUE_CREATE, self::ISSUE_EDIT, self::ISSUE_REACT, self::ISSUE_UNREACT => false,
             default => true,
+        };
+    }
+
+    /**
+     * The header of the entry this action posts to the affected user's Moderator chat, or null when it posts none.
+     */
+    public function moderatorChatTitle(): ?string
+    {
+        return match ($this) {
+            self::MOD_DISABLE => 'Mod disabled',
+            self::MOD_ENABLE => 'Mod re-enabled',
+            self::MOD_DELETE => 'Mod deleted',
+            self::ADDON_DISABLE => 'Addon disabled',
+            self::ADDON_ENABLE => 'Addon re-enabled',
+            self::ADDON_DELETE => 'Addon deleted',
+            self::VERSION_DISABLE => 'Mod version disabled',
+            self::VERSION_ENABLE => 'Mod version re-enabled',
+            self::VERSION_DELETE => 'Mod version deleted',
+            self::ADDON_VERSION_DISABLE => 'Addon version disabled',
+            self::ADDON_VERSION_ENABLE => 'Addon version re-enabled',
+            self::ADDON_VERSION_DELETE => 'Addon version deleted',
+            self::COMMENT_SOFT_DELETE => 'Comment removed',
+            self::COMMENT_HARD_DELETE => 'Comment permanently removed',
+            self::COMMENT_RESTORE => 'Comment restored',
+            self::COMMENT_MARK_SPAM => 'Comment marked as spam',
+            self::MOD_LIST_DISABLE => 'List disabled',
+            self::MOD_LIST_ENABLE => 'List re-enabled',
+            self::MOD_LIST_DELETE => 'List deleted',
+            self::MOD_CLAIM_VERIFIED => 'Mod claim approved',
+            self::MOD_CLAIM_REJECTED => 'Mod claim rejected',
+            self::MOD_OWNERSHIP_TRANSFER => 'Mod ownership transferred',
+            self::MOD_OWNERSHIP_CLEARED => 'Mod ownership removed',
+            self::USER_PHOTO_REMOVE => 'Profile image removed',
+            self::USER_PROFILE_EDIT => 'Profile edited',
+            self::USER_WARN => 'Warning',
+            self::USER_EMAIL_CHANGE => 'Email address changed',
+            self::USER_EMAIL_REMOVE => 'Email address removed',
+            self::USER_PASSWORD_RESET_SENT => 'Password reset email sent',
+            self::USER_PASSWORD_INVALIDATE => 'Password reset required',
+            self::USER_MFA_REMOVE => 'Two-factor authentication removed',
+            self::USER_DISCORD_UNLINK => 'Discord account unlinked',
+            default => null,
         };
     }
 
@@ -732,10 +793,13 @@ enum TrackingEventType: string
             self::MOD_UNPUBLISH,
             self::MOD_OWNERSHIP_TRANSFER,
             self::MOD_OWNERSHIP_CLEARED,
-            // Staff edits and deletions are already flagged on the row by ModeratesMod and the
-            // staff tool; without these two the moderation log filtered them straight back out.
+            // Staff edits and deletions are already flagged on the row by the Moderates* traits and the
+            // staff tool; without these the moderation log filtered them straight back out.
             self::MOD_EDIT,
             self::MOD_DELETE,
+            self::ADDON_DELETE,
+            self::VERSION_DELETE,
+            self::ADDON_VERSION_DELETE,
             self::MOD_CLAIM_VERIFIED,
             self::MOD_CLAIM_REJECTED,
             self::VERSION_DISABLE,
@@ -767,7 +831,11 @@ enum TrackingEventType: string
             self::USER_MFA_REMOVE,
             self::USER_DISCORD_UNLINK,
             self::USER_ACCOUNT_LOCK,
-            self::USER_PHOTO_REMOVE => true,
+            self::USER_PHOTO_REMOVE,
+            self::USER_PROFILE_EDIT,
+            self::USER_WARN,
+            self::ISSUE_BAN,
+            self::ISSUE_UNBAN => true,
             default => false,
         };
     }

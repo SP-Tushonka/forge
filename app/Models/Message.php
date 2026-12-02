@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Jobs\ProcessChatMessageNotification;
+use App\Models\Scopes\ExcludeSystemUsersScope;
 use App\Support\WordCensor;
 use Carbon\CarbonImmutable;
 use Database\Factories\MessageFactory;
 use GrahamCampbell\Markdown\Facades\Markdown;
 use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -26,6 +28,8 @@ use Stevebauman\Purify\Facades\Purify;
  * @property int $id
  * @property int $conversation_id
  * @property int $user_id
+ * @property int|null $author_id
+ * @property int|null $tracking_event_id
  * @property string $content
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -38,8 +42,11 @@ use Stevebauman\Purify\Facades\Purify;
  * @property Collection<int, MessageRead> $reads
  * @property-read int $reads_count
  * @property User $user
+ * @property User|null $author
+ * @property TrackingEvent|null $trackingEvent
  */
 #[Appends(['is_mine', 'is_read', 'content_html'])]
+#[Hidden(['author_id', 'tracking_event_id', 'author', 'trackingEvent'])]
 final class Message extends Model
 {
     /** @use HasFactory<MessageFactory> */
@@ -62,7 +69,27 @@ final class Message extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withoutGlobalScope(ExcludeSystemUsersScope::class);
+    }
+
+    /**
+     * Get the staff member who wrote a message sent as Moderator. Never expose this to the chat's user.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'author_id');
+    }
+
+    /**
+     * Get the moderation action that posted this message, when it is an action entry.
+     *
+     * @return BelongsTo<TrackingEvent, $this>
+     */
+    public function trackingEvent(): BelongsTo
+    {
+        return $this->belongsTo(TrackingEvent::class);
     }
 
     /**
@@ -83,6 +110,7 @@ final class Message extends Model
     public function readBy(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'message_reads')
+            ->withoutGlobalScope(ExcludeSystemUsersScope::class)
             ->withPivot('read_at');
     }
 

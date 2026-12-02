@@ -11,6 +11,7 @@ use App\Facades\Track;
 use App\Models\Mod;
 use App\Models\User;
 use App\Notifications\ModOwnershipChangedNotification;
+use App\Services\ModeratorChatService;
 use App\Support\StaffActionLimiter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Gate;
  */
 final class TransferModOwnership
 {
-    public function execute(User $staff, Mod $mod, User $newOwner, bool $keepPreviousAsAuthor, string $reason): void
+    public function execute(User $staff, Mod $mod, User $newOwner, bool $keepPreviousAsAuthor, string $reason, string $userMessage): void
     {
         Gate::forUser($staff)->authorize('manageOwnership', $mod);
 
@@ -49,7 +50,7 @@ final class TransferModOwnership
             }
         });
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::MOD_OWNERSHIP_TRANSFER,
             $mod,
             ['previous_owner_id' => $previousOwner?->id, 'new_owner_id' => $newOwner->id],
@@ -57,13 +58,9 @@ final class TransferModOwnership
             reason: $reason,
         );
 
-        $previousOwner?->notify(new ModOwnershipChangedNotification(
-            ModOwnershipChange::Transferred,
-            $mod->name,
-            $mod->detail_url,
-            isNewOwner: false,
-            reason: $reason,
-        ));
+        if ($previousOwner instanceof User) {
+            resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $userMessage, collect([$previousOwner]));
+        }
 
         $newOwner->notify(new ModOwnershipChangedNotification(
             ModOwnershipChange::Transferred,

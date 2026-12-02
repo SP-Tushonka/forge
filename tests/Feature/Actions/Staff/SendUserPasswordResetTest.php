@@ -17,7 +17,7 @@ it('sends a reset link and audits it', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create(['email' => 'real@example.com']);
 
-    resolve(SendUserPasswordReset::class)->execute($staff, $target, 'User asked for help');
+    resolve(SendUserPasswordReset::class)->execute($staff, $target, 'User asked for help', 'Message');
 
     Notification::assertSentTo($target, ResetPassword::class);
 
@@ -31,7 +31,7 @@ it('refuses when the address is undeliverable', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create(['email' => '42@unclaimed.invalid']);
 
-    resolve(SendUserPasswordReset::class)->execute($staff, $target, 'no address');
+    resolve(SendUserPasswordReset::class)->execute($staff, $target, 'no address', 'Message');
 })->throws(StaffActionException::class);
 
 it('refuses when the account is tombstoned', function (): void {
@@ -41,7 +41,7 @@ it('refuses when the account is tombstoned', function (): void {
         'email_tombstone' => User::emailTombstoneFor('real@example.com'),
     ]);
 
-    resolve(SendUserPasswordReset::class)->execute($staff, $target, 'tombstoned');
+    resolve(SendUserPasswordReset::class)->execute($staff, $target, 'tombstoned', 'Message');
 })->throws(StaffActionException::class);
 
 it('refuses when the broker throttles a second attempt', function (): void {
@@ -51,13 +51,13 @@ it('refuses when the broker throttles a second attempt', function (): void {
     $target = User::factory()->create(['email' => 'real@example.com']);
 
     $action = resolve(SendUserPasswordReset::class);
-    $action->execute($staff, $target, 'first');
-    $action->execute($staff, $target, 'second');
+    $action->execute($staff, $target, 'first', 'Message');
+    $action->execute($staff, $target, 'second', 'Message');
 })->throws(StaffActionException::class);
 
 it('refuses a non-staff actor', function (): void {
     $actor = User::factory()->moderator()->create();
     $target = User::factory()->create();
 
-    resolve(SendUserPasswordReset::class)->execute($actor, $target, 'nope');
+    resolve(SendUserPasswordReset::class)->execute($actor, $target, 'nope', 'Message');
 })->throws(AuthorizationException::class);

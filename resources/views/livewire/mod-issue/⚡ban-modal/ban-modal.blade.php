@@ -38,6 +38,7 @@
                 <flux:textarea
                     wire:model="reason"
                     :label="__('Private note')"
+                    :badge="$this->requiresReason ? 'Required' : null"
                     :description="__('Only the mod authors and staff can see this.')"
                     rows="3"
                 />

@@ -6,6 +6,7 @@ namespace App\Actions\Fortify;
 
 use App\Models\User;
 use App\Rules\NotDisposableEmail;
+use App\Rules\NotReservedUserName;
 use App\Services\AccountRecoveryService;
 use DateTimeZone;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -32,7 +33,7 @@ final class CreateNewUser implements CreatesNewUsers
     public function create(array $input): User
     {
         Validator::make($input, [
-            'name' => ['required', 'string', 'max:36', 'unique:users'],
+            'name' => ['required', 'string', 'max:36', 'unique:users', new NotReservedUserName],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users', new NotDisposableEmail],
             'password' => $this->passwordRules(),
             'timezone' => ['required', 'string', 'in:'.implode(',', DateTimeZone::listIdentifiers())],

@@ -31,6 +31,12 @@ it('is private, like every other moderation event', function (TrackingEventType 
     expect($type->isPrivate())->toBeTrue();
 })->with('mod ownership event types');
 
+it('keeps every moderation action off public profiles', function (): void {
+    $public = array_filter(TrackingEventType::moderationActions(), fn (TrackingEventType $type): bool => ! $type->isPrivate());
+
+    expect($public)->toBe([]);
+});
+
 it('surfaces staff mod edits and deletions on the moderation log', function (): void {
     // The moderation-actions page filters on moderationActions() AND the is_moderation_action
     // column. Before this change these two were flagged on the row but filtered out by name.
@@ -38,4 +44,16 @@ it('surfaces staff mod edits and deletions on the moderation log', function (): 
         ->and(TrackingEventType::MOD_DELETE->isModerationAction())->toBeTrue()
         ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::MOD_EDIT)
         ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::MOD_DELETE);
+});
+
+it('surfaces staff addon deletions on the moderation log', function (): void {
+    expect(TrackingEventType::ADDON_DELETE->isModerationAction())->toBeTrue()
+        ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::ADDON_DELETE);
+});
+
+it('surfaces staff issue bans and lifts on the moderation log', function (): void {
+    expect(TrackingEventType::ISSUE_BAN->isModerationAction())->toBeTrue()
+        ->and(TrackingEventType::ISSUE_UNBAN->isModerationAction())->toBeTrue()
+        ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::ISSUE_BAN)
+        ->and(TrackingEventType::moderationActions())->toContain(TrackingEventType::ISSUE_UNBAN);
 });

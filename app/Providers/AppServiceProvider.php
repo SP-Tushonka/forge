@@ -15,6 +15,7 @@ use App\Contracts\SpamChecker;
 use App\Enums\TrackingEventType;
 use App\Facades\CachedGate;
 use App\Facades\Track;
+use App\Http\Middleware\RejectBannedUser;
 use App\Mixins\CarbonMixin;
 use App\Models\Ban;
 use App\Models\User;
@@ -53,7 +54,6 @@ use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Number;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
-use Mchev\Banhammer\Middleware\AuthBanned;
 use Nitotm\Eld\LanguageDetector;
 use SocialiteProviders\Discord\Provider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
@@ -141,9 +141,9 @@ final class AppServiceProvider extends ServiceProvider
         // Register layouts directory as anonymous Blade component path.
         Blade::anonymousComponentPath(resource_path('views/layouts'), 'layouts');
 
-        // Add auth.banned to Livewire persistent middleware to ensure banned users are blocked on all requests.
+        // Block banned users on Livewire requests too; the package owns the auth.banned alias, so ours is reject.banned.
         Livewire::addPersistentMiddleware([
-            AuthBanned::class,
+            RejectBannedUser::class,
         ]);
 
         // Invalidate the cached per-user ban state and notifications change token when the underlying rows change.

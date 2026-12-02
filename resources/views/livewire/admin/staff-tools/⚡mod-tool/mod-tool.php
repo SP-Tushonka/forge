@@ -17,6 +17,7 @@ use App\Traits\Livewire\ModeratesModVersion;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -50,6 +51,9 @@ new class extends Component
      * value with nowhere to type it.
      */
     public string $ownershipReason = '';
+
+    /** Mandatory message sent to the previous owner's Moderator chat. Unused when the mod has no owner. */
+    public string $ownershipUserMessage = '';
 
     /** Free text search for the incoming owner. */
     public string $ownerSearch = '';
@@ -265,7 +269,8 @@ new class extends Component
 
         $this->validate([
             'ownershipReason' => 'required|string|max:1000',
-            'newOwnerId' => 'required|integer|exists:users,id',
+            'ownershipUserMessage' => ($mod->owner_id !== null ? 'required' : 'nullable').'|string|max:1000',
+            'newOwnerId' => ['required', 'integer', Rule::exists('users', 'id')->whereNull('system_key')],
         ]);
 
         $newOwner = User::query()->find($this->newOwnerId);
@@ -278,7 +283,7 @@ new class extends Component
 
         try {
             resolve(TransferModOwnership::class)
-                ->execute($staff, $mod, $newOwner, $this->keepPreviousAsAuthor, $this->ownershipReason);
+                ->execute($staff, $mod, $newOwner, $this->keepPreviousAsAuthor, $this->ownershipReason, $this->ownershipUserMessage);
         } catch (StaffActionException $exception) {
             $this->addError('action', $exception->getMessage());
 
@@ -287,6 +292,7 @@ new class extends Component
 
         $this->newOwnerId = null;
         $this->ownershipReason = '';
+        $this->ownershipUserMessage = '';
 
         unset($this->target);
 
@@ -302,11 +308,14 @@ new class extends Component
             return;
         }
 
-        $this->validate(['ownershipReason' => 'required|string|max:1000']);
+        $this->validate([
+            'ownershipReason' => 'required|string|max:1000',
+            'ownershipUserMessage' => ($mod->owner_id !== null ? 'required' : 'nullable').'|string|max:1000',
+        ]);
 
         try {
             resolve(ClearModOwnership::class)
-                ->execute($staff, $mod, $this->keepPreviousAsAuthor, $this->ownershipReason);
+                ->execute($staff, $mod, $this->keepPreviousAsAuthor, $this->ownershipReason, $this->ownershipUserMessage);
         } catch (StaffActionException $exception) {
             $this->addError('action', $exception->getMessage());
 
@@ -314,6 +323,7 @@ new class extends Component
         }
 
         $this->ownershipReason = '';
+        $this->ownershipUserMessage = '';
 
         unset($this->target);
 

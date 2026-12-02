@@ -6,6 +6,7 @@ use App\Exceptions\Api\V0\Handler as ApiV0ExceptionHandler;
 use App\Exceptions\Api\V0\InvalidQueryException;
 use App\Http\Middleware\ForcePublicViewpoint;
 use App\Http\Middleware\RecordApiUsage;
+use App\Http\Middleware\RejectBannedUser;
 use App\Http\Middleware\RejectMalformedUtf8;
 use App\Http\Middleware\SanitizeBroadcastSocketId;
 use App\Http\Middleware\SetApiCacheControl;
@@ -17,7 +18,6 @@ use Illuminate\Http\Request;
 use Livewire\Exceptions\MethodNotFoundException;
 use Livewire\Exceptions\TooManyCallsException;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
-use Mchev\Banhammer\Middleware\AuthBanned;
 use Mchev\Banhammer\Middleware\IPBanned;
 use Spatie\Honeypot\ProtectAgainstSpam;
 
@@ -58,7 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Register middleware aliases
         $middleware->alias([
-            'auth.banned' => AuthBanned::class,
+            'reject.banned' => RejectBannedUser::class,
         ]);
 
         // Trust only the local Nginx reverse proxy (loopback). Nginx restores the real client IP from Cloudflare's

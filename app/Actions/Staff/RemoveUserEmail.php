@@ -10,6 +10,7 @@ use App\Exceptions\StaffActionException;
 use App\Facades\Track;
 use App\Models\User;
 use App\Notifications\StaffAccountActionNotification;
+use App\Services\ModeratorChatService;
 use App\Support\StaffActionLimiter;
 use App\Support\UndeliverableAddress;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ final class RemoveUserEmail
 {
     public function __construct(private readonly DetachUserEmail $detach) {}
 
-    public function execute(User $staff, User $target, bool $recoverable, string $reason): void
+    public function execute(User $staff, User $target, bool $recoverable, string $reason, string $userMessage): void
     {
         Gate::forUser($staff)->authorize('removeEmail', $target);
 
@@ -36,7 +37,7 @@ final class RemoveUserEmail
 
         $old = DB::transaction(fn (): string => $this->detach->execute($target, $recoverable));
 
-        Track::eventSync(
+        $event = Track::eventSync(
             TrackingEventType::USER_EMAIL_REMOVE,
             $target,
             ['recoverable' => $recoverable],
@@ -47,6 +48,8 @@ final class RemoveUserEmail
         // The notification is queued and re-fetches the notifiable by id, which
         // would resolve the placeholder. Send to the captured address instead.
         Notification::route('mail', $old)
-            ->notify(new StaffAccountActionNotification(StaffActionType::EmailRemoved, $reason));
+            ->notify(new StaffAccountActionNotification(StaffActionType::EmailRemoved, $userMessage, viaChat: true));
+
+        resolve(ModeratorChatService::class)->postActionEntry($event, $target, $userMessage);
     }
 }

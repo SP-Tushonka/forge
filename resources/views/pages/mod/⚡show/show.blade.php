@@ -26,8 +26,9 @@
                     wire:key="mod-ignore-{{ $mod->id }}"
                 />
             @endcan
-            <livewire:mod-endorse-button
-                :mod-id="$mod->id"
+            <livewire:endorse-button
+                kind="mod"
+                :endorsable-id="$mod->id"
                 wire:key="mod-endorse-{{ $mod->id }}"
             />
             @auth

@@ -782,3 +782,31 @@ describe('ban state caching', function (): void {
         expect($user->isBanned())->toBeTrue();
     });
 });
+
+describe('ban in force', function (): void {
+    it('returns the permanent ban over a temporary one', function (): void {
+        $user = User::factory()->create();
+        $user->ban(['comment' => 'Temporary', 'expired_at' => now()->addDays(5)]);
+        $user->ban(['comment' => 'Permanent']);
+
+        expect($user->banInForce()->expired_at)->toBeNull()
+            ->and($user->isPermanentlyBanned())->toBeTrue();
+    });
+
+    it('returns the temporary ban that ends last', function (): void {
+        $user = User::factory()->create();
+        $user->ban(['comment' => 'Short', 'expired_at' => now()->addDays(2)]);
+        $long = $user->ban(['comment' => 'Long', 'expired_at' => now()->addDays(20)]);
+
+        expect($user->banInForce()->id)->toBe($long->id)
+            ->and($user->isPermanentlyBanned())->toBeFalse();
+    });
+
+    it('returns null when every ban has ended', function (): void {
+        $user = User::factory()->create();
+        $user->ban(['comment' => 'Over', 'expired_at' => now()->subDay()]);
+
+        expect($user->banInForce())->toBeNull()
+            ->and($user->isPermanentlyBanned())->toBeFalse();
+    });
+});

@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Enums\ModIssueType;
+use App\Enums\TrackingEventType;
 use App\Models\License;
 use App\Models\Mod;
 use App\Models\ModIssueBan;
+use App\Models\TrackingEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
@@ -148,4 +150,28 @@ it('keeps the ban list from other members', function (): void {
     Livewire::actingAs(User::factory()->create())
         ->test('mod.issue-bans', ['modId' => $mod->id])
         ->assertForbidden();
+});
+
+it('requires a reason when staff lift an issue ban', function (): void {
+    $mod = modWithIssues();
+    $banned = User::factory()->create();
+    $ban = ModIssueBan::factory()->for($mod)->for($banned, 'user')->create();
+    $moderator = User::factory()->moderator()->create();
+
+    $component = Livewire::actingAs($moderator)
+        ->test('mod.issue-bans', ['modId' => $mod->id])
+        ->call('unban', $ban->id)
+        ->assertHasErrors(['liftReason' => 'required']);
+
+    expect($mod->isIssueBanned($banned))->toBeTrue();
+
+    $component->set('liftReason', 'Appeal accepted')
+        ->call('unban', $ban->id)
+        ->assertHasNoErrors();
+
+    $event = TrackingEvent::query()->where('event_name', TrackingEventType::ISSUE_UNBAN->value)->sole();
+
+    expect($mod->isIssueBanned($banned))->toBeFalse()
+        ->and($event->is_moderation_action)->toBeTrue()
+        ->and($event->reason)->toBe('Appeal accepted');
 });

@@ -136,6 +136,10 @@
             <div class="flex flex-wrap gap-2">
                 <flux:button
                     size="sm"
+                    wire:click="confirm('editProfile')"
+                >{{ __('Edit profile') }}</flux:button>
+                <flux:button
+                    size="sm"
                     wire:click="confirm('changeEmail')"
                 >{{ __('Change email') }}</flux:button>
                 <flux:button
@@ -209,6 +213,24 @@
                 />
             @endif
 
+            @if ($pendingAction === 'editProfile')
+                {{-- EditUserProfile validates and reports under name/about, not the property names. --}}
+                <flux:field>
+                    <flux:label>{{ __('Name') }}</flux:label>
+                    <flux:input wire:model="profileName" />
+                    <flux:error name="name" />
+                </flux:field>
+                <flux:field>
+                    <flux:label>{{ __('About') }}</flux:label>
+                    <flux:textarea
+                        wire:model="profileAbout"
+                        rows="5"
+                        maxlength="500"
+                    />
+                    <flux:error name="about" />
+                </flux:field>
+            @endif
+
             @if (in_array($pendingAction, ['removeEmail', 'lockAccount'], true))
                 <flux:radio.group
                     wire:model="recoverable"
@@ -227,9 +249,14 @@
 
             <flux:textarea
                 wire:model="reason"
-                label="{{ __('Reason (required)') }}"
+                label="{{ __('Reason') }}"
+                badge="Required"
                 rows="3"
             />
+
+            @if ($pendingAction !== 'lockAccount')
+                <x-moderation.user-message-field model="userMessage" />
+            @endif
 
             <div class="flex justify-end gap-2">
                 <flux:button
@@ -239,6 +266,8 @@
                 <flux:button
                     variant="danger"
                     wire:click="runAction"
+                    x-bind:disabled="!$wire.reason.trim() || ({{ $pendingAction !== 'lockAccount' ? 'true' : 'false' }} && !$wire
+                        .userMessage.trim())"
                 >{{ __('Run action') }}</flux:button>
             </div>
         </div>

@@ -63,7 +63,7 @@ final class ProcessChatMessageNotification implements ShouldQueue
         // Get the recipient of the message (the other user in the conversation)
         $recipient = $conversation->getOtherUser($sender);
 
-        if (! $recipient) {
+        if (! $recipient || $recipient->isModeratorAccount()) {
             return;
         }
 
@@ -72,13 +72,12 @@ final class ProcessChatMessageNotification implements ShouldQueue
             return;
         }
 
-        // Check if recipient wants chat notifications (global setting)
-        if (! $recipient->email_chat_notifications_enabled) {
-            return;
-        }
-
-        // Check conversation-specific notification preference
-        if (! $conversation->isNotificationEnabledForUser($recipient)) {
+        // Moderator chats can't be muted, and follow the moderation email setting instead of the chat one
+        if ($conversation->isModeratorChat()) {
+            if (! $recipient->email_moderation_notifications_enabled) {
+                return;
+            }
+        } elseif (! $recipient->email_chat_notifications_enabled || ! $conversation->isNotificationEnabledForUser($recipient)) {
             return;
         }
 

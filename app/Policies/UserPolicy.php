@@ -159,6 +159,37 @@ final class UserPolicy
     }
 
     /**
+     * Determine whether the user can warn another user.
+     *
+     * Staff can warn anyone except other staff. Senior Moderators can warn Moderators and regular users. Moderators
+     * can warn regular users only. Nobody can warn themselves or a permanently banned user.
+     */
+    public function warn(User $user, User $target): bool
+    {
+        if ($user->id === $target->id || ! $user->isModOrAdmin() || $target->isPermanentlyBanned()) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return ! $target->isAdmin();
+        }
+
+        if ($user->isSeniorMod()) {
+            return ! $target->isAdmin() && ! $target->isSeniorMod();
+        }
+
+        return ! $target->isModOrAdmin();
+    }
+
+    /**
+     * Determine whether the user can see a user's warnings: the user themselves and every moderator role.
+     */
+    public function viewWarnings(User $user, User $target): bool
+    {
+        return $user->id === $target->id || $user->isModOrAdmin();
+    }
+
+    /**
      * Determine if the user can initiate a chat with another user.
      * This is used for showing the "Chat" button on profiles.
      */
@@ -240,6 +271,11 @@ final class UserPolicy
     }
 
     public function removePhotos(User $user, User $model): bool
+    {
+        return $this->canManageAccount($user, $model);
+    }
+
+    public function editProfile(User $user, User $model): bool
     {
         return $this->canManageAccount($user, $model);
     }

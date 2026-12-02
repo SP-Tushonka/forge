@@ -57,77 +57,65 @@
                         </div>
                     </div>
                     @if (auth()->check() && auth()->user()->id !== $user->id)
-                        {{-- Mobile buttons (xs size) --}}
-                        <div class="mt-2 flex flex-wrap justify-end gap-1.5 md:hidden">
-                            {{-- Follow Buttons --}}
-                            <livewire:user.follow-buttons
-                                :profile-user-id="$user->id"
-                                :is-following="auth()->user()->isFollowing($user->id)"
-                                size="xs"
-                            />
-
-                            {{-- Chat Button --}}
-                            <x-start-chat-button
-                                :user="$user"
-                                size="xs"
-                            />
-
-                            {{-- Block/Unblock Button --}}
-                            <livewire:block-button
-                                :user="$user"
-                                size="xs"
-                            />
-
-                            <livewire:ignore-content-button
-                                :user="$user"
-                                size="xs"
-                            />
-
-                            {{-- Ban/Unban Action --}}
-                            @can('ban', $user)
-                                <livewire:user.ban-action
-                                    :user="$user"
-                                    size="xs"
-                                />
-                            @endcan
-
-                            {{-- Report button --}}
-                            <livewire:report-component
-                                variant="button"
-                                :reportable-id="$user->id"
-                                :reportable-type="get_class($user)"
-                                size="xs"
-                            />
-                        </div>
-
-                        {{-- Desktop buttons (sm size) --}}
-                        <div
-                            class="hidden md:grid md:grid-cols-2 md:gap-2 lg:flex lg:flex-wrap lg:gap-0 lg:space-x-4 md:[&>*]:w-full lg:[&>*]:w-auto md:[&_button]:w-full lg:[&_button]:w-auto">
-                            {{-- Follow Buttons --}}
+                        <div class="mt-2 flex flex-wrap items-center justify-end gap-2 md:mt-0">
                             <livewire:user.follow-buttons
                                 :profile-user-id="$user->id"
                                 :is-following="auth()->user()->isFollowing($user->id)"
                             />
 
-                            {{-- Chat Button --}}
                             <x-start-chat-button :user="$user" />
 
-                            {{-- Block/Unblock Button --}}
-                            <livewire:block-button :user="$user" />
+                            <flux:dropdown
+                                position="bottom"
+                                align="end"
+                            >
+                                <flux:button
+                                    icon="ellipsis-horizontal"
+                                    variant="outline"
+                                    size="sm"
+                                    aria-label="{{ __('More actions') }}"
+                                    data-test="profile-more-actions"
+                                />
+                                <flux:menu>
+                                    <livewire:block-button :user="$user" />
+                                    <livewire:ignore-content-button :user="$user" />
+                                    <livewire:report-component
+                                        variant="menu-item"
+                                        :reportable-id="$user->id"
+                                        :reportable-type="get_class($user)"
+                                    />
+                                </flux:menu>
+                            </flux:dropdown>
 
-                            <livewire:ignore-content-button :user="$user" />
-
-                            {{-- Ban/Unban Action --}}
-                            @can('ban', $user)
-                                <livewire:user.ban-action :user="$user" />
-                            @endcan
-
-                            {{-- Report button --}}
-                            <livewire:report-component
-                                variant="button"
-                                :reportable-id="$user->id"
-                                :reportable-type="get_class($user)"
-                            />
+                            @if ($showModerationMenu)
+                                <flux:dropdown
+                                    position="bottom"
+                                    align="end"
+                                >
+                                    <flux:button
+                                        icon="cog-8-tooth"
+                                        size="sm"
+                                        aria-label="{{ __('Moderation actions') }}"
+                                        data-test="profile-moderation-actions"
+                                    />
+                                    <flux:menu>
+                                        <flux:menu.group heading="{{ auth()->user()->role->name }} Actions">
+                                            @can('warn', $user)
+                                                <livewire:user.warn-action :user="$user" />
+                                            @endcan
+                                            @can('ban', $user)
+                                                <livewire:user.ban-action :user="$user" />
+                                            @endcan
+                                            @can('viewAny', \App\Models\Report::class)
+                                                <flux:menu.item
+                                                    icon="clock"
+                                                    href="{{ route('moderation-history', ['type' => 'user', 'id' => $user->id]) }}"
+                                                >Moderation History</flux:menu.item>
+                                            @endcan
+                                        </flux:menu.group>
+                                    </flux:menu>
+                                </flux:dropdown>
+                            @endif
                         </div>
                     @endif
                 </div>
@@ -158,7 +146,12 @@
                             class="shadow-lg"
                         >
                             <div class="flex flex-col gap-2 text-sm">
-                                <div class="text-base font-semibold">{{ __('This user is currently banned') }}</div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div class="text-base font-semibold">{{ __('This user is currently banned') }}</div>
+                                    @if ($activeBan->metas['active_warnings'] ?? null)
+                                        <flux:badge size="sm">{{ __('Automatic (warnings)') }}</flux:badge>
+                                    @endif
+                                </div>
 
                                 @if ($activeBan->comment)
                                     <div class="break-words">
@@ -192,6 +185,15 @@
                                 @endif
                             </div>
                         </flux:callout>
+                    </div>
+                @endif
+
+                @if ($warnings)
+                    <div class="lg:hidden">
+                        <x-user.warnings-card
+                            :warnings="$warnings"
+                            :detailed="$warningsDetailed"
+                        />
                     </div>
                 @endif
 
@@ -330,7 +332,12 @@
                             class="shadow-lg"
                         >
                             <div class="flex flex-col gap-2 text-sm">
-                                <div class="text-base font-semibold">{{ __('This user is currently banned') }}</div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <div class="text-base font-semibold">{{ __('This user is currently banned') }}</div>
+                                    @if ($activeBan->metas['active_warnings'] ?? null)
+                                        <flux:badge size="sm">{{ __('Automatic (warnings)') }}</flux:badge>
+                                    @endif
+                                </div>
 
                                 @if ($activeBan->comment)
                                     <div class="break-words">
@@ -364,6 +371,15 @@
                                 @endif
                             </div>
                         </flux:callout>
+                    </div>
+                @endif
+
+                @if ($warnings)
+                    <div class="hidden w-full lg:block">
+                        <x-user.warnings-card
+                            :warnings="$warnings"
+                            :detailed="$warningsDetailed"
+                        />
                     </div>
                 @endif
 

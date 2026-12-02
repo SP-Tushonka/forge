@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Models\Addon;
 use App\Models\Mod;
+use App\Models\Scopes\PublishedScope;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +39,11 @@ final class AddonPolicy
             }
 
             // Check if parent mod is publicly visible
-            if ($addon->mod && ! $addon->mod->isPubliclyVisible()) {
+            // PublishedScope hides an unpublished parent from the plain relation, which would skip this check.
+            $parent = $addon->mod_id === null
+                ? null
+                : ($addon->mod ?? $addon->mod()->withoutGlobalScope(PublishedScope::class)->first());
+            if ($parent && ! $parent->isPubliclyVisible()) {
                 return false;
             }
         }
@@ -234,6 +239,50 @@ final class AddonPolicy
         // User must be owner/author of parent mod, moderator, or admin
         if (! $user->isModOrAdmin() && ! $addon->mod->isAuthorOrOwner($user)) {
             return Response::deny(__('You must be an owner or author of the parent mod, or a moderator/staff member to detach this addon.'));
+        }
+
+        return Response::allow();
+    }
+
+    /**
+     * Determine whether the user can endorse the addon.
+     */
+    public function endorse(User $user, Addon $addon): Response
+    {
+        if (! $user->hasVerifiedEmail()) {
+            return Response::deny(__('You must verify your email address before endorsing an addon.'));
+        }
+
+        if ($addon->isAuthorOrOwner($user)) {
+            return Response::deny(__('You cannot endorse your own addon.'));
+        }
+
+        $minAgeDays = config()->integer('endorsements.min_account_age_days', 7);
+
+        if ($user->created_at->isAfter(now()->subDays($minAgeDays))) {
+            return Response::deny(__('Your account must be at least :days days old to endorse an addon.', [
+                'days' => $minAgeDays,
+            ]));
+        }
+
+        return Response::allow();
+    }
+
+    /**
+     * Determine whether the user can react to the addon. Like ModPolicy::react(), it has no account-age gate.
+     */
+    public function react(User $user, Addon $addon): Response
+    {
+        if (! $this->view($user, $addon)) {
+            return Response::denyAsNotFound();
+        }
+
+        if (! $user->hasVerifiedEmail()) {
+            return Response::deny(__('You must verify your email address before reacting.'));
+        }
+
+        if ($addon->isAuthorOrOwner($user)) {
+            return Response::deny(__('You cannot react to your own addon.'));
         }
 
         return Response::allow();

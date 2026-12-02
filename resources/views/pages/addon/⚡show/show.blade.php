@@ -10,13 +10,18 @@
 </x-slot>
 
 <x-slot:header>
-    <div class="flex w-full items-center justify-between">
-        <h2 class="flex items-center gap-2 text-xl font-semibold leading-tight text-gray-200">
+    <div class="flex w-full items-center justify-between gap-3">
+        <h2 class="flex shrink-0 items-center gap-2 text-xl font-semibold leading-tight text-gray-200">
             <flux:icon.puzzle-piece class="h-5 w-5" />
             {{ __('Addon Details') }}
         </h2>
-        <div class="flex items-center gap-2">
+        <div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
             @unless ($this->hidesIgnoredContent)
+            <livewire:endorse-button
+                kind="addon"
+                :endorsable-id="$addon->id"
+                wire:key="addon-endorse-{{ $addon->id }}"
+            />
             @auth
                 <flux:modal.trigger name="mod-add-to-list-addon-{{ $addon->id }}">
                     <flux:button
@@ -162,6 +167,22 @@
                         <p title="{{ __('Exactly') }} {{ $addon->downloads }}">
                             {{ Number::downloads($addon->downloads) }}
                             {{ __(Str::plural('Download', $addon->downloads)) }}</p>
+                        <p title="{{ __('Exactly') }} {{ $addon->endorsements_count }}">
+                            {{ Number::format($addon->endorsements_count) }}
+                            {{ __(Str::plural('Endorsement', $addon->endorsements_count)) }}</p>
+
+                        {{-- Must live inside <main>: the layout hoists the header slot out of the Livewire component
+                             root, where wire:click binds to nothing. --}}
+                        <div class="mt-3">
+                            <x-reaction-bar
+                                reactable-type="addon"
+                                :reactable-id="$addon->id"
+                                :counts="$this->reactionSummary->countsFor($addon->id)"
+                                :mine="$this->reactionSummary->mineFor($addon->id)"
+                                :whitelist="$this->reactionWhitelist"
+                                :can-react="auth()->check() && Gate::allows('react', $addon)"
+                            />
+                        </div>
                         @if ($addon->mod)
                             <p class="mt-2">
                                 <span class="text-sm text-gray-400">

@@ -6,6 +6,7 @@ namespace App\Actions\Fortify;
 
 use App\Models\User;
 use App\Rules\NotDisposableEmail;
+use App\Rules\NotReservedUserName;
 use App\Rules\ProcessableAnimation;
 use App\Services\AccountRecoveryService;
 use App\Support\DataTransferObjects\ImageCropRect;
@@ -32,7 +33,7 @@ final class UpdateUserProfileInformation implements UpdatesUserProfileInformatio
     public function update(User $user, array $input): void
     {
         Validator::make($input, [
-            'name' => ['required', 'string', 'max:255', Rule::unique('users')->ignore($user->id)],
+            'name' => ['required', 'string', 'max:255', Rule::unique('users')->ignore($user->id), new NotReservedUserName],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id), new NotDisposableEmail],
             'photo' => ['nullable', 'mimes:jpg,jpeg,png,webp,gif,avif', 'max:1024', 'dimensions:min_width=128,min_height=128', new ProcessableAnimation],
             'photoCropRect' => ['nullable', 'array:x,y,width,height', 'required_array_keys:x,y,width,height'],

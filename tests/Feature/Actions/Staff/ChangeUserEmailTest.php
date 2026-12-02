@@ -18,7 +18,7 @@ it('changes the address and clears verification', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create(['email' => 'old@example.com']);
 
-    resolve(ChangeUserEmail::class)->execute($staff, $target, 'new@example.com', 'Support request');
+    resolve(ChangeUserEmail::class)->execute($staff, $target, 'new@example.com', 'Support request', 'Message');
 
     $target->refresh();
 
@@ -32,7 +32,7 @@ it('notifies both the old and the new address', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create(['email' => 'old@example.com']);
 
-    resolve(ChangeUserEmail::class)->execute($staff, $target, 'new@example.com', 'Support request');
+    resolve(ChangeUserEmail::class)->execute($staff, $target, 'new@example.com', 'Support request', 'Message');
 
     Notification::assertSentOnDemand(
         StaffAccountActionNotification::class,
@@ -47,7 +47,7 @@ it('rejects an address already in use', function (): void {
     User::factory()->create(['email' => 'taken@example.com']);
     $target = User::factory()->create();
 
-    resolve(ChangeUserEmail::class)->execute($staff, $target, 'taken@example.com', 'Support request');
+    resolve(ChangeUserEmail::class)->execute($staff, $target, 'taken@example.com', 'Support request', 'Message');
 })->throws(ValidationException::class);
 
 it('rejects a disposable address', function (): void {
@@ -56,7 +56,7 @@ it('rejects a disposable address', function (): void {
 
     DisposableEmailBlocklist::factory()->create(['domain' => 'throwaway.example']);
 
-    resolve(ChangeUserEmail::class)->execute($staff, $target, 'burner@throwaway.example', 'Support request');
+    resolve(ChangeUserEmail::class)->execute($staff, $target, 'burner@throwaway.example', 'Support request', 'Message');
 })->throws(ValidationException::class);
 
 it('rejects an address belonging to an archived account', function (): void {
@@ -68,7 +68,7 @@ it('rejects an address belonging to an archived account', function (): void {
         'email_tombstone' => User::emailTombstoneFor('archived@example.com'),
     ]);
 
-    resolve(ChangeUserEmail::class)->execute($staff, $target, 'archived@example.com', 'Support request');
+    resolve(ChangeUserEmail::class)->execute($staff, $target, 'archived@example.com', 'Support request', 'Message');
 })->throws(ValidationException::class);
 
 it('audits without logging either address', function (): void {
@@ -77,7 +77,7 @@ it('audits without logging either address', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create(['email' => 'old@example.com']);
 
-    resolve(ChangeUserEmail::class)->execute($staff, $target, 'new@example.com', 'Support request');
+    resolve(ChangeUserEmail::class)->execute($staff, $target, 'new@example.com', 'Support request', 'Message');
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::USER_EMAIL_CHANGE->value)->sole();
     $payload = json_encode($event->event_data);
@@ -93,5 +93,5 @@ it('refuses a non-staff actor', function (): void {
     $actor = User::factory()->moderator()->create();
     $target = User::factory()->create();
 
-    resolve(ChangeUserEmail::class)->execute($actor, $target, 'new@example.com', 'nope');
+    resolve(ChangeUserEmail::class)->execute($actor, $target, 'new@example.com', 'nope', 'Message');
 })->throws(AuthorizationException::class);

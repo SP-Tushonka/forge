@@ -1048,7 +1048,8 @@
                         <div>
                             <flux:textarea
                                 wire:model="actionNote"
-                                label="{{ __('Reason (optional)') }}"
+                                label="{{ __('Reason') }}"
+                                badge="Required"
                                 placeholder="{{ $selectedAction === 'ban_user' ? __('Please provide a reason for this ban...') : __('Explain why you\'re taking this action...') }}"
                                 rows="3"
                             />
@@ -1060,6 +1061,10 @@
                                 @endif
                             </p>
                         </div>
+
+                        @if ($this->showActionUserMessage)
+                            <x-moderation.user-message-field model="actionUserMessage" />
+                        @endif
 
                         <flux:switch
                             wire:model="resolveAfterAction"
@@ -1106,6 +1111,8 @@
                             </flux:button>
                             <flux:button
                                 wire:click="executeAction"
+                                x-bind:disabled="!$wire.actionNote.trim() || ({{ $this->showActionUserMessage ? 'true' : 'false' }} &&
+                                    !$wire.actionUserMessage.trim())"
                                 variant="{{ in_array($selectedAction, ['enable_mod', 'enable_addon', 'enable_mod_list', 'unban_user']) ? 'primary' : 'danger' }}"
                                 size="sm"
                                 icon="{{ $selectedAction === 'ban_user' ? 'shield-exclamation' : ($selectedAction === 'unban_user' ? 'shield-check' : (in_array($selectedAction, ['delete_comment', 'delete_mod_list']) ? 'trash' : (in_array($selectedAction, ['enable_mod', 'enable_addon', 'enable_mod_list']) ? 'eye' : 'eye-slash'))) }}"

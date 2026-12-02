@@ -8,12 +8,15 @@ use App\Contracts\Trackable;
 use App\Enums\TrackingEventType;
 use Carbon\CarbonImmutable;
 use Database\Factories\TrackingEventFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Override;
 
@@ -48,6 +51,7 @@ use Override;
  * @property Model|null $visitable
  * @property User|null $user
  * @property-read Collection<int, Report> $reports
+ * @property-read Collection<int, Message> $moderatorMessages
  */
 final class TrackingEvent extends Model
 {
@@ -88,11 +92,51 @@ final class TrackingEvent extends Model
     }
 
     /**
+     * Get the Moderator chat entries this action posted, one per recipient.
+     *
+     * @return HasMany<Message, $this>
+     */
+    public function moderatorMessages(): HasMany
+    {
+        return $this->hasMany(Message::class);
+    }
+
+    /**
      * Get the TrackingEventType enum instance for this event.
      */
     public function getEventType(): ?TrackingEventType
     {
         return $this->event_name ? TrackingEventType::tryFrom($this->event_name) : null;
+    }
+
+    /**
+     * Moderation actions only, with what the moderation tables render. The row flag is checked as well as the name
+     * because some event types are only moderation when staff act on someone else's content.
+     *
+     * @param  Builder<$this>  $query
+     */
+    #[Scope]
+    protected function moderationLog(Builder $query): void
+    {
+        $query->whereIn('event_name', array_map(fn (TrackingEventType $type): string => $type->value, TrackingEventType::moderationActions()))
+            ->where('is_moderation_action', true)
+            ->with([
+                'user',
+                'reports.reporter',
+                'moderatorMessages:id,conversation_id,tracking_event_id',
+                'moderatorMessages.conversation:id,hash_id,user1_id,user2_id,moderator_chat_number',
+                'moderatorMessages.conversation.user1:id,name,system_key',
+                'moderatorMessages.conversation.user2:id,name,system_key',
+            ])
+            ->with([
+                'visitable' => fn (MorphTo $morphTo) => $morphTo->morphWith([ // @phpstan-ignore argument.type
+                    Mod::class => ['owner:id,name'],
+                    Addon::class => ['owner:id,name'],
+                    ModVersion::class => ['mod:id,name,slug,owner_id', 'mod.owner:id,name'],
+                    AddonVersion::class => ['addon:id,name,slug,owner_id', 'addon.owner:id,name'],
+                    Comment::class => ['user:id,name'],
+                ]),
+            ]);
     }
 
     /**

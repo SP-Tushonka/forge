@@ -22,7 +22,7 @@ it('nulls the password and the remember token', function (): void {
         'remember_token' => 'abc123',
     ]);
 
-    resolve(InvalidateUserPassword::class)->execute($staff, $target, 'Account compromised');
+    resolve(InvalidateUserPassword::class)->execute($staff, $target, 'Account compromised', 'Message');
 
     $target->refresh();
 
@@ -38,7 +38,7 @@ it('audits the invalidation', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->create(['email' => 'real@example.com', 'password' => bcrypt('secret')]);
 
-    resolve(InvalidateUserPassword::class)->execute($staff, $target, 'Account compromised');
+    resolve(InvalidateUserPassword::class)->execute($staff, $target, 'Account compromised', 'Message');
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::USER_PASSWORD_INVALIDATE->value)->sole();
 
@@ -53,7 +53,7 @@ it('refuses when it would lock the account out', function (): void {
         'password' => bcrypt('secret'),
     ]);
 
-    resolve(InvalidateUserPassword::class)->execute($staff, $target, 'would lock out');
+    resolve(InvalidateUserPassword::class)->execute($staff, $target, 'would lock out', 'Message');
 })->throws(StaffActionException::class);
 
 it('allows it when the user still has an OAuth connection', function (): void {
@@ -67,7 +67,7 @@ it('allows it when the user still has an OAuth connection', function (): void {
 
     OAuthConnection::factory()->for($target)->create(['provider' => 'discord']);
 
-    resolve(InvalidateUserPassword::class)->execute($staff, $target->fresh(), 'still has discord');
+    resolve(InvalidateUserPassword::class)->execute($staff, $target->fresh(), 'still has discord', 'Message');
 
     expect($target->fresh()->password)->toBeNull();
 });
@@ -76,5 +76,5 @@ it('refuses a non-staff actor', function (): void {
     $actor = User::factory()->moderator()->create();
     $target = User::factory()->create(['password' => bcrypt('secret')]);
 
-    resolve(InvalidateUserPassword::class)->execute($actor, $target, 'nope');
+    resolve(InvalidateUserPassword::class)->execute($actor, $target, 'nope', 'Message');
 })->throws(AuthorizationException::class);

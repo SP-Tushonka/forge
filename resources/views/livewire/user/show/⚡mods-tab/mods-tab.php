@@ -2,21 +2,23 @@
 
 declare(strict_types=1);
 
+use App\Enums\ModSortOrder;
 use App\Models\Mod;
 use App\Models\User;
-use App\Traits\Livewire\ProvidesReactionSummary;
 use App\Traits\Livewire\ModeratesMod;
+use App\Traits\Livewire\ProvidesReactionSummary;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 new #[Lazy] class extends Component
 {
-    use ProvidesReactionSummary;
     use ModeratesMod;
+    use ProvidesReactionSummary;
     use WithPagination;
 
     /**
@@ -25,11 +27,33 @@ new #[Lazy] class extends Component
     public int $userId;
 
     /**
+     * The sort order value.
+     */
+    #[Url(as: 'modSort', except: 'created')]
+    public string $order = 'created';
+
+    /**
      * Mount the component.
      */
     public function mount(int $userId): void
     {
         $this->userId = $userId;
+
+        if (ModSortOrder::tryFrom($this->order) === null) {
+            $this->order = 'created';
+        }
+    }
+
+    /**
+     * Return to the first page when the sort changes.
+     */
+    public function updatedOrder(): void
+    {
+        if (ModSortOrder::tryFrom($this->order) === null) {
+            $this->order = 'created';
+        }
+
+        $this->resetPage();
     }
 
     /**
@@ -39,20 +63,6 @@ new #[Lazy] class extends Component
     public function user(): User
     {
         return User::query()->findOrFail($this->userId);
-    }
-
-    /**
-     * @return list<int>
-     */
-    protected function reactableIds(): array
-    {
-        $ids = [];
-
-        foreach ($this->mods->items() as $mod) {
-            $ids[] = $mod->id;
-        }
-
-        return $ids;
     }
 
     /**
@@ -69,7 +79,7 @@ new #[Lazy] class extends Component
         $query = $this->user->visibleModsFor($viewer)
             ->with(['owner:id,name', 'additionalAuthors:id,name', 'latestVersion', 'latestVersion.latestSptVersion'])
             ->when($viewerCanSeeWarnings, fn (Builder $query): Builder => $query->withVisibilityFlags())
-            ->latest();
+            ->sortedBy(ModSortOrder::tryFrom($this->order) ?? ModSortOrder::Created);
 
         // Total using mods.id so the LEFT JOIN against additional_authors doesn't inflate the paginator total.
         $total = $query->toBase()->getCountForPagination(['mods.id']);
@@ -78,5 +88,19 @@ new #[Lazy] class extends Component
         $paginator->fragment('mods');
 
         return $paginator;
+    }
+
+    /**
+     * @return list<int>
+     */
+    protected function reactableIds(): array
+    {
+        $ids = [];
+
+        foreach ($this->mods->items() as $mod) {
+            $ids[] = $mod->id;
+        }
+
+        return $ids;
     }
 };
