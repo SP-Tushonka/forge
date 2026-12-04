@@ -401,9 +401,9 @@
                         alt="{{ auth()->user()->name }}"
                     >
                 </div>
-                <div class="ml-3 flex-1">
-                    <div class="text-base font-medium text-gray-100">{{ auth()->user()->name }}</div>
-                    <div class="text-sm font-medium text-gray-300">{{ auth()->user()->email }}</div>
+                <div class="ml-3 min-w-0 flex-1">
+                    <div class="truncate text-base font-medium text-gray-100">{{ auth()->user()->name }}</div>
+                    <div class="truncate text-sm font-medium text-gray-300">{{ auth()->user()->email }}</div>
                 </div>
                 {{-- Mobile Notifications Button --}}
                 <a
