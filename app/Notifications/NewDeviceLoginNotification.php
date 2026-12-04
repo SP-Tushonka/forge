@@ -6,6 +6,7 @@ namespace App\Notifications;
 
 use App\Models\User;
 use App\Notifications\Messages\NotificationMailMessage;
+use App\Support\Timezone;
 use App\Traits\ThrottlesOutboundEmail;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
@@ -38,7 +39,7 @@ final class NewDeviceLoginNotification extends Notification implements ShouldQue
 
     public function toMail(object $notifiable): NotificationMailMessage
     {
-        $timezone = $notifiable instanceof User && is_string($notifiable->timezone) && $notifiable->timezone !== '' ? $notifiable->timezone : 'UTC';
+        $timezone = Timezone::resolve($notifiable instanceof User ? $notifiable->timezone : null);
 
         $subject = 'New sign-in to your account';
 

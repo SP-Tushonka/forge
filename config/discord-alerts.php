@@ -12,6 +12,7 @@ return [
         'default' => env('DISCORD_ALERT_WEBHOOK'),
         'mods' => env('DISCORD_MODS_WEBHOOK'),
         'addons' => env('DISCORD_ADDONS_WEBHOOK'),
+        'moderation' => env('DISCORD_MODERATION_WEBHOOK'),
     ],
 
     /*

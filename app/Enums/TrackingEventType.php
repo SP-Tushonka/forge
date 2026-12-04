@@ -839,4 +839,60 @@ enum TrackingEventType: string
             default => false,
         };
     }
+
+    /**
+     * Determine if this moderation action is announced in the private staff Discord channel.
+     */
+    public function postsToStaffDiscord(): bool
+    {
+        return match ($this) {
+            self::USER_BAN,
+            self::USER_UNBAN,
+            self::IP_BAN,
+            self::IP_UNBAN,
+            self::ISSUE_BAN,
+            self::ISSUE_UNBAN,
+            self::USER_WARN,
+            self::USER_ACCOUNT_LOCK,
+            self::USER_EMAIL_CHANGE,
+            self::USER_EMAIL_REMOVE,
+            self::USER_PASSWORD_RESET_SENT,
+            self::USER_PASSWORD_INVALIDATE,
+            self::USER_MFA_REMOVE,
+            self::USER_DISCORD_UNLINK,
+            self::USER_PHOTO_REMOVE,
+            self::USER_PROFILE_EDIT,
+            self::MOD_DISABLE,
+            self::MOD_ENABLE,
+            self::MOD_PUBLISH,
+            self::MOD_UNPUBLISH,
+            self::MOD_DELETE,
+            self::MOD_EDIT,
+            self::MOD_FEATURE,
+            self::MOD_UNFEATURE,
+            self::MOD_OWNERSHIP_TRANSFER,
+            self::MOD_OWNERSHIP_CLEARED,
+            self::MOD_CLAIM_VERIFIED,
+            self::MOD_CLAIM_REJECTED,
+            self::ADDON_DISABLE,
+            self::ADDON_ENABLE,
+            self::ADDON_PUBLISH,
+            self::ADDON_UNPUBLISH,
+            self::ADDON_DELETE,
+            self::VERSION_DISABLE,
+            self::VERSION_ENABLE,
+            self::VERSION_PUBLISH,
+            self::VERSION_UNPUBLISH,
+            self::VERSION_DELETE,
+            self::ADDON_VERSION_DISABLE,
+            self::ADDON_VERSION_ENABLE,
+            self::ADDON_VERSION_PUBLISH,
+            self::ADDON_VERSION_UNPUBLISH,
+            self::ADDON_VERSION_DELETE,
+            self::MOD_LIST_DISABLE,
+            self::MOD_LIST_ENABLE,
+            self::MOD_LIST_DELETE => true,
+            default => false,
+        };
+    }
 }
