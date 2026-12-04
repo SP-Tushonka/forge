@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Contracts\Geolocator;
 use App\Contracts\Trackable;
 use App\Enums\TrackingEventType;
+use App\Jobs\PostModerationActionToDiscord;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Illuminate\Container\Attributes\Singleton;
@@ -70,7 +71,20 @@ final readonly class TrackService
         bool $isModerationAction = false,
         ?string $reason = null
     ): TrackingEvent {
-        return $this->createEvent($eventType, $trackable, $additionalData, $isModerationAction, $reason);
+        $event = $this->createEvent($eventType, $trackable, $additionalData, $isModerationAction, $reason);
+
+        if ($isModerationAction && $eventType->postsToStaffDiscord() && filled(config('discord-alerts.webhook_urls.moderation'))) {
+            try {
+                dispatch(PostModerationActionToDiscord::forEvent($event, $trackable))->afterCommit();
+            } catch (Throwable $throwable) {
+                Log::error('Failed to queue moderation Discord notice', [
+                    'event_id' => $event->id,
+                    'error' => $throwable->getMessage(),
+                ]);
+            }
+        }
+
+        return $event;
     }
 
     /**

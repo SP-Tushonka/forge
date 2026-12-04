@@ -65,7 +65,7 @@
         />
     </x-slot>
 
-    <p><strong>Effective Date:</strong> September 27, 2026<br><strong>Last Updated:</strong> December 2, 2026</p>
+    <p><strong>Effective Date:</strong> September 27, 2026<br><strong>Last Updated:</strong> December 4, 2026</p>
 
     <h2 id="introduction">1. Introduction</h2>
 
@@ -198,6 +198,7 @@
             of abuse or ban evasion, and keeping ban records permanently so bans stay enforceable</li>
         <li>Activity records, to understand and improve how the site is used</li>
         <li>Announcing newly published mods and addons on our Discord server</li>
+        <li>Keeping our moderation team informed of moderation actions through a private staff channel on our Discord server</li>
     </ul>
     <p>You can object to processing based on legitimate interests (see section 8).</p>
 
@@ -235,7 +236,9 @@
         <li><strong>Google:</strong> some of our emails are delivered through Google's mail service, depending on
             your email provider</li>
         <li><strong>Discord:</strong> handles sign-in if you link a Discord account. When you publish a mod or addon,
-            an announcement including your username is posted to our Discord server</li>
+            an announcement including your username is posted to our Discord server. When staff take a moderation
+            action, a notice naming the member involved and the reason is posted to a private, staff-only channel on
+            our Discord server</li>
         <li><strong>Anthropic:</strong> comment translation. When it is switched on, comment text is sent to
             Anthropic to be translated. It is currently switched off</li>
         <li><strong>Akismet (Automattic):</strong> spam checking. When it is switched on, a new comment's text and
