@@ -37,6 +37,7 @@ describe('Mail Message Content', function (): void {
             ->and($body)->toContain('Broken Licence Mod')
             ->toContain($this->mod->detail_url)
             ->toContain('until you fix your license on your mod')
+            ->toContain('press Verify license & republish')
             ->and($message->actionUrl)->toBe($this->mod->detail_url);
     });
 });

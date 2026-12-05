@@ -130,7 +130,7 @@ new #[Layout('layouts::base')] class extends Component
             $currentUser = auth()->user();
 
             if ($currentUser === null || ! $customLicense->passes($this->sourceCodeUrls(), $currentUser)) {
-                $this->addError('license', 'There was an error verifying your LICENSE.md file');
+                $this->addError('license', CustomLicenseVerificationService::FAILURE_MESSAGE);
 
                 return;
             }

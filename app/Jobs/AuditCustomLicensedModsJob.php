@@ -65,6 +65,7 @@ final class AuditCustomLicensedModsJob implements ShouldBeUnique, ShouldQueue
         }
 
         $mod->published_at = null;
+        $mod->license_unpublished_at = now();
         $mod->save();
 
         $owner = $mod->owner;

@@ -679,3 +679,48 @@ describe('endorsements', function (): void {
         $component->call('$refresh')->assertForbidden();
     });
 });
+
+function unpublishedAddonFor(User $owner, Mod $mod, bool $withVersion): Addon
+{
+    $addon = Addon::factory()->for($mod)->for($owner, 'owner')->create(['disabled' => false, 'published_at' => null]);
+
+    if ($withVersion) {
+        AddonVersion::factory()->for($addon)->create(['disabled' => false, 'published_at' => now()->subDay()]);
+    }
+
+    return $addon;
+}
+
+// Blaze once hoisted the warning's named actions slot out of its @if, so every warning showed the button.
+describe('the Create Version button in the visibility warning', function (): void {
+    beforeEach(function (): void {
+        $this->versionOwner = User::factory()->withMfa()->create();
+        $this->parentMod = Mod::factory()->create(['disabled' => false, 'published_at' => now()->subDay()]);
+    });
+
+    // "Create Addon Version" in the page header doesn't contain "Create Version", so the text is unambiguous.
+    it('shows only on an addon without versions', function (): void {
+        $withVersion = unpublishedAddonFor($this->versionOwner, $this->parentMod, withVersion: true);
+        $withoutVersion = unpublishedAddonFor($this->versionOwner, $this->parentMod, withVersion: false);
+
+        $this->actingAs($this->versionOwner)
+            ->get(route('addon.show', [$withVersion->id, $withVersion->slug]))
+            ->assertSee('Visibility Warning')
+            ->assertDontSee('Create Version');
+
+        $this->actingAs($this->versionOwner)
+            ->get(route('addon.show', [$withoutVersion->id, $withoutVersion->slug]))
+            ->assertSee('Create Version');
+    });
+
+    it('hides from a collaborator who cannot upload versions', function (): void {
+        $addon = unpublishedAddonFor($this->versionOwner, $this->parentMod, withVersion: false);
+        $collaborator = User::factory()->withMfa()->create();
+        $addon->addCollaborator($collaborator, [CollaboratorPermission::EditDetails]);
+
+        $this->actingAs($collaborator)
+            ->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertSee('Visibility Warning')
+            ->assertDontSee('Create Version');
+    });
+});

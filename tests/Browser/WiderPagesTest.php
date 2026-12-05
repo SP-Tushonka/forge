@@ -74,6 +74,48 @@ it('puts the page content 24px under the title bar from 640px up', function (str
     expect(gapUnderBar($page, $container.' > *'))->toBe(24);
 })->with(['mod page', 'addon page', 'form page', 'guidelines page']);
 
+it('puts a warning callout 24px under the title bar at every width', function (string $kind, int $width): void {
+    $owner = User::factory()->create(['timezone' => $kind === 'timezone warning' ? null : 'UTC']);
+    $this->actingAs($owner);
+
+    if ($kind === 'timezone warning') {
+        $url = route('dashboard');
+    } elseif ($kind === 'addon warning') {
+        $addon = Addon::factory()->for(modWithIssues())->for($owner, 'owner')->create(['published_at' => null, 'disabled' => false]);
+        $url = route('addon.show', [$addon->id, $addon->slug]);
+    } else {
+        $mod = modWithIssues(['owner_id' => $owner->id, 'published_at' => null]);
+        $url = route('mod.show', [$mod->id, $mod->slug]);
+    }
+
+    $page = visit($url)->on()->desktop()->resize($width, 900);
+
+    expect(gapUnderBar($page, '[data-flux-callout]'))->toBe(24);
+})->with(['mod warning', 'addon warning', 'timezone warning'])->with([390, 614, 1280]);
+
+it('keeps the first card 24px below a visibility warning at every width', function (string $kind, int $width): void {
+    $owner = User::factory()->create(['timezone' => 'UTC']);
+    $this->actingAs($owner);
+
+    if ($kind === 'addon warning') {
+        $addon = Addon::factory()->for(modWithIssues())->for($owner, 'owner')->create(['published_at' => null, 'disabled' => false]);
+        $url = route('addon.show', [$addon->id, $addon->slug]);
+    } else {
+        $mod = modWithIssues(['owner_id' => $owner->id, 'published_at' => null]);
+        $url = route('mod.show', [$mod->id, $mod->slug]);
+    }
+
+    $gap = visit($url)->on()->desktop()->resize($width, 900)->script(<<<'JS'
+        (() => {
+            const callout = document.querySelector('[data-flux-callout]');
+            const grid = callout.closest('.max-w-page').nextElementSibling;
+            return Math.round(grid.firstElementChild.getBoundingClientRect().top - callout.getBoundingClientRect().bottom);
+        })()
+        JS);
+
+    expect($gap)->toBe(24);
+})->with(['mod warning', 'addon warning'])->with([390, 614, 1280]);
+
 it('keeps the profile cover flush against the navigation bar', function (): void {
     $user = modWithIssues()->owner;
 

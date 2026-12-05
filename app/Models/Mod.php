@@ -83,6 +83,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $published_at
+ * @property CarbonImmutable|null $license_unpublished_at
  * @property-read string $detail_url
  * @property-read string $thumbnailSrcset
  * @property-read string $description_html
@@ -227,6 +228,16 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
     public function license(): BelongsTo
     {
         return $this->belongsTo(License::class);
+    }
+
+    /**
+     * Unpublished by the nightly licence audit and still waiting for its owner to prove the custom license again.
+     */
+    public function awaitingLicenseRecheck(): bool
+    {
+        return $this->license_unpublished_at !== null
+            && $this->published_at === null
+            && $this->license?->isCustom() === true;
     }
 
     /**
@@ -1020,6 +1031,7 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'published_at' => 'datetime',
+            'license_unpublished_at' => 'datetime',
         ];
     }
 
