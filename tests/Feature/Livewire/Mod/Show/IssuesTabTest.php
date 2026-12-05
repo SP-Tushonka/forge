@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
+use App\Models\Comment;
 use App\Models\ModIssue;
 use App\Models\ModIssueBan;
 use App\Models\User;
@@ -111,4 +112,23 @@ it('shows the Issues tab with the open count only to viewers who may see it', fu
     $this->mod->update(['issues_enabled' => false]);
 
     $this->get($this->mod->detail_url)->assertDontSeeHtml('data-test="issues-tab"');
+});
+
+it("leaves hidden replies out of an issue's comment count", function (): void {
+    $issue = ModIssue::factory()->for($this->mod)->create();
+    $comment = fn (?Comment $parent = null): Comment => Comment::factory()->create([
+        'commentable_type' => ModIssue::class,
+        'commentable_id' => $issue->id,
+        'parent_id' => $parent?->id,
+    ]);
+    $a = $comment();
+    $b = $comment($a);
+    $comment($b);
+    $b->update(['deleted_at' => now()]);
+
+    $issues = Livewire::withoutLazyLoading()
+        ->test('mod.show.issues-tab', ['modId' => $this->mod->id])
+        ->get('issues');
+
+    expect($issues->getCollection()->firstWhere('id', $issue->id)?->comments_count)->toBe(1);
 });

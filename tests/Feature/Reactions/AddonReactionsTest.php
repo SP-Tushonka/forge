@@ -180,7 +180,7 @@ describe('Addon reactions', function (): void {
 
     it('refuses to let a co-author react to the addon', function (): void {
         $author = User::factory()->create();
-        $this->addon->additionalAuthors()->attach($author);
+        $this->addon->addCollaborator($author);
 
         addonPage($author, $this->addon)
             ->call('toggleReaction', 'addon', $this->addon->id, $this->heart->id);

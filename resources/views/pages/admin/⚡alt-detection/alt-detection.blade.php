@@ -37,8 +37,8 @@
         </div>
     </x-slot>
 
-    <div class="px-6 py-6 lg:px-8">
-        <div class="space-y-6">
+    <div class="max-w-page mx-auto px-6 py-6 sm:pt-0 lg:px-8">
+        <div class="space-y-4">
             <flux:callout
                 variant="secondary"
                 icon="finger-print"

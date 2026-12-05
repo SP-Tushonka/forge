@@ -68,6 +68,30 @@ it('its badge counts open chats waiting on staff', function (): void {
     expect($component->get('waitingCount'))->toBe(1);
 });
 
+it('a chat marked viewed stops waiting until the user writes again', function (): void {
+    $viewer = User::factory()->moderator()->create();
+    $user = User::factory()->create();
+    $chat = staffNavChat($user, User::factory()->moderator()->create());
+    $ok = $chat->messages()->create(['user_id' => $user->id, 'content' => 'ok']);
+    $chat->update(['waiting_dismissed_message_id' => $ok->id]);
+
+    $component = Livewire::actingAs($viewer)
+        ->test('navigation-moderator-chat')
+        ->assertDontSee('Waiting');
+
+    expect($component->get('waitingCount'))->toBe(0)
+        ->and($chat->fresh()->isWaitingOnStaff(User::moderatorAccountId()))->toBeFalse();
+
+    $chat->messages()->create(['user_id' => $user->id, 'content' => 'One more thing.']);
+
+    $component = Livewire::actingAs($viewer)
+        ->test('navigation-moderator-chat')
+        ->assertSee('Waiting');
+
+    expect($component->get('waitingCount'))->toBe(1)
+        ->and($chat->fresh()->isWaitingOnStaff(User::moderatorAccountId()))->toBeTrue();
+});
+
 it('rendering the nav as staff does not create the Moderator user', function (): void {
     $component = Livewire::actingAs(User::factory()->moderator()->create())->test('navigation-moderator-chat');
 

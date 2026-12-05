@@ -9,8 +9,8 @@
         </div>
     </x-slot>
 
-    <div class="px-6 lg:px-8">
-        <div class="my-6 space-y-6">
+    <div class="max-w-page mx-auto px-6 lg:px-8">
+        <div class="mb-6 mt-6 space-y-4 sm:mt-0">
 
             <flux:callout
                 icon="information-circle"

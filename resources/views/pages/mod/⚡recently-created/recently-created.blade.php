@@ -29,7 +29,7 @@
     </div>
 </x-slot>
 
-<div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
+<div class="max-w-page mx-auto sm:px-6 lg:px-8">
     <div
         class="overflow-hidden rounded-none bg-gray-900 px-4 py-8 shadow-xl shadow-gray-900 sm:rounded-lg sm:px-6 lg:px-8">
         <h1 class="text-4xl font-bold tracking-tight text-gray-200">{{ __('Recently Created') }}</h1>
@@ -55,7 +55,7 @@
             >{{ __('Options') }}</h2>
             <div class="relative col-start-1 row-start-1 border-b border-gray-700 py-4">
                 <div
-                    class="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-2 text-sm sm:justify-start lg:flex-nowrap lg:gap-0">
+                    class="max-w-page mx-auto flex flex-wrap items-center justify-center gap-2 text-sm sm:justify-start lg:flex-nowrap lg:gap-0">
                     {{-- Results Per Page Dropdown --}}
                     <div class="order-1 flex flex-shrink-0 items-center self-stretch border-r border-gray-700">
                         <div
@@ -152,7 +152,7 @@
 
         {{-- Mod Listing --}}
         @if ($mods->isNotEmpty())
-            <div class="my-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div class="my-8 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                 @foreach ($mods as $mod)
                     <div wire:key="mod-recently-created-{{ $mod->id }}">
                         <x-mod.card

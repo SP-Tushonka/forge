@@ -12,7 +12,7 @@
     </h2>
 </x-slot>
 
-<div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
+<div class="max-w-page mx-auto sm:px-6 lg:px-8">
     <div class="overflow-hidden bg-gray-900 shadow-xl sm:rounded-lg">
         <livewire:notification-center />
     </div>

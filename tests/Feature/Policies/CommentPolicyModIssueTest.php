@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\ReportReason;
 use App\Models\Comment;
 use App\Models\ModIssue;
@@ -21,7 +22,7 @@ beforeEach(function (): void {
     $this->mod = modWithIssues();
     $this->owner = $this->mod->owner;
     $this->author = User::factory()->create();
-    $this->mod->additionalAuthors()->attach($this->author);
+    $this->mod->addCollaborator($this->author);
     $this->user = User::factory()->create();
     $this->moderator = User::factory()->moderator()->create();
     $this->issue = ModIssue::factory()->for($this->mod)->create();
@@ -87,6 +88,68 @@ describe('author actions', function (): void {
 
         expect($this->policy->banFromIssues($this->owner, $memberComment))->toBeFalse();
     });
+});
+
+describe('team boxes on issue comments', function (): void {
+    it('lets every member, whatever their boxes, comment past a lock and an issue ban, but not a pending invitee', function (): void {
+        $this->issue->update(['locked_at' => now()]);
+        $roles = collaboratorRoles($this->mod, CollaboratorPermission::PinComments);
+        ModIssueBan::factory()->for($this->mod)->for($roles['member'], 'user')->create();
+
+        expect(rolesAllowed($roles, 'create', [Comment::class, $this->issue]))->toBe([
+            'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
+    });
+
+    it('lets a member with ModerateIssueThreads soft-delete, restore and pin issue comments', function (): void {
+        $comment = commentOnIssue($this->issue, $this->user);
+        $roles = collaboratorRoles($this->mod, CollaboratorPermission::ModerateIssueThreads);
+        $teamOnly = [
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ];
+
+        expect(rolesAllowed($roles, 'modOwnerSoftDelete', $comment))->toBe($teamOnly)
+            ->and(rolesAllowed($roles, 'showOwnerPinAction', $comment))->toBe($teamOnly)
+            ->and(rolesAllowed($roles, 'pin', $comment))->toBe([...$teamOnly, 'moderator' => true, 'admin' => true]);
+
+        $comment->deleted_at = now();
+        $restorable = array_map(function (User $user) use ($comment): bool {
+            $comment->deleted_by = $user->id;
+
+            return $this->policy->modOwnerRestore($user, $comment);
+        }, $roles);
+
+        expect($restorable)->toBe($teamOnly);
+    });
+
+    it('lets a member with BanFromIssues ban a comment author from issues', function (): void {
+        $comment = commentOnIssue($this->issue, $this->user);
+
+        expect(rolesAllowed(collaboratorRoles($this->mod, CollaboratorPermission::BanFromIssues), 'banFromIssues', $comment))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
+    });
+
+    it('shows the issue comment menu to a member holding either issue thread box', function (CollaboratorPermission $box): void {
+        $comment = commentOnIssue($this->issue, $this->user);
+        $roles = collaboratorRoles($this->mod, $box);
+        $roles['neither'] = User::factory()->create();
+        $this->mod->addCollaborator($roles['neither'], array_values(array_filter(
+            CollaboratorPermission::applicableTo($this->mod),
+            fn (CollaboratorPermission $permission): bool => ! in_array($permission, [CollaboratorPermission::ModerateIssueThreads, CollaboratorPermission::BanFromIssues], true),
+        )));
+
+        expect(rolesAllowed($roles, 'viewActions', $comment))->toBe([
+            'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true, 'neither' => false,
+        ]);
+    })->with([
+        'ModerateIssueThreads' => [CollaboratorPermission::ModerateIssueThreads],
+        'BanFromIssues' => [CollaboratorPermission::BanFromIssues],
+    ]);
 });
 
 it('hides comments on a deleted issue from the public', function (): void {

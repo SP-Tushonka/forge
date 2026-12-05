@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
+use App\Enums\TrackingEventType;
+use App\Models\CollaboratorInvitation;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
@@ -278,7 +281,7 @@ describe('mod publishing functionality', function (): void {
         $owner = User::factory()->create();
         $author = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id, 'published_at' => null]);
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
 
         $publishDate = Date::now()->format('Y-m-d');
         $publishTime = Date::now()->format('H:i');
@@ -395,7 +398,7 @@ describe('upload new version menu item visibility', function (): void {
         $owner = User::factory()->create();
         $author = User::factory()->withMfa()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
 
         Livewire::actingAs($author)
             ->test('mod.action', [
@@ -480,7 +483,7 @@ describe('upload new version menu item visibility', function (): void {
         $owner = User::factory()->create();
         $modAuthor = User::factory()->moderator()->withMfa()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
-        $mod->additionalAuthors()->attach($modAuthor);
+        $mod->addCollaborator($modAuthor);
 
         Livewire::actingAs($modAuthor)
             ->test('mod.action', [
@@ -590,7 +593,7 @@ describe('mod version publishing functionality', function (): void {
         $owner = User::factory()->create();
         $author = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
         $version = ModVersion::factory()->create(['mod_id' => $mod->id, 'published_at' => null]);
 
         $publishDate = Date::now()->format('Y-m-d');
@@ -670,6 +673,36 @@ describe('mandatory moderation reason', function (): void {
         expect($mod->fresh()->disabled)->toBeTrue();
     });
 
+    it('treats staff on the team who are not the owner as moderating', function (): void {
+        $moderator = User::factory()->moderator()->create();
+        $mod = Mod::factory()->create(['disabled' => false]);
+        $mod->addCollaborator($moderator, CollaboratorPermission::applicableTo($mod));
+
+        $component = Livewire::actingAs($moderator)
+            ->test('mod.action', [
+                'modId' => $mod->id,
+                'modName' => $mod->name,
+                'modFeatured' => false,
+                'modDisabled' => false,
+                'modPublished' => true,
+            ])
+            ->call('disable')
+            ->assertHasErrors(['moderationReason' => 'required']);
+
+        expect($mod->fresh()->disabled)->toBeFalse();
+
+        $component->set('moderationReason', 'Malware report')
+            ->set('moderationUserMessage', 'Your mod is disabled while we check a report.')
+            ->call('disable')
+            ->assertHasNoErrors();
+
+        $event = TrackingEvent::query()->where('event_name', TrackingEventType::MOD_DISABLE->value)->sole();
+
+        expect($mod->fresh()->disabled)->toBeTrue()
+            ->and($event->is_moderation_action)->toBeTrue()
+            ->and($event->reason)->toBe('Malware report');
+    });
+
     it('forbids a normal user before validating the reason', function (): void {
         $user = User::factory()->create(['user_role_id' => null]);
         $mod = Mod::factory()->create(['disabled' => false]);
@@ -734,5 +767,45 @@ describe('moderation history link', function (): void {
             ])
             ->call('loadMenu')
             ->assertDontSee('Moderation History');
+    });
+});
+
+describe('collaborator menu', function (): void {
+    it('shows the action cog to a member holding only ViewStats', function (): void {
+        SptVersion::factory()->create(['version' => '3.11.4']);
+        $mod = Mod::factory()->create();
+        $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '3.11.4']);
+        $member = User::factory()->create();
+        $mod->addCollaborator($member, [CollaboratorPermission::ViewStats]);
+
+        $this->actingAs($member)
+            ->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod->refresh(), 'version' => $version])
+            ->assertSeeLivewire('mod.action');
+
+        Livewire::actingAs($member)
+            ->test('mod.action', [
+                'modId' => $mod->id,
+                'modName' => $mod->name,
+                'modFeatured' => (bool) $mod->featured,
+                'modDisabled' => (bool) $mod->disabled,
+                'modPublished' => (bool) $mod->published_at,
+            ])
+            ->call('loadMenu')
+            ->assertSee(route('mod.stats', ['modId' => $mod->id, 'slug' => $mod->slug]))
+            ->assertSee(route('mod.collaborators', ['modId' => $mod->id, 'slug' => $mod->slug]))
+            ->assertDontSee(route('mod.edit', $mod->id));
+    });
+
+    it('does not show the action cog to a pending invitee', function (): void {
+        SptVersion::factory()->create(['version' => '3.11.4']);
+        $mod = Mod::factory()->create();
+        $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '3.11.4']);
+        $invitee = User::factory()->create();
+        CollaboratorInvitation::factory()->for($mod, 'authorable')->for($invitee, 'user')
+            ->withPermissions(CollaboratorPermission::applicableTo($mod))->create();
+
+        $this->actingAs($invitee)
+            ->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod->refresh(), 'version' => $version])
+            ->assertDontSeeLivewire('mod.action');
     });
 });

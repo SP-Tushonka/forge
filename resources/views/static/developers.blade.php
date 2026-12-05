@@ -40,7 +40,7 @@
         </div>
     </x-slot>
 
-    <div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto sm:px-6 lg:px-8">
         <div class="overflow-hidden rounded-none bg-gray-900 shadow-xl shadow-gray-900 sm:rounded-lg">
             <div class="px-4 py-8 sm:px-6 lg:px-8">
 

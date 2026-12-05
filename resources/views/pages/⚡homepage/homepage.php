@@ -8,8 +8,8 @@ use App\Models\User;
 use App\Support\Api\V0\PublicViewpoint;
 use App\Support\HomepageSectionCache;
 use App\Support\IgnoredContent;
-use App\Traits\Livewire\ProvidesReactionSummary;
 use App\Traits\Livewire\ModeratesMod;
+use App\Traits\Livewire\ProvidesReactionSummary;
 use App\Traits\Livewire\RendersModSections;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,8 +21,8 @@ use Livewire\Component;
 
 new #[Layout('layouts::base')] class extends Component
 {
-    use ProvidesReactionSummary;
     use ModeratesMod;
+    use ProvidesReactionSummary;
     use RendersModSections;
 
     /**
@@ -131,7 +131,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         return $this->featuredQuery($this->viewDisabled())
             ->withoutIgnoredBy(auth()->user())
-            ->with(['latestVersion', 'latestVersion.latestSptVersion', 'owner:id,name', 'additionalAuthors:id,name', 'license:id,name,link'])
+            ->with(['latestVersion', 'latestVersion.latestSptVersion', 'owner:id,name', 'collaborators:id,name', 'license:id,name,link'])
             ->withVisibilityFlags()
             ->inRandomOrder()
             ->limit(self::SECTION_SIZE)
@@ -165,7 +165,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         return $this->newestQuery($this->viewDisabled())
             ->withoutIgnoredBy(auth()->user())
-            ->with(['latestVersion', 'latestVersion.latestSptVersion', 'owner:id,name', 'additionalAuthors:id,name', 'license:id,name,link'])
+            ->with(['latestVersion', 'latestVersion.latestSptVersion', 'owner:id,name', 'collaborators:id,name', 'license:id,name,link'])
             ->withVisibilityFlags()
             ->limit(self::SECTION_SIZE)
             ->get();
@@ -198,7 +198,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         return $this->updatedQuery($this->viewDisabled())
             ->withoutIgnoredBy(auth()->user())
-            ->with(['latestUpdatedVersion', 'latestUpdatedVersion.latestSptVersion', 'owner:id,name', 'additionalAuthors:id,name', 'license:id,name,link'])
+            ->with(['latestUpdatedVersion', 'latestUpdatedVersion.latestSptVersion', 'owner:id,name', 'collaborators:id,name', 'license:id,name,link'])
             ->withVisibilityFlags()
             ->limit(self::SECTION_SIZE)
             ->get();
@@ -251,7 +251,7 @@ new #[Layout('layouts::base')] class extends Component
         return Comment::query()
             ->clean()
             ->visibleToUser($user)
-            ->whereNull('deleted_at')
+            ->shownToPublic()
             ->whereHasMorph('commentable', [Mod::class], function (Builder $query) use ($user): void {
                 $query->withoutGlobalScopes()
                     ->where('disabled', false)

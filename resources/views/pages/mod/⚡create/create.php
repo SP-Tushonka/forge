@@ -2,16 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Actions\Collaborators\InviteCollaborator;
+use App\Enums\CollaboratorPermission;
 use App\Enums\ModIssueType;
 use App\Enums\TrackingEventType;
 use App\Enums\VersionChange;
 use App\Enums\VersionTagColor;
+use App\Exceptions\CollaboratorActionException;
 use App\Facades\Track;
 use App\Jobs\GenerateThumbnailVariants;
 use App\Livewire\Concerns\RendersMarkdownPreview;
 use App\Models\License;
 use App\Models\Mod;
 use App\Models\ModCategory;
+use App\Models\User;
 use App\Rules\NoBlockRelationship;
 use App\Services\License\CustomLicenseVerificationService;
 use Flux\Flux;
@@ -114,7 +118,7 @@ new #[Layout('layouts::base')] class extends Component
     public bool $subscribeToComments = true;
 
     /**
-     * The selected author user IDs.
+     * The users to invite as maintainers once the mod exists.
      *
      * @var array<int>
      */
@@ -309,11 +313,6 @@ new #[Layout('layouts::base')] class extends Component
             dispatch(new GenerateThumbnailVariants($mod));
         }
 
-        // Add authors
-        if ($this->authorIds !== []) {
-            $mod->additionalAuthors()->attach($this->authorIds);
-        }
-
         // Add source code links
         foreach ($this->sourceCodeLinks as $link) {
             if (! empty($link['url'])) {
@@ -330,6 +329,10 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         Track::event(TrackingEventType::MOD_CREATE, $mod);
+
+        if ($currentUser !== null) {
+            $this->inviteAuthors($mod, $currentUser);
+        }
 
         Flux::toast(heading: 'Mod Created', text: 'Your mod has been successfully created.', variant: 'success');
 
@@ -419,6 +422,26 @@ new #[Layout('layouts::base')] class extends Component
             'sourceCodeLinks.*.label.max' => 'The label must not exceed 50 characters.',
             'allowedIssueTypes.required' => 'Keep at least one issue type enabled, or switch the issue tracker off.',
         ];
+    }
+
+    /**
+     * The mod already exists by now, so a refused invite is reported instead of undoing the save.
+     */
+    private function inviteAuthors(Mod $mod, User $owner): void
+    {
+        $refusals = [];
+
+        foreach (User::query()->whereIn('id', $this->authorIds)->get() as $invitee) {
+            try {
+                resolve(InviteCollaborator::class)->execute($mod, $invitee, $owner, CollaboratorPermission::maintainerPreset($mod));
+            } catch (CollaboratorActionException $exception) {
+                $refusals[] = $exception->getMessage();
+            }
+        }
+
+        if ($refusals !== []) {
+            Flux::toast(heading: __('Some invites were not sent'), text: implode(' ', $refusals), variant: 'warning');
+        }
     }
 
     /**

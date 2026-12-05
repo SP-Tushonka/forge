@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
 use App\Models\Mod;
 use App\Models\ModVersion;
@@ -151,101 +152,39 @@ describe('details panel', function (): void {
             ->assertHasErrors(['name' => 'required']);
     });
 
-    it('changes the additional authors through the tool', function (): void {
+    it('leaves the team alone when details are saved', function (): void {
         Notification::fake();
 
         $staff = User::factory()->admin()->create();
         $owner = User::factory()->create();
-        $keep = User::factory()->create();
-        $drop = User::factory()->create();
-        $add = User::factory()->create();
+        $member = User::factory()->create();
 
         $mod = Mod::factory()->recycle($owner)->create();
-        $mod->additionalAuthors()->sync([$keep->id, $drop->id]);
+        $mod->addCollaborator($member, [CollaboratorPermission::PinComments]);
 
         Livewire::actingAs($staff)
             ->test('admin.staff-tools.mod-tool', ['modId' => $mod->id])
-            ->assertSet('authorIds', [$keep->id, $drop->id])
-            ->set('authorIds', [$keep->id, $add->id])
-            ->set('reason', 'Author list was wrong')
+            ->set('reason', 'Tidy up')
             ->call('saveDetails')
             ->assertHasNoErrors();
 
-        expect($mod->fresh()->additionalAuthors->pluck('id')->sort()->values()->all())
-            ->toBe(collect([$keep->id, $add->id])->sort()->values()->all());
+        $fresh = $mod->fresh();
+
+        expect($fresh->collaborators->pluck('id')->all())->toBe([$member->id])
+            ->and($fresh->membershipFor($member)?->permissions())->toBe([CollaboratorPermission::PinComments]);
     });
 
-    it('renders the author picker', function (): void {
+    it('links to the Collaborators page instead of an author picker', function (): void {
         $staff = User::factory()->admin()->create();
         $mod = Mod::factory()->create();
 
-        // Every other author test passes on the wiring alone — this is the one that fails if
-        // the picker is missing from the markup, which is exactly how it shipped the first time.
         Livewire::actingAs($staff)
             ->test('admin.staff-tools.mod-tool', ['modId' => $mod->id])
-            ->assertSeeLivewire('form.user-select')
-            ->assertSee('Additional Authors');
-    });
-
-    it('shows user ids in the author picker so staff can tell duplicate names apart', function (): void {
-        $staff = User::factory()->admin()->create();
-        $owner = User::factory()->create();
-        $author = User::factory()->create(['name' => 'Ambiguous Name']);
-
-        $mod = Mod::factory()->recycle($owner)->create();
-        $mod->additionalAuthors()->sync([$author->id]);
-
-        Livewire::actingAs($staff)
-            ->test('admin.staff-tools.mod-tool', ['modId' => $mod->id])
-            ->assertSeeHtml('data-user-id-label')
-            ->assertSee('#'.$author->id);
-    });
-
-    it('accepts the author list from the user-select child component', function (): void {
-        $staff = User::factory()->admin()->create();
-        $mod = Mod::factory()->create();
-        $author = User::factory()->create();
-
-        // The picker is a child component that reports upward through this event rather than
-        // binding directly, so the listener is the only link between the two.
-        Livewire::actingAs($staff)
-            ->test('admin.staff-tools.mod-tool', ['modId' => $mod->id])
-            ->dispatch('updateAuthorIds', ids: [$author->id])
-            ->assertSet('authorIds', [$author->id]);
-    });
-
-    it('rehydrates the author list when a different mod is selected', function (): void {
-        $staff = User::factory()->admin()->create();
-
-        $first = Mod::factory()->create();
-        $firstAuthor = User::factory()->create();
-        $first->additionalAuthors()->sync([$firstAuthor->id]);
-
-        $second = Mod::factory()->create();
-        $secondAuthor = User::factory()->create();
-        $second->additionalAuthors()->sync([$secondAuthor->id]);
-
-        Livewire::actingAs($staff)
-            ->test('admin.staff-tools.mod-tool', ['modId' => $first->id])
-            ->assertSet('authorIds', [$firstAuthor->id])
-            ->call('selectMod', $second->id)
-            ->assertSet('authorIds', [$secondAuthor->id]);
-    });
-
-    it('refuses an author with a block relationship with the owner', function (): void {
-        $staff = User::factory()->admin()->create();
-        $owner = User::factory()->create();
-        $blocked = User::factory()->create();
-        $mod = Mod::factory()->recycle($owner)->create();
-
-        $owner->block($blocked);
-
-        Livewire::actingAs($staff)
-            ->test('admin.staff-tools.mod-tool', ['modId' => $mod->id])
-            ->set('authorIds', [$blocked->id])
-            ->set('reason', 'Trying to add a blocked user')
-            ->call('saveDetails')
-            ->assertHasErrors(['authorIds.0']);
+            ->assertDontSeeLivewire('form.user-select')
+            ->assertDontSee('Additional Authors')
+            ->assertSee('Manage collaborators')
+            ->assertSee(route('mod.collaborators', ['modId' => $mod->id, 'slug' => $mod->slug]))
+            ->assertSee('Keep previous owner as a collaborator');
     });
 
     it('sends no notification for a field edit', function (): void {

@@ -24,7 +24,7 @@
     </div>
 </x-slot>
 
-<div class="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
+<div class="max-w-page mx-auto space-y-4 sm:px-6 lg:px-8">
     <div
         class="space-y-6 overflow-hidden rounded-none bg-gray-900 px-4 py-8 shadow-xl shadow-gray-900 sm:rounded-lg sm:px-6 lg:px-8">
         <div>

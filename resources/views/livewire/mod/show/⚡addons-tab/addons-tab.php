@@ -140,7 +140,7 @@ new #[Lazy] class extends Component
             ->addons()
             ->with([
                 'owner',
-                'additionalAuthors',
+                'collaborators',
                 'latestVersion',
                 'mod.latestVersion:id,mod_id,version,version_major,version_minor,version_patch',
                 'latestVersion.compatibleModVersions' => fn (Relation $query): mixed => $query
@@ -161,6 +161,8 @@ new #[Lazy] class extends Component
                         });
                 });
             })
+            // The action cog checks the parent mod's team on every card, for signed-in viewers only.
+            ->when($user !== null, fn (Builder $query): Builder => $query->with('mod.memberships.grants'))
             ->when(! $user?->isModOrAdmin(), function (Builder $query): void {
                 $query->where('disabled', false)->whereNotNull('published_at')->where('published_at', '<=', now());
             })

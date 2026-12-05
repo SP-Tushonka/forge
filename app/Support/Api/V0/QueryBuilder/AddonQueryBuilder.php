@@ -143,7 +143,7 @@ final class AddonQueryBuilder extends AbstractQueryBuilder
             ->where('addons.disabled', false)
             ->whereNotNull('addons.published_at')
             ->where('addons.published_at', '<=', now())
-            ->with(['owner', 'additionalAuthors'])
+            ->with(['owner', 'collaborators'])
             ->whereHas('versions', function (Builder $versionQuery): void {
                 // Ensure addon has at least one published version
                 $versionQuery->where('addon_versions.disabled', false)

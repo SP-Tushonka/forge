@@ -27,7 +27,7 @@ trait ModeratesAddon
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $addon->staffModeration($user, null);
 
         // Captured before the delete: the co-author links may not survive it
         $chats = resolve(ModeratorChatService::class);
@@ -67,7 +67,7 @@ trait ModeratesAddon
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $version->addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $version->addon->staffModeration($user, null);
 
         $chats = resolve(ModeratorChatService::class);
         $recipients = $isModerationAction ? $chats->recipientsFor($version) : collect();

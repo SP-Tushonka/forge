@@ -14,7 +14,7 @@
         </h2>
     </x-slot>
 
-    <div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto sm:px-6 lg:px-8">
         <div class="lg:flex lg:gap-8">
             <!-- Table of Contents Sidebar -->
             <x-table-of-contents :title="$title">

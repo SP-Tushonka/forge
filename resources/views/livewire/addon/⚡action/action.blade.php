@@ -21,6 +21,12 @@
                                 icon:trailing="pencil-square"
                             >Edit Addon</flux:menu.item>
                         @endcachedCan
+                        @cachedCan('viewTeam', [App\Models\Collaborator::class, $this->addon])
+                            <flux:menu.item
+                                href="{{ route('addon.collaborators', ['addonId' => $this->addonId, 'slug' => $this->addon->slug]) }}"
+                                icon:trailing="user-group"
+                            >Collaborators</flux:menu.item>
+                        @endcachedCan
                         @cachedCan('create', [App\Models\AddonVersion::class, $this->addon])
                             <flux:menu.item
                                 href="{{ route('addon.version.create', $this->addonId) }}"
@@ -40,19 +46,6 @@
                                 </flux:modal.trigger>
                             @endcachedCan
                         @endif
-                        @if ($this->addonDetached)
-                            @cachedCan('attach', $this->addon)
-                                <flux:modal.trigger name="addon-action-attach-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="link">Attach Addon</flux:menu.item>
-                                </flux:modal.trigger>
-                            @endcachedCan
-                        @else
-                            @cachedCan('detach', $this->addon)
-                                <flux:modal.trigger name="addon-action-detach-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="link-slash">Detach Addon</flux:menu.item>
-                                </flux:modal.trigger>
-                            @endcachedCan
-                        @endif
                         @cachedCan('delete', $this->addon)
                             <flux:modal.trigger name="addon-action-delete-{{ $this->addonId }}">
                                 <flux:menu.item
@@ -63,6 +56,22 @@
                         @endcachedCan
                     </flux:menu.group>
                 @endcachedCan
+                {{-- Linking is decided on the parent mod (Manage addons), so its team may not be on this addon at all. --}}
+                @unless (auth()->user()?->isModOrAdmin())
+                    @cachedCan($this->addonDetached ? 'attach' : 'detach', $this->addon)
+                        <flux:menu.group heading="Parent Mod Actions">
+                            @if ($this->addonDetached)
+                                <flux:modal.trigger name="addon-action-attach-{{ $this->addonId }}">
+                                    <flux:menu.item icon:trailing="link">Attach Addon</flux:menu.item>
+                                </flux:modal.trigger>
+                            @else
+                                <flux:modal.trigger name="addon-action-detach-{{ $this->addonId }}">
+                                    <flux:menu.item icon:trailing="link-slash">Detach Addon</flux:menu.item>
+                                </flux:modal.trigger>
+                            @endif
+                        </flux:menu.group>
+                    @endcachedCan
+                @endunless
                 @if (auth()->user()?->isModOrAdmin())
                     <flux:menu.group heading="{{ auth()->user()->role->name }} Actions">
                         @cachedCan('update', $this->addon)
@@ -71,6 +80,14 @@
                                 icon:trailing="pencil-square"
                             >Edit Addon</flux:menu.item>
                         @endcachedCan
+                        @unless ($this->addon->isCollaborator(auth()->user()))
+                            @cachedCan('viewTeam', [App\Models\Collaborator::class, $this->addon])
+                                <flux:menu.item
+                                    href="{{ route('addon.collaborators', ['addonId' => $this->addonId, 'slug' => $this->addon->slug]) }}"
+                                    icon:trailing="user-group"
+                                >Collaborators</flux:menu.item>
+                            @endcachedCan
+                        @endunless
                         @can('viewAny', \App\Models\Report::class)
                             <flux:menu.item
                                 href="{{ route('moderation-history', ['type' => 'addon', 'id' => $this->addonId]) }}"
@@ -582,10 +599,11 @@
                     list.
                 </flux:text>
 
-                @if ($this->showModerationReason)
+                @if ($this->showAttachModerationReason)
                     <flux:textarea
                         wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
@@ -603,6 +621,7 @@
                 </flux:button>
                 <flux:button
                     x-on:click="$flux.modal('addon-action-attach-{{ $this->addonId }}').close(); $wire.attach()"
+                    x-bind:disabled="{{ $this->showAttachModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()"
                     variant="primary"
                     size="sm"
                     icon="link"
@@ -665,10 +684,11 @@
                     </div>
                 </div>
 
-                @if ($this->showModerationReason)
+                @if ($this->showAttachModerationReason)
                     <flux:textarea
                         wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
+                        label="{{ __('Reason') }}"
+                        badge="Required"
                         placeholder="{{ __('Enter reason for this action...') }}"
                         rows="3"
                     />
@@ -686,6 +706,7 @@
                 </flux:button>
                 <flux:button
                     x-on:click="$flux.modal('addon-action-detach-{{ $this->addonId }}').close(); $wire.detach()"
+                    x-bind:disabled="{{ $this->showAttachModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()"
                     variant="primary"
                     size="sm"
                     icon="link-slash"

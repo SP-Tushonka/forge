@@ -14,7 +14,7 @@
 </x-slot>
 
 <div>
-    <div class="mx-auto max-w-7xl py-10 sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto py-6 sm:px-6 sm:pt-0 lg:px-8">
         <div class="md:grid md:grid-cols-3 md:gap-6">
             <div class="flex justify-between md:col-span-1">
                 <div class="px-4 sm:px-0">
@@ -243,14 +243,13 @@
                                 <flux:error name="sourceCodeLinks" />
                             </flux:field>
 
-                            {{-- Additional Authors --}}
                             <div class="col-span-6">
                                 <livewire:form.user-select
                                     :selected-users="$authorIds"
                                     :max-users="10"
                                     :exclude-users="[auth()->user()->id]"
-                                    label="Additional Authors"
-                                    description="Add other users as co-authors of this addon. You are automatically listed as the owner and don't need to add yourself here."
+                                    label="Invite collaborators"
+                                    description="Each person you pick is invited as a maintainer once the addon is created, and joins the team when they accept. You can change what they can do on the Collaborators page."
                                     placeholder="Search for users by name or email..."
                                 />
                             </div>

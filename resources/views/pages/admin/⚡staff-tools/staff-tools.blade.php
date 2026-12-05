@@ -12,7 +12,7 @@
     <div
         x-data="{ selectedTab: window.location.hash ? window.location.hash.substring(1) : 'users' }"
         x-init="$watch('selectedTab', (tab) => { window.location.hash = tab })"
-        class="flex flex-col gap-6 px-6 py-6 lg:px-8"
+        class="max-w-page mx-auto flex flex-col gap-4 px-6 py-6 sm:pt-0 lg:px-8"
     >
         <div>
             {{-- Mobile --}}

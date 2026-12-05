@@ -55,7 +55,7 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
             $mods = Mod::query()
                 ->where('discord_notification_sent', false)
                 ->where('disabled', false)
-                ->with(['owner', 'category', 'license', 'additionalAuthors', 'versions.latestSptVersion'])
+                ->with(['owner', 'category', 'license', 'collaborators', 'versions.latestSptVersion'])
                 ->get()
                 ->filter(fn (Mod $mod): bool => $modPolicy->view(null, $mod));
 
@@ -132,7 +132,7 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
         $addons = Addon::query()
             ->where('discord_notification_sent', false)
             ->where('disabled', false)
-            ->with(['owner', 'license', 'additionalAuthors', 'versions', 'mod'])
+            ->with(['owner', 'license', 'collaborators', 'versions', 'mod'])
             ->get()
             ->filter(fn (Addon $addon): bool => $addonPolicy->view(null, $addon));
 
@@ -236,10 +236,10 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
         }
 
         /** @var array<int, string> $authors */
-        $authors = $mod->additionalAuthors->pluck('name')->filter()->toArray();
+        $authors = $mod->collaborators->pluck('name')->filter()->toArray();
         if (! empty($authors)) {
             $embed['fields'][] = [
-                'name' => 'Additional Authors',
+                'name' => 'Collaborators',
                 'value' => implode(', ', $authors),
                 'inline' => true,
             ];
@@ -384,10 +384,10 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
         }
 
         /** @var array<int, string> $authors */
-        $authors = $addon->additionalAuthors->pluck('name')->filter()->toArray();
+        $authors = $addon->collaborators->pluck('name')->filter()->toArray();
         if (! empty($authors)) {
             $embed['fields'][] = [
-                'name' => 'Additional Authors',
+                'name' => 'Collaborators',
                 'value' => implode(', ', $authors),
                 'inline' => true,
             ];

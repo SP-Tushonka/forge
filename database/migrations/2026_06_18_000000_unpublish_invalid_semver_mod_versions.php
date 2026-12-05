@@ -44,7 +44,7 @@ return new class extends Migration
             ->with([
                 'mod.owner' => fn (Relation $query): Relation => $query
                     ->withoutGlobalScope(ExcludeSystemUsersScope::class),
-                'mod.additionalAuthors' => fn (Relation $query): Relation => $query
+                'mod.collaborators' => fn (Relation $query): Relation => $query
                     ->withoutGlobalScope(ExcludeSystemUsersScope::class),
             ])
             ->get();
@@ -66,7 +66,7 @@ return new class extends Migration
             ];
 
             $recipients = collect([$mod->owner])
-                ->merge($mod->additionalAuthors)
+                ->merge($mod->collaborators)
                 ->filter()
                 ->unique('id');
 

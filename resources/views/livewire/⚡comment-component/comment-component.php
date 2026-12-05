@@ -15,6 +15,7 @@ use App\Jobs\TranslateComment;
 use App\Livewire\Concerns\RendersMarkdownPreview;
 use App\Models\Addon;
 use App\Models\Comment;
+use App\Models\CommentBan;
 use App\Models\CommentVersion;
 use App\Models\Mod;
 use App\Models\ModIssue;
@@ -23,6 +24,7 @@ use App\Models\User;
 use App\Rules\DoesNotContainLogFile;
 use App\Services\ModeratorChatService;
 use App\Support\BatchPermissions;
+use App\Support\Timezone;
 use App\Traits\Livewire\HandlesReactions;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -33,15 +35,17 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Spatie\Honeypot\Http\Livewire\Concerns\HoneypotData;
 use Spatie\Honeypot\Http\Livewire\Concerns\UsesSpamProtection;
 
 /**
- * Single component for managing all comment functionality.
+ * Single component for managing all comment functionality. The comment ban dialog sits outside it, so a ban re-renders
+ * it to drop the banned author's "Ban from commenting" items.
  */
-new class extends Component
+new #[On('comment-ban-updated')] class extends Component
 {
     use HandlesReactions;
     use RendersMarkdownPreview;
@@ -73,6 +77,7 @@ new class extends Component
         'viewVersionHistory',
         'react',
         'banFromIssues',
+        'banFromCommenting',
     ];
 
     /**
@@ -256,11 +261,23 @@ new class extends Component
     #[Computed]
     public function commentCount(): int
     {
-        $user = Auth::user();
-
         return $this->commentable->comments()
-            ->visibleToUser($user)
+            ->visibleToUser(Auth::user(), $this->seesDeletedComments)
             ->count();
+    }
+
+    /**
+     * Whether the viewer moderates this thread, and so still sees its deleted comments and the replies below them.
+     */
+    #[Computed]
+    public function seesDeletedComments(): bool
+    {
+        // The same load setCommentableRelationOnComments() makes later, so the gate reads it instead of querying
+        if (Auth::check() && ($this->commentable instanceof Mod || $this->commentable instanceof Addon)) {
+            $this->commentable->loadMissing('memberships.grants');
+        }
+
+        return $this->commentable->seesDeletedComments(Auth::user());
     }
 
     /**
@@ -396,6 +413,7 @@ new class extends Component
     {
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
+        $comment->setRelation('commentable', $this->commentable);
         $this->authorize('update', $comment);
         $this->protectAgainstSpam();
 
@@ -492,7 +510,7 @@ new class extends Component
 
         $editTimeLimit = config('comments.editing.edit_time_limit_minutes', 5);
         $isWithinTimeLimit = $comment->created_at && $comment->created_at->diffInMinutes(now()) <= $editTimeLimit;
-        $hasNoChildren = ! $comment->descendants()->exists();
+        $hasNoChildren = $comment->chainIds() === [];
 
         if ($isWithinTimeLimit && $hasNoChildren) {
             // Update reply counts if this is a reply being permanently deleted
@@ -508,6 +526,10 @@ new class extends Component
             $comment->delete();
         } else {
             $comment->update(['deleted_at' => now(), 'deleted_by' => Auth::id()]);
+
+            // The author counts as the public, so their own deleted comment's chain drops out of their view too
+            $this->initializeDescendantCounts();
+            unset($this->loadedDescendants[$comment->root_id ?? $comment->id]);
         }
 
         Track::event(TrackingEventType::COMMENT_SOFT_DELETE, $comment);
@@ -1041,7 +1063,7 @@ new class extends Component
         $this->authorize('hardDelete', $comment);
 
         $this->hardDeletingCommentId = $commentId;
-        $this->hardDeleteDescendantCount = $comment->isRoot() ? $this->getDescendantCount($commentId) : 0;
+        $this->hardDeleteDescendantCount = count($comment->chainIds());
         $this->showHardDeleteModal = true;
     }
 
@@ -1061,12 +1083,7 @@ new class extends Component
         $recipients = $this->moderationRecipients($comment);
         $this->validateModeration($recipients);
 
-        // If this is a root comment, delete all descendants.
-        if ($comment->isRoot()) {
-            $comment->descendants()->delete();
-        }
-
-        // Delete the comment itself.
+        Comment::query()->whereIn('id', $comment->chainIds())->delete();
         $comment->delete();
 
         $event = Track::eventSync(
@@ -1077,6 +1094,10 @@ new class extends Component
         );
 
         resolve(ModeratorChatService::class)->postActionEntry($event, $comment, $this->moderationUserMessage, $recipients);
+
+        $this->initializeDescendantCounts();
+        unset($this->loadedDescendants[$comment->root_id ?? $comment->id]);
+        unset($this->commentCount);
 
         $this->showHardDeleteModal = false;
         $this->hardDeletingCommentId = null;
@@ -1096,8 +1117,11 @@ new class extends Component
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('viewVersionHistory', $comment);
 
-        $this->viewingVersionId = $versionId;
-        $this->viewingVersionCommentId = $commentId;
+        $version = CommentVersion::query()->where('comment_id', $comment->id)->find($versionId);
+        abort_unless($version instanceof CommentVersion, 404);
+
+        $this->viewingVersionId = $version->id;
+        $this->viewingVersionCommentId = $comment->id;
         $this->showVersionModal = true;
     }
 
@@ -1111,7 +1135,9 @@ new class extends Component
             return null;
         }
 
-        return CommentVersion::query()->find($this->viewingVersionId);
+        return CommentVersion::query()
+            ->where('comment_id', $this->viewingVersionCommentId)
+            ->find($this->viewingVersionId);
     }
 
     /**
@@ -1162,6 +1188,7 @@ new class extends Component
     public function toggleEditForm(Comment $comment): void
     {
         $this->validateCommentBelongsToCommentable($comment);
+        $comment->setRelation('commentable', $this->commentable);
         $this->authorize('update', $comment);
 
         $this->toggleForm('edit', $comment->id, $comment->body);
@@ -1220,10 +1247,8 @@ new class extends Component
             return $this->descendantCounts[$comment->id] > 0;
         }
 
-        $user = Auth::user();
-
         return $comment->descendants()
-            ->visibleToUser($user)
+            ->visibleToUser(Auth::user(), $this->seesDeletedComments)
             ->exists();
     }
 
@@ -1269,10 +1294,14 @@ new class extends Component
             return;
         }
 
+        if ($comment->isHiddenFromPublic() && ! $this->seesDeletedComments) {
+            return;
+        }
+
         // Jump to the page that contains the target's root comment so it is actually rendered.
         $rootId = $comment->root_id ?? $comment->id;
         $rootIds = $this->commentable->rootComments()
-            ->visibleToUser(Auth::user())
+            ->visibleToUser(Auth::user(), $this->seesDeletedComments)
             ->pluck('comments.id')
             ->all();
 
@@ -1307,7 +1336,7 @@ new class extends Component
 
         // Select the root comments based on the user using the visibility scope.
         $rootComments = $this->commentable->rootComments()
-            ->visibleToUser($user)
+            ->visibleToUser($user, $this->seesDeletedComments)
             ->paginate(perPage: 10, pageName: 'commentPage');
 
         /** @var Collection<int, Comment> $visibleRootComments */
@@ -1349,6 +1378,38 @@ new class extends Component
         $user = Auth::user();
 
         return $user !== null && $this->isExemptFromRateLimit($user);
+    }
+
+    /**
+     * Shown in place of the comment box to a viewer banned from commenting on this mod or addon; null otherwise.
+     */
+    #[Computed]
+    public function commentBanNotice(): ?string
+    {
+        $user = Auth::user();
+        $commentable = $this->commentable;
+
+        if (! $user instanceof User || (! $commentable instanceof Mod && ! $commentable instanceof Addon)) {
+            return null;
+        }
+
+        $ban = $commentable->loadMissing('commentBans')->activeCommentBan($user);
+
+        if (! $ban instanceof CommentBan) {
+            return null;
+        }
+
+        $notice = $commentable instanceof Addon
+            ? __("You can't comment on this addon.")
+            : __("You can't comment on this mod.");
+
+        if ($ban->expires_at === null) {
+            return $notice;
+        }
+
+        return $notice.' '.__('Your ban ends on :date.', [
+            'date' => $ban->expires_at->setTimezone(Timezone::resolve($user->timezone))->toFormattedDayDateString(),
+        ]);
     }
 
     /**
@@ -1453,14 +1514,13 @@ new class extends Component
     {
         $commentable = $this->commentable;
 
-        // Eager-load additionalAuthors if this is a Mod to prevent N+1 in policy checks
-        if ($commentable instanceof Mod && ! $commentable->relationLoaded('additionalAuthors')) {
-            $commentable->load('additionalAuthors');
+        // Comment policies check the team's permissions and, for signed-in viewers, the subject's comment bans for every comment
+        if ($commentable instanceof Mod || $commentable instanceof Addon) {
+            $commentable->loadMissing(Auth::check() ? ['memberships.grants', 'commentBans'] : ['memberships.grants']);
         }
 
-        // Issue comment policies walk issue -> mod -> owner/authors for every comment
         if ($commentable instanceof ModIssue) {
-            $commentable->loadMissing(['mod.owner', 'mod.additionalAuthors']);
+            $commentable->loadMissing(['mod.owner', 'mod.memberships.grants']);
         }
 
         // Set the commentable relation on each comment
@@ -1532,7 +1592,7 @@ new class extends Component
     }
 
     /**
-     * Staff, and authors/owners commenting on their own content, are not rate limited.
+     * Staff, and owners or collaborators commenting on their own content, are not rate limited.
      */
     protected function isExemptFromRateLimit(User $user): bool
     {
@@ -1543,8 +1603,8 @@ new class extends Component
         $commentable = $this->commentable;
 
         return match (true) {
-            $commentable instanceof Mod, $commentable instanceof Addon => $commentable->isAuthorOrOwner($user),
-            $commentable instanceof ModIssue => $commentable->mod->isAuthorOrOwner($user),
+            $commentable instanceof Mod, $commentable instanceof Addon => $commentable->isCollaborator($user),
+            $commentable instanceof ModIssue => $commentable->mod->isCollaborator($user),
             $commentable instanceof ModList => $commentable->owner_id === $user->id,
             $commentable instanceof User => $commentable->id === $user->id,
             default => false,

@@ -15,7 +15,7 @@
 <div>
     <livewire:timezone-warning />
 
-    <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
         @session('status')
             <flux:callout
                 icon="check-circle"

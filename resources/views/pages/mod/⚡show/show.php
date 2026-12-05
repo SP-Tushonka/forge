@@ -95,12 +95,12 @@ new #[Layout('layouts::base')] class extends Component
             return false;
         }
 
-        // Only show warnings to privileged users (owners, authors, mods, admins)
+        // Only show warnings to privileged users (the owner, collaborators, mods, admins)
         if ($user->isModOrAdmin()) {
             return true;
         }
 
-        return $this->mod->isAuthorOrOwner($user);
+        return $this->mod->isCollaborator($user);
     }
 
     /**
@@ -137,7 +137,7 @@ new #[Layout('layouts::base')] class extends Component
 
             if (! $this->hasPublicVersions()) {
                 $user = auth()->user();
-                $isPrivilegedUser = $user && ($this->mod->isAuthorOrOwner($user) || $user->isModOrAdmin());
+                $isPrivilegedUser = $user && ($this->mod->isCollaborator($user) || $user->isModOrAdmin());
 
                 if ($isPrivilegedUser) {
                     $warnings['no_valid_spt_versions'] = 'This mod has no valid published SPT versions. Users will be unable to view this mod until a version with valid SPT compatibility is published and enabled.';
@@ -184,7 +184,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         $user = auth()->user();
 
-        return $this->mod->comments()->visibleToUser($user)->count();
+        return $this->mod->comments()->visibleToUser($user, $this->mod->seesDeletedComments($user))->count();
     }
 
     /**
@@ -404,7 +404,7 @@ new #[Layout('layouts::base')] class extends Component
     protected function getMod(int $modId): Mod
     {
         return Mod::query()
-            ->with(['sourceCodeLinks', 'category', 'owner', 'additionalAuthors', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestLegacyVersion'])
+            ->with(['sourceCodeLinks', 'category', 'owner', 'collaborators', 'memberships.grants', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestLegacyVersion'])
             ->findOrFail($modId);
     }
 

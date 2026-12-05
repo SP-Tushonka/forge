@@ -80,7 +80,7 @@
                         </div>
 
                         {{-- Action menu --}}
-                        @cachedCan('update', $addon)
+                        @if (auth()->user()?->isModOrAdmin() || CachedGate::allows('viewActions', $addon) || CachedGate::allows($addon->isDetached() ? 'attach' : 'detach', $addon))
                             <livewire:addon.action
                                 wire:key="addon-action-card-{{ $addon->id }}"
                                 :addon-id="$addon->id"
@@ -89,7 +89,7 @@
                                 :addon-published="(bool) $addon->published_at && $addon->published_at <= now()"
                                 :addon-detached="(bool) $addon->detached_at"
                             />
-                        @endcachedCan
+                        @endif
                     </div>
 
                     {{-- Info and versions row --}}
@@ -108,8 +108,8 @@
                                     @else
                                         Unknown
                                     @endif
-                                    @if ($addon->additionalAuthors->isNotEmpty())
-                                        @foreach ($addon->additionalAuthors as $author)
+                                    @if ($addon->collaborators->isNotEmpty())
+                                        @foreach ($addon->collaborators as $author)
                                             <span><a
                                                     href="{{ $author->profile_url }}"
                                                     class="underline hover:text-gray-100"

@@ -9,7 +9,7 @@
         </div>
 
         {{-- Mod card placeholders --}}
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             @for ($i = 0; $i < 4; $i++)
                 <div class="rounded-xl bg-gray-950 p-4 shadow-md shadow-gray-950 drop-shadow-2xl sm:p-6">
                     <flux:skeleton.group class="space-y-4">
@@ -64,7 +64,7 @@
         <div class="mb-4">
             {{ $this->mods->links() }}
         </div>
-        <div class="my-4 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="my-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
             @foreach ($this->mods as $mod)
                 <div wire:key="user-show-mod-card-{{ $mod->id }}">
                     <x-mod.card

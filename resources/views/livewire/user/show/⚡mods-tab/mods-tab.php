@@ -77,11 +77,11 @@ new #[Lazy] class extends Component
         $viewerCanSeeWarnings = $viewer !== null && ($viewer->isModOrAdmin() || $viewer->id === $this->userId);
 
         $query = $this->user->visibleModsFor($viewer)
-            ->with(['owner:id,name', 'additionalAuthors:id,name', 'latestVersion', 'latestVersion.latestSptVersion'])
+            ->with(['owner:id,name', 'collaborators:id,name', 'latestVersion', 'latestVersion.latestSptVersion'])
             ->when($viewerCanSeeWarnings, fn (Builder $query): Builder => $query->withVisibilityFlags())
             ->sortedBy(ModSortOrder::tryFrom($this->order) ?? ModSortOrder::Created);
 
-        // Total using mods.id so the LEFT JOIN against additional_authors doesn't inflate the paginator total.
+        // Total using mods.id so the LEFT JOIN against collaborators doesn't inflate the paginator total.
         $total = $query->toBase()->getCountForPagination(['mods.id']);
 
         $paginator = $query->paginate(perPage: 10, total: $total);

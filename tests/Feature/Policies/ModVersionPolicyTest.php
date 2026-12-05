@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\User;
@@ -64,52 +65,6 @@ describe('view', function (): void {
     });
 });
 
-describe('viewFailedVerification', function (): void {
-    it('returns false for guests', function (): void {
-        $mod = Mod::factory()->create();
-        $version = ModVersion::factory()->for($mod)->create();
-
-        expect($this->policy->viewFailedVerification(null, $version))->toBeFalse();
-    });
-
-    it('returns false for a regular user who is not the owner or author', function (): void {
-        $mod = Mod::factory()->create();
-        $version = ModVersion::factory()->for($mod)->create();
-
-        expect($this->policy->viewFailedVerification($this->user, $version))->toBeFalse();
-    });
-
-    it('returns true for the mod owner', function (): void {
-        $mod = Mod::factory()->create(['owner_id' => $this->user->id]);
-        $version = ModVersion::factory()->for($mod)->create();
-
-        expect($this->policy->viewFailedVerification($this->user, $version))->toBeTrue();
-    });
-
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
-        $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
-        $version = ModVersion::factory()->for($mod)->create();
-
-        expect($this->policy->viewFailedVerification($author, $version))->toBeTrue();
-    });
-
-    it('returns true for moderators', function (): void {
-        $mod = Mod::factory()->create();
-        $version = ModVersion::factory()->for($mod)->create();
-
-        expect($this->policy->viewFailedVerification($this->moderator, $version))->toBeTrue();
-    });
-
-    it('returns true for admins', function (): void {
-        $mod = Mod::factory()->create();
-        $version = ModVersion::factory()->for($mod)->create();
-
-        expect($this->policy->viewFailedVerification($this->admin, $version))->toBeTrue();
-    });
-});
-
 describe('create', function (): void {
     it('returns true for the mod owner with MFA enabled', function (): void {
         $owner = User::factory()->withMfa()->create();
@@ -125,12 +80,21 @@ describe('create', function (): void {
         expect($this->policy->create($owner, $mod))->toBeFalse();
     });
 
-    it('returns true for an additional author with MFA enabled', function (): void {
-        $author = User::factory()->withMfa()->create();
-        $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+    it('lets a member with ManageVersions create a version', function (): void {
+        $mod = Mod::factory()->for(User::factory()->withMfa(), 'owner')->create();
 
-        expect($this->policy->create($author, $mod))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'create', [ModVersion::class, $mod]))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
+    });
+
+    it('still requires MFA from a member with ManageVersions', function (): void {
+        $member = User::factory()->create();
+        $mod = Mod::factory()->create();
+        $mod->addCollaborator($member, [CollaboratorPermission::ManageVersions]);
+
+        expect($this->policy->create($member, $mod))->toBeFalse();
     });
 
     it('returns false for a regular user with MFA enabled who is not the owner or author', function (): void {
@@ -171,13 +135,14 @@ describe('update', function (): void {
         expect($this->policy->update($this->user, $version))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with ManageVersions update a version', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
         $version = ModVersion::factory()->for($mod)->create();
 
-        expect($this->policy->update($author, $version))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'update', $version))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -211,10 +176,10 @@ describe('delete', function (): void {
         expect($this->policy->delete($this->user, $version))->toBeTrue();
     });
 
-    it('returns false for an additional author', function (): void {
+    it('returns false for a member holding every box', function (): void {
         $author = User::factory()->create();
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author, CollaboratorPermission::applicableTo($mod));
         $version = ModVersion::factory()->for($mod)->create();
 
         expect($this->policy->delete($author, $version))->toBeFalse();
@@ -261,6 +226,17 @@ describe('download', function (): void {
         $version->setRelation('mod', $mod);
 
         expect($this->policy->download($owner, $version))->toBeTrue();
+    });
+
+    it('lets every member, whatever their boxes, download from an unpublished mod, but not a pending invitee', function (): void {
+        $mod = Mod::factory()->unpublished()->create();
+        $version = ModVersion::factory()->for($mod)->create();
+        $version->setRelation('mod', $mod);
+
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::PinComments), 'download', $version))->toBe([
+            'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 
     it('returns false for guests when the mod is unpublished', function (): void {
@@ -375,13 +351,14 @@ describe('unpublish', function (): void {
         expect($this->policy->unpublish($this->user, $version))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with ManageVersions unpublish a version', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
         $version = ModVersion::factory()->for($mod)->create();
 
-        expect($this->policy->unpublish($author, $version))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'unpublish', $version))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -408,13 +385,14 @@ describe('publish', function (): void {
         expect($this->policy->publish($this->user, $version))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with ManageVersions publish a version', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
         $version = ModVersion::factory()->for($mod)->create();
 
-        expect($this->policy->publish($author, $version))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'publish', $version))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -449,13 +427,14 @@ describe('submitVerification', function (): void {
         expect($this->policy->submitVerification($this->user, $version))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with ManageVersions submit a version for verification', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
         $version = ModVersion::factory()->for($mod)->create();
 
-        expect($this->policy->submitVerification($author, $version))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'submitVerification', $version))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 
     it('returns true for moderators', function (): void {

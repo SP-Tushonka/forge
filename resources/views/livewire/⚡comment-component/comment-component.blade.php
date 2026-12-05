@@ -39,6 +39,7 @@
     @if ($visibleRootComments->count() === 0 && $commentable->canReceiveComments())
         <x-comment.empty-state
             :is-guest="auth()->guest()"
+            :can-comment="auth()->check() && CachedGate::allows('create', [App\Models\Comment::class, $commentable])"
             :commentable="$commentable"
         />
     @endif
@@ -98,6 +99,10 @@
                             href="{{ route('verification.notice') }}"
                             size="sm"
                         >{{ __('Verify Email') }}</flux:button>
+                    @elseif ($this->commentBanNotice)
+                        <h3 class="mb-2 text-lg font-medium text-gray-100">{{ __('Cannot Comment') }}
+                        </h3>
+                        <p data-test="comment-banned-notice">{{ $this->commentBanNotice }}</p>
                     @else
                         <h3 class="mb-2 text-lg font-medium text-gray-100">{{ __('Cannot Comment') }}
                         </h3>

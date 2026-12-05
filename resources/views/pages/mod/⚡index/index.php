@@ -351,7 +351,7 @@ new #[Layout('layouts::base')] class extends Component
         // Eager load the relationships the mod cards render
         /** @var Collection<int, Mod> $modCollection */
         $modCollection = $paginatedMods->getCollection();
-        $relations = ['latestVersion.latestSptVersion', 'owner:id,name', 'additionalAuthors:id,name'];
+        $relations = ['latestVersion.latestSptVersion', 'owner:id,name', 'collaborators:id,name'];
         if ($includeLegacy) {
             $relations[] = 'latestLegacyVersion.latestSptVersion';
         }

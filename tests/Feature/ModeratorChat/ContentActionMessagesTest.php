@@ -22,7 +22,7 @@ use Livewire\Livewire;
 function contentActionMod(bool $disabled = false): Mod
 {
     $mod = Mod::factory()->create(['name' => 'Foo', 'disabled' => $disabled]);
-    $mod->additionalAuthors()->attach(User::factory()->create());
+    $mod->addCollaborator(User::factory()->create());
 
     return $mod;
 }
@@ -33,7 +33,7 @@ function contentActionMod(bool $disabled = false): Mod
 function contentActionAddon(bool $disabled = false): Addon
 {
     $addon = Addon::factory()->create(['name' => 'Bar', 'disabled' => $disabled]);
-    $addon->additionalAuthors()->attach(User::factory()->create());
+    $addon->addCollaborator(User::factory()->create());
 
     return $addon;
 }
@@ -43,7 +43,7 @@ function contentActionAddon(bool $disabled = false): Addon
  */
 function contentActionAuthors(Mod|Addon $subject): array
 {
-    return [$subject->owner, ...$subject->additionalAuthors];
+    return [$subject->owner, ...$subject->collaborators];
 }
 
 /**
@@ -338,7 +338,7 @@ it('owners acting on their own content need neither field and post nothing', fun
     'mod disable' => function (): bool {
         $admin = User::factory()->admin()->create();
         $mod = Mod::factory()->create(['owner_id' => $admin->id, 'disabled' => false]);
-        $mod->additionalAuthors()->attach(User::factory()->create());
+        $mod->addCollaborator(User::factory()->create());
 
         Livewire::actingAs($admin)
             ->test('mod.action', contentActionModProps($mod))

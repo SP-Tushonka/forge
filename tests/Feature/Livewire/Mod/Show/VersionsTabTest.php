@@ -216,7 +216,7 @@ describe('verification badge', function (): void {
         SptVersion::factory()->create(['version' => '1.0.0']);
         $mod = Mod::factory()->create();
         $author = User::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
         ModVersion::factory()->recycle($mod)->create([
             'version' => '2.0.0',
             'spt_version_constraint' => '1.0.0',

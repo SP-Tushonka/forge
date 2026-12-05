@@ -1034,7 +1034,7 @@ describe('Filter Options', function (): void {
             Livewire::test('pages::mod.index')
                 ->assertViewHas('mods', fn (LengthAwarePaginator $mods): bool => $mods->count() === 3
                     && $mods->getCollection()->every(fn (Mod $mod): bool => $mod->relationLoaded('owner')
-                        && $mod->relationLoaded('additionalAuthors')
+                        && $mod->relationLoaded('collaborators')
                         && $mod->relationLoaded('latestVersion')
                         && ($mod->latestVersion === null || $mod->latestVersion->relationLoaded('latestSptVersion'))));
         });

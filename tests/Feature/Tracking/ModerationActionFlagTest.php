@@ -455,7 +455,7 @@ describe('additional author actions - not moderation actions', function (): void
         $owner = User::factory()->create();
         $additionalAuthor = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id, 'published_at' => null]);
-        $mod->additionalAuthors()->attach($additionalAuthor);
+        $mod->addCollaborator($additionalAuthor);
 
         $publishDate = Date::now()->format('Y-m-d');
         $publishTime = Date::now()->format('H:i');
@@ -486,7 +486,7 @@ describe('additional author actions - not moderation actions', function (): void
         $owner = User::factory()->create();
         $additionalAuthorMod = User::factory()->moderator()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id, 'published_at' => null]);
-        $mod->additionalAuthors()->attach($additionalAuthorMod);
+        $mod->addCollaborator($additionalAuthorMod);
 
         $publishDate = Date::now()->format('Y-m-d');
         $publishTime = Date::now()->format('H:i');

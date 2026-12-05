@@ -28,7 +28,7 @@ it('shows the stats page to the owner', function (): void {
 
 it('shows the stats page to co-authors and staff administrators', function (): void {
     $author = User::factory()->create();
-    $this->mod->additionalAuthors()->attach($author);
+    $this->mod->addCollaborator($author);
 
     $this->actingAs($author)->get($this->url)->assertOk();
     $this->actingAs(User::factory()->admin()->create())->get($this->url)->assertOk();

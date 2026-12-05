@@ -66,7 +66,7 @@
     </div>
 </x-slot>
 
-<div class="mx-auto max-w-7xl space-y-6 py-6 sm:px-6 lg:px-8">
+<div class="max-w-page mx-auto space-y-4 py-6 sm:px-6 sm:pt-0 lg:px-8">
     @if ($this->hidesIgnoredContent)
         <x-ignored-content-notice :reason="$this->ignoreReason" />
     @else

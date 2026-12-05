@@ -36,7 +36,7 @@ describe('hidden mods', function (): void {
 
     it('keeps co-authored mods visible when the ignore covers owned mods only', function (): void {
         $coauthored = Mod::factory()->create();
-        $coauthored->additionalAuthors()->attach($this->author);
+        $coauthored->addCollaborator($this->author);
 
         $this->viewer->ignoreUser($this->author);
 
@@ -45,7 +45,7 @@ describe('hidden mods', function (): void {
 
     it('hides co-authored mods when the ignore includes them', function (): void {
         $coauthored = Mod::factory()->create();
-        $coauthored->additionalAuthors()->attach($this->author);
+        $coauthored->addCollaborator($this->author);
 
         $this->viewer->ignoreUser($this->author, includeCoauthored: true);
 
@@ -62,7 +62,7 @@ describe('hidden mods', function (): void {
 
     it("never hides the viewer's own mods", function (): void {
         $shared = Mod::factory()->create(['owner_id' => $this->author->id]);
-        $shared->additionalAuthors()->attach($this->viewer);
+        $shared->addCollaborator($this->viewer);
 
         $this->viewer->ignoreUser($this->author, includeCoauthored: true);
 
@@ -161,7 +161,7 @@ describe('reasons', function (): void {
 
     it('names the ignored co-author', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($this->author);
+        $mod->addCollaborator($this->author);
 
         $this->viewer->ignoreUser($this->author, includeCoauthored: true);
 
@@ -188,7 +188,7 @@ describe('users ignoring', function (): void {
     it('lists everyone the mod is hidden from, except its own authors', function (): void {
         $coauthor = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $this->author->id]);
-        $mod->additionalAuthors()->attach($coauthor);
+        $mod->addCollaborator($coauthor);
 
         $direct = User::factory()->create();
         $byOwner = User::factory()->create();

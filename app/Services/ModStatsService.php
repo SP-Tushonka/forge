@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
 use App\Enums\ModStatsSource;
@@ -142,7 +143,9 @@ final readonly class ModStatsService
             ->withoutGlobalScopes()
             ->where(fn (Builder $query): Builder => $query
                 ->where('owner_id', $user->id)
-                ->orWhereHas('additionalAuthors', fn (Builder $authors): Builder => $authors->whereKey($user->id)))
+                ->orWhereHas('memberships', fn (Builder $memberships): Builder => $memberships
+                    ->where('user_id', $user->id)
+                    ->whereHas('grants', fn (Builder $grants): Builder => $grants->where('permission', CollaboratorPermission::ViewStats->value))))
             ->orderBy('name')
             ->get(['id', 'name', 'slug', 'disabled', 'published_at']);
 

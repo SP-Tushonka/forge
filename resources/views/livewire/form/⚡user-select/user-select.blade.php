@@ -11,7 +11,7 @@
         <x-slot name="input">
             <flux:pillbox.input
                 wire:model.live="search"
-                :placeholder="count($selectedUsers) >= $maxUsers ? __('Maximum authors reached') : $placeholder"
+                :placeholder="count($selectedUsers) >= $maxUsers ? __('Maximum reached') : $placeholder"
                 :disabled="count($selectedUsers) >= $maxUsers"
                 class="border-0 bg-transparent p-0 text-base shadow-none focus:ring-0 sm:text-sm"
             />

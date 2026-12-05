@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\ModVersion;
@@ -95,20 +96,20 @@ new class extends Component
     {
         return ModVersion::query()
             ->select(['id', 'version', 'description', 'link', 'verification_status', 'disabled', 'published_at', 'mod_id', 'spt_version_constraint'])
-            ->with(['mod', 'mod.owner:id', 'mod.additionalAuthors:id'])
+            ->with(['mod', 'mod.owner:id', 'mod.memberships.grants'])
             ->findOrFail($this->versionId);
     }
 
     /**
-     * Determine if the moderation reason field should be shown.
-     * Only show for mod/admin users who are NOT an owner or additional author.
+     * Shared by every modal here, so it follows the widest case: deleting, which is moderation for staff who aren't the
+     * owner. Staff on the team may see the field for an action that isn't logged as moderation.
      */
     #[Computed]
     public function showModerationReason(): bool
     {
         $user = Auth::user();
 
-        return $user && $user->isModOrAdmin() && ! $this->version->mod->isAuthorOrOwner($user);
+        return $user && $this->version->mod->staffModeration($user, null);
     }
 
     /**
@@ -176,11 +177,11 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $version->mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $version->mod->staffModeration($user, null);
 
         $event = Track::eventSync(TrackingEventType::VERSION_DISABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($this->showModerationUserMessage) {
+        if ($isModerationAction && $this->showModerationUserMessage) {
             resolve(ModeratorChatService::class)->postActionEntry($event, $version, $this->moderationUserMessage);
         }
 
@@ -212,11 +213,11 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $version->mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $version->mod->staffModeration($user, null);
 
         $event = Track::eventSync(TrackingEventType::VERSION_ENABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($this->showModerationUserMessage) {
+        if ($isModerationAction && $this->showModerationUserMessage) {
             resolve(ModeratorChatService::class)->postActionEntry($event, $version, $this->moderationUserMessage);
         }
 
@@ -248,7 +249,7 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $version->mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $version->mod->staffModeration($user, CollaboratorPermission::ManageVersions);
 
         Track::eventSync(TrackingEventType::VERSION_PUBLISH, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
@@ -278,7 +279,7 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $version->mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $version->mod->staffModeration($user, CollaboratorPermission::ManageVersions);
 
         Track::eventSync(TrackingEventType::VERSION_UNPUBLISH, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 

@@ -134,6 +134,10 @@ enum TrackingEventType: string
 
     case ISSUE_UNBAN = 'issue_unban';
 
+    case COMMENTING_BAN = 'commenting_ban';
+
+    case COMMENTING_UNBAN = 'commenting_unban';
+
     /** Account management events */
     case ACCOUNT_DELETE = 'account_delete';
 
@@ -209,6 +213,21 @@ enum TrackingEventType: string
 
     case EMOJI_DELETE = 'emoji_delete';
 
+    /** Collaborator team events */
+    case COLLABORATOR_INVITE = 'collaborator_invite';
+
+    case COLLABORATOR_ACCEPT = 'collaborator_accept';
+
+    case COLLABORATOR_DECLINE = 'collaborator_decline';
+
+    case COLLABORATOR_CANCEL = 'collaborator_cancel';
+
+    case COLLABORATOR_PERMISSIONS = 'collaborator_permissions';
+
+    case COLLABORATOR_REMOVE = 'collaborator_remove';
+
+    case COLLABORATOR_LEAVE = 'collaborator_leave';
+
     /**
      * Get all moderation action event types.
      *
@@ -238,6 +257,8 @@ enum TrackingEventType: string
             self::IP_UNBAN,
             self::ISSUE_BAN,
             self::ISSUE_UNBAN,
+            self::COMMENTING_BAN,
+            self::COMMENTING_UNBAN,
         ];
     }
 
@@ -306,6 +327,8 @@ enum TrackingEventType: string
             self::ISSUE_UNREACT => 'Removed issue reaction',
             self::ISSUE_BAN => 'Banned user from issues',
             self::ISSUE_UNBAN => 'Lifted issue ban',
+            self::COMMENTING_BAN => 'Banned user from commenting',
+            self::COMMENTING_UNBAN => 'Lifted comment ban',
             self::MOD_REPORT => 'Reported mod',
             self::MOD_REACT => 'Reacted to mod',
             self::MOD_UNREACT => 'Removed mod reaction',
@@ -348,6 +371,13 @@ enum TrackingEventType: string
             self::USER_PHOTO_REMOVE => 'Removed profile image',
             self::USER_PROFILE_EDIT => 'Edited user profile',
             self::USER_WARN => 'Warned user',
+            self::COLLABORATOR_INVITE => 'Invited collaborator',
+            self::COLLABORATOR_ACCEPT => 'Accepted collaborator invite',
+            self::COLLABORATOR_DECLINE => 'Declined collaborator invite',
+            self::COLLABORATOR_CANCEL => 'Cancelled collaborator invite',
+            self::COLLABORATOR_PERMISSIONS => 'Changed collaborator permissions',
+            self::COLLABORATOR_REMOVE => 'Removed collaborator',
+            self::COLLABORATOR_LEAVE => 'Left collaborator team',
         };
     }
 
@@ -408,6 +438,8 @@ enum TrackingEventType: string
             self::ISSUE_UNREACT => 'User removed their reaction from an issue',
             self::ISSUE_BAN => "User banned a member from a mod's issues",
             self::ISSUE_UNBAN => "User lifted a member's issue ban",
+            self::COMMENTING_BAN => 'User banned a member from commenting on a mod or addon',
+            self::COMMENTING_UNBAN => "User lifted a member's comment ban",
             self::MOD_REPORT => 'User reported a mod',
             self::MOD_REACT => 'User reacted to a mod',
             self::MOD_UNREACT => 'User removed their reaction from a mod',
@@ -450,6 +482,13 @@ enum TrackingEventType: string
             self::USER_PHOTO_REMOVE => 'A staff member removed a profile image from this account',
             self::USER_PROFILE_EDIT => 'A staff member edited this account\'s profile',
             self::USER_WARN => 'Moderator issued a warning to a user',
+            self::COLLABORATOR_INVITE => 'User invited someone to the team of a mod or addon',
+            self::COLLABORATOR_ACCEPT => 'User accepted an invitation to join the team of a mod or addon',
+            self::COLLABORATOR_DECLINE => 'User declined an invitation to join the team of a mod or addon',
+            self::COLLABORATOR_CANCEL => 'User cancelled a pending team invitation',
+            self::COLLABORATOR_PERMISSIONS => 'User changed the permissions of a team member',
+            self::COLLABORATOR_REMOVE => 'User removed a member from the team of a mod or addon',
+            self::COLLABORATOR_LEAVE => 'User left the team of a mod or addon',
         };
     }
 
@@ -546,6 +585,8 @@ enum TrackingEventType: string
             self::ISSUE_REACT, self::ISSUE_UNREACT => 'face-smile',
             self::ISSUE_BAN => 'no-symbol',
             self::ISSUE_UNBAN => 'shield-check',
+            self::COMMENTING_BAN => 'no-symbol',
+            self::COMMENTING_UNBAN => 'shield-check',
             self::ACCOUNT_DELETE => 'user-minus',
             self::USER_BAN => 'no-symbol',
             self::USER_UNBAN => 'check-circle',
@@ -580,6 +621,11 @@ enum TrackingEventType: string
             self::USER_PHOTO_REMOVE => 'photo',
             self::USER_PROFILE_EDIT => 'pencil-square',
             self::USER_WARN => 'exclamation-triangle',
+            self::COLLABORATOR_INVITE => 'user-plus',
+            self::COLLABORATOR_ACCEPT => 'check-circle',
+            self::COLLABORATOR_DECLINE, self::COLLABORATOR_CANCEL => 'x-circle',
+            self::COLLABORATOR_PERMISSIONS => 'key',
+            self::COLLABORATOR_REMOVE, self::COLLABORATOR_LEAVE => 'user-minus',
         };
     }
 
@@ -657,6 +703,8 @@ enum TrackingEventType: string
             self::ISSUE_UNREACT => 'gray',
             self::ISSUE_BAN => 'red',
             self::ISSUE_UNBAN => 'green',
+            self::COMMENTING_BAN => 'red',
+            self::COMMENTING_UNBAN => 'green',
 
             // Account management - Rose theme
             self::ACCOUNT_DELETE => 'rose',
@@ -690,6 +738,12 @@ enum TrackingEventType: string
             self::USER_EMAIL_CHANGE, self::USER_PASSWORD_RESET_SENT, self::USER_PHOTO_REMOVE, self::USER_PROFILE_EDIT, self::USER_WARN => 'amber',
             self::USER_EMAIL_REMOVE, self::USER_PASSWORD_INVALIDATE, self::USER_MFA_REMOVE,
             self::USER_DISCORD_UNLINK, self::USER_ACCOUNT_LOCK => 'red',
+
+            // Collaborator events
+            self::COLLABORATOR_INVITE, self::COLLABORATOR_PERMISSIONS => 'blue',
+            self::COLLABORATOR_ACCEPT => 'green',
+            self::COLLABORATOR_DECLINE, self::COLLABORATOR_CANCEL => 'gray',
+            self::COLLABORATOR_REMOVE, self::COLLABORATOR_LEAVE => 'red',
         };
     }
 
@@ -769,6 +823,10 @@ enum TrackingEventType: string
             self::USER_PASSWORD_INVALIDATE => 'Password reset required',
             self::USER_MFA_REMOVE => 'Two-factor authentication removed',
             self::USER_DISCORD_UNLINK => 'Discord account unlinked',
+            self::COLLABORATOR_INVITE => 'Collaborator invited',
+            self::COLLABORATOR_CANCEL => 'Collaborator invite cancelled',
+            self::COLLABORATOR_PERMISSIONS => 'Collaborator permissions changed',
+            self::COLLABORATOR_REMOVE => 'Collaborator removed',
             default => null,
         };
     }
@@ -835,7 +893,13 @@ enum TrackingEventType: string
             self::USER_PROFILE_EDIT,
             self::USER_WARN,
             self::ISSUE_BAN,
-            self::ISSUE_UNBAN => true,
+            self::ISSUE_UNBAN,
+            self::COMMENTING_BAN,
+            self::COMMENTING_UNBAN,
+            self::COLLABORATOR_INVITE,
+            self::COLLABORATOR_CANCEL,
+            self::COLLABORATOR_PERMISSIONS,
+            self::COLLABORATOR_REMOVE => true,
             default => false,
         };
     }
@@ -852,6 +916,8 @@ enum TrackingEventType: string
             self::IP_UNBAN,
             self::ISSUE_BAN,
             self::ISSUE_UNBAN,
+            self::COMMENTING_BAN,
+            self::COMMENTING_UNBAN,
             self::USER_WARN,
             self::USER_ACCOUNT_LOCK,
             self::USER_EMAIL_CHANGE,
@@ -891,7 +957,11 @@ enum TrackingEventType: string
             self::ADDON_VERSION_DELETE,
             self::MOD_LIST_DISABLE,
             self::MOD_LIST_ENABLE,
-            self::MOD_LIST_DELETE => true,
+            self::MOD_LIST_DELETE,
+            self::COLLABORATOR_INVITE,
+            self::COLLABORATOR_CANCEL,
+            self::COLLABORATOR_PERMISSIONS,
+            self::COLLABORATOR_REMOVE => true,
             default => false,
         };
     }

@@ -14,6 +14,10 @@
             >{{ __('Restore issue') }}</flux:button>
         @endcan
     @else
+        @php($canManage = Gate::allows('manage', $this->issue))
+        @php($canBanReporter = Gate::allows('ban', [App\Models\ModIssue::class, $this->issue->mod, $this->issue->user]))
+
+        @if ($canManage)
         <form
             wire:submit="saveStatus"
             class="space-y-3"
@@ -80,32 +84,42 @@
                 type="submit"
             >{{ __('Save details') }}</flux:button>
         </form>
+        @endif
 
-        <div class="flex flex-wrap gap-2 border-t border-gray-800 pt-4">
-            <flux:button
-                size="sm"
-                :icon="$this->issue->isLocked() ? 'lock-open' : 'lock-closed'"
-                wire:click="toggleLock"
-                data-test="issue-lock-toggle"
-            >{{ $this->issue->isLocked() ? __('Unlock') : __('Lock') }}</flux:button>
+        @if ($canBanReporter || Gate::any(['lock', 'delete'], $this->issue))
+            <div @class(['flex flex-wrap gap-2', 'border-t border-gray-800 pt-4' => $canManage])>
+                @can('lock', $this->issue)
+                    <flux:button
+                        size="sm"
+                        :icon="$this->issue->isLocked() ? 'lock-open' : 'lock-closed'"
+                        wire:click="toggleLock"
+                        data-test="issue-lock-toggle"
+                    >{{ $this->issue->isLocked() ? __('Unlock') : __('Lock') }}</flux:button>
+                @endcan
 
-            @can('ban', [App\Models\ModIssue::class, $this->issue->mod, $this->issue->user])
-                <flux:button
-                    size="sm"
-                    icon="no-symbol"
-                    x-on:click="$dispatch('ban-from-issues', { userId: {{ $this->issue->user_id }} })"
-                    data-test="issue-ban-reporter"
-                >{{ __('Ban reporter') }}</flux:button>
-            @endcan
+                @if ($canBanReporter)
+                    <flux:button
+                        size="sm"
+                        icon="no-symbol"
+                        x-on:click="$dispatch('ban-from-issues', { userId: {{ $this->issue->user_id }} })"
+                        data-test="issue-ban-reporter"
+                    >{{ __('Ban reporter') }}</flux:button>
+                @endif
 
-            <flux:button
-                size="sm"
-                variant="danger"
-                icon="trash"
-                wire:click="deleteIssue"
-                wire:confirm="{{ __('Delete this issue? Staff can restore it.') }}"
-                data-test="issue-delete"
-            >{{ __('Delete') }}</flux:button>
-        </div>
+                @can('delete', $this->issue)
+                    <flux:button
+                        size="sm"
+                        variant="danger"
+                        icon="trash"
+                        wire:click="deleteIssue"
+                        wire:confirm="{{ __('Delete this issue? Staff can restore it.') }}"
+                        data-test="issue-delete"
+                    >{{ __('Delete') }}</flux:button>
+                @endcan
+            </div>
+        @elseif (! $canManage)
+            {{-- Ban holders get the panel for the reporter button, but this reporter may not be bannable. --}}
+            <flux:text data-test="issue-manage-nothing">{{ __('There is nothing for you to manage on this issue.') }}</flux:text>
+        @endif
     @endif
 </section>

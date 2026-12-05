@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
+use App\Models\CollaboratorInvitation;
 use App\Models\Mod;
 use App\Models\ModCategory;
 use App\Models\SourceCodeLink;
@@ -90,24 +92,23 @@ describe('field persistence', function (): void {
             ->and($mod->profile_binding_notice_disabled)->toBeTrue();
     });
 
-    it('syncs additional authors', function (): void {
+    it('leaves members and pending invites alone', function (): void {
         $owner = User::factory()->create();
-        $keep = User::factory()->create();
-        $drop = User::factory()->create();
-        $add = User::factory()->create();
+        $member = User::factory()->create();
+        $invitee = User::factory()->create();
 
         $mod = Mod::factory()->recycle($owner)->create();
-        $mod->additionalAuthors()->sync([$keep->id, $drop->id]);
+        $mod->addCollaborator($member);
+        CollaboratorInvitation::factory()->for($mod, 'authorable')->for($invitee, 'user')->create();
 
         $this->actingAs($owner);
 
         Livewire::test('pages::mod.edit', ['modId' => $mod->id])
-            ->set('authorIds', [$keep->id, $add->id])
             ->call('save')
             ->assertHasNoErrors();
 
-        expect($mod->fresh()->additionalAuthors->pluck('id')->sort()->values()->all())
-            ->toBe(collect([$keep->id, $add->id])->sort()->values()->all());
+        expect($mod->fresh()->collaborators->pluck('id')->all())->toBe([$member->id])
+            ->and($mod->collaboratorInvitations()->pluck('user_id')->all())->toBe([$invitee->id]);
     });
 });
 
@@ -217,11 +218,11 @@ describe('edit auditing', function (): void {
         expect($event->is_moderation_action)->toBeFalse();
     });
 
-    it('does not flag an additional author editing the mod', function (): void {
+    it('does not flag a collaborator with Edit details editing the mod', function (): void {
         $owner = User::factory()->create();
         $author = User::factory()->create();
         $mod = Mod::factory()->recycle($owner)->create();
-        $mod->additionalAuthors()->attach($author->id);
+        $mod->addCollaborator($author);
 
         $this->actingAs($author);
 
@@ -235,5 +236,25 @@ describe('edit auditing', function (): void {
             ->sole();
 
         expect($event->is_moderation_action)->toBeFalse();
+    });
+
+    it('flags staff on the team who lack Edit details', function (): void {
+        $owner = User::factory()->create();
+        $staff = User::factory()->moderator()->create();
+        $mod = Mod::factory()->recycle($owner)->create();
+        $mod->addCollaborator($staff, [CollaboratorPermission::PinComments]);
+
+        $this->actingAs($staff);
+
+        Livewire::test('pages::mod.edit', ['modId' => $mod->id])
+            ->set('name', 'Renamed By Staff Member')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $event = TrackingEvent::query()
+            ->where('event_name', TrackingEventType::MOD_EDIT->value)
+            ->sole();
+
+        expect($event->is_moderation_action)->toBeTrue();
     });
 });

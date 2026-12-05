@@ -23,7 +23,7 @@ it('ignores owned content by default', function (): void {
         ->and($ignore->include_coauthored)->toBeFalse();
 });
 
-it('can include co-authored content', function (): void {
+it('can include content they collaborate on', function (): void {
     Livewire::actingAs($this->viewer)
         ->test('ignore-content-button', ['user' => $this->target])
         ->call('openModal')

@@ -10,7 +10,7 @@
 <x-slot:header></x-slot>
 
 <div>
-    <div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto sm:px-6 lg:px-8">
         @if (!Laravel\Fortify\Features::enabled(Laravel\Fortify\Features::registration()))
             <flux:callout
                 icon="exclamation-triangle"
@@ -70,7 +70,7 @@
             </div>
 
             <div class="pb-10">
-                <div class="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+                <div class="max-w-page mx-auto px-4 pt-8 sm:px-6 lg:px-8">
                     <!-- Large Installer Callout -->
                     <div
                         class="relative mb-10 overflow-hidden rounded-xl border border-gray-800 bg-gradient-to-br from-gray-900 via-black to-gray-950 shadow-2xl">
@@ -250,7 +250,7 @@
                         button-link="/mods?featured=only&order=&query=&versions="
                         padding="pb-4"
                     />
-                    <div class="my-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <div class="my-8 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                         @foreach ($featured as $mod)
                             <div wire:key="homepage-featured-{{ $mod->id }}">
                                 <x-mod.card
@@ -273,7 +273,7 @@
                         :button-text="__('View All')"
                         button-link="/mods?featured=&order=created&query=&versions="
                     />
-                    <div class="my-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <div class="my-8 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                         @foreach ($newest as $mod)
                             <div wire:key="homepage-newest-{{ $mod->id }}">
                                 <x-mod.card
@@ -293,7 +293,7 @@
                         :button-text="__('View All')"
                         button-link="/mods?featured=&order=updated&query=&versions="
                     />
-                    <div class="my-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                    <div class="my-8 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
                         @foreach ($updated as $mod)
                             <div wire:key="homepage-updated-{{ $mod->id }}">
                                 <x-mod.card

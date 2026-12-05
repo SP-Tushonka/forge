@@ -92,4 +92,9 @@ interface Commentable
      * @return array<int, int>
      */
     public function getDescendantCounts(): array;
+
+    /**
+     * Whether the user sees the deleted comments on this commentable, and the replies hidden below them.
+     */
+    public function seesDeletedComments(?User $user): bool;
 }

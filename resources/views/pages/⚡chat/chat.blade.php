@@ -12,9 +12,9 @@
     </h2>
 </x-slot>
 
-<div class="relative mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-0 lg:px-8">
-    {{-- New Conversation Button (desktop only; mobile uses the inline button in the conversations list) --}}
-    <div class="absolute -top-[108px] right-4 hidden sm:right-6 lg:right-8 lg:block">
+<div class="max-w-page relative mx-auto px-4 pt-6 sm:px-6 sm:pt-0 lg:px-8">
+    {{-- New Conversation Button (desktop only; mobile uses the inline button in the conversations list). The 84px lifts it past the layout's sm:py-6 into the 80px title bar. --}}
+    <div class="absolute -top-[84px] right-4 hidden sm:right-6 lg:right-8 lg:block">
         <flux:button
             variant="primary"
             icon="plus"

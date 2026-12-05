@@ -133,6 +133,23 @@ describe('homepage recent comment activity', function (): void {
             ->assertViewHas('recentComments', fn (Collection $comments): bool => $comments->count() === 2);
     });
 
+    it('leaves replies under a deleted comment out of the recent comments', function (): void {
+        $mod = Mod::factory()->create();
+        $control = Comment::factory()->recycle($mod)->withVersion('Still listed')->create();
+        $deleted = Comment::factory()->recycle($mod)->withVersion('Deleted top comment')->create();
+        Comment::factory()->reply($deleted)->withVersion('Reply under a deleted comment')->create();
+        $deleted->update(['deleted_at' => now()]);
+
+        Livewire::test('pages::homepage')
+            ->assertViewHas('recentComments', fn (Collection $comments): bool => $comments->pluck('id')->all() === [$control->id])
+            ->assertDontSee('Reply under a deleted comment');
+
+        Livewire::actingAs(User::factory()->moderator()->create())
+            ->test('pages::homepage')
+            ->assertViewHas('recentComments', fn (Collection $comments): bool => $comments->pluck('id')->all() === [$control->id])
+            ->assertDontSee('Reply under a deleted comment');
+    });
+
     it('should not display comments on disabled mods', function (): void {
         $enabledMod = Mod::factory()->create();
         $disabledMod = Mod::factory()->disabled()->create();

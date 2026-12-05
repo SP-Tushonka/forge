@@ -1,4 +1,4 @@
-@props(['isGuest' => false, 'commentable' => null])
+@props(['isGuest' => false, 'canComment' => true, 'commentable' => null])
 
 <div class="mb-6 rounded-xl bg-gray-950 p-8 text-center shadow-md shadow-gray-950 drop-shadow-2xl">
     <div class="mb-6">
@@ -11,13 +11,15 @@
     <h3 class="mb-2 text-xl font-semibold text-white">
         {{ __('No comments yet') }}
     </h3>
-    <p class="{{ $isGuest ? 'mb-6' : '' }} text-gray-400">
-        @if ($isGuest)
+    @if ($isGuest)
+        <p class="mb-6 text-gray-400">
             {{ __('Be the first to share your thoughts! Login or register to join the discussion.') }}
-        @else
+        </p>
+    @elseif ($canComment)
+        <p class="text-gray-400">
             {{ __('Be the first to share your thoughts about this :item!', ['item' => $commentable->getCommentableDisplayName()]) }}
-        @endif
-    </p>
+        </p>
+    @endif
     @if ($isGuest)
         <div class="flex flex-col justify-center gap-3 sm:flex-row">
             <flux:button

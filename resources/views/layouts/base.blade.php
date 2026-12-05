@@ -117,7 +117,7 @@
 
         @if (filled($header) && $variant !== 'simple')
             <header class="bg-gray-900 shadow-sm shadow-gray-950">
-                <div class="mx-auto flex min-h-[80px] max-w-7xl items-center px-4 py-6 sm:px-6 lg:px-8">
+                <div class="max-w-page mx-auto flex min-h-[80px] items-center px-4 py-6 sm:px-6 lg:px-8">
                     {{ $header }}
                 </div>
             </header>
@@ -125,7 +125,7 @@
 
         <main
             id="main-content"
-            class="{{ $variant === 'simple' ? '' : 'pb-6 sm:py-12' }}"
+            class="{{ $variant === 'simple' ? '' : 'pb-6 sm:py-6' }}"
         >
             {{ $slot }}
         </main>

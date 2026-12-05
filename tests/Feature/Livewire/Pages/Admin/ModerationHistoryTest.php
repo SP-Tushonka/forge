@@ -110,10 +110,10 @@ it('shows every action against a user and their content', function (): void {
     $user = User::factory()->create();
     $ownedMod = Mod::factory()->create(['owner_id' => $user->id]);
     $coOwnedMod = Mod::factory()->create();
-    $coOwnedMod->additionalAuthors()->attach($user);
+    $coOwnedMod->addCollaborator($user);
     $ownedAddon = Addon::factory()->create(['owner_id' => $user->id]);
     $coOwnedAddon = Addon::factory()->create();
-    $coOwnedAddon->additionalAuthors()->attach($user);
+    $coOwnedAddon->addCollaborator($user);
     $comment = Comment::factory()->create(['user_id' => $user->id, 'deleted_at' => now()]);
     $list = ModList::factory()->create(['owner_id' => $user->id]);
 
@@ -191,7 +191,7 @@ it('shows the empty state', function (): void {
 it("links a row to each recipient's chat", function (): void {
     $mod = Mod::factory()->create();
     $coAuthor = User::factory()->create();
-    $mod->additionalAuthors()->attach($coAuthor);
+    $mod->addCollaborator($coAuthor);
     $event = historyEvent(TrackingEventType::MOD_DISABLE, $mod);
 
     $messages = app(ModeratorChatService::class)->postActionEntry($event, $mod, 'msg');
@@ -224,3 +224,21 @@ it("credits an issue ban to the banned user, not the mod's owner", function (): 
         ->and(historyFor('user', $banned->id)->instance()->actions->total())->toBe(1)
         ->and(historyFor('mod', $mod->id)->instance()->actions->total())->toBe(1);
 });
+
+it('credits a commenting ban to the banned user, not the owner', function (string $type, Closure $makeSubject, TrackingEventType $event): void {
+    $owner = User::factory()->create();
+    $banned = User::factory()->create();
+    $subject = $makeSubject($owner);
+
+    historyEvent($event, $subject, ['banned_user_id' => $banned->id]);
+
+    expect(historyFor('user', $owner->id)->instance()->actions->total())->toBe(0)
+        ->and(historyFor('user', $banned->id)->instance()->actions->total())->toBe(1)
+        ->and(historyFor($type, $subject->id)->instance()->actions->total())->toBe(1);
+})->with([
+    'mod' => ['mod', fn (User $owner): Mod => Mod::factory()->create(['owner_id' => $owner->id])],
+    'addon' => ['addon', fn (User $owner): Addon => Addon::factory()->create(['owner_id' => $owner->id])],
+])->with([
+    'ban' => [TrackingEventType::COMMENTING_BAN],
+    'lift' => [TrackingEventType::COMMENTING_UNBAN],
+]);
