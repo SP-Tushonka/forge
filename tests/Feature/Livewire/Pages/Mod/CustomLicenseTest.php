@@ -186,6 +186,16 @@ describe('creating a mod', function (): void {
         expect(Mod::query()->where('name', 'Custom License Mod')->exists())->toBeFalse();
     });
 
+    it('rejects the mod when the host cannot be reached, unlike the nightly audit', function (): void {
+        Http::fake(['raw.githubusercontent.com/*' => Http::response('', 503)]);
+
+        customLicenseForm($this->customLicense->id, $this->category->id, ['https://github.com/owner/repo'])
+            ->call('save')
+            ->assertHasErrors('license');
+
+        expect(Mod::query()->where('name', 'Custom License Mod')->exists())->toBeFalse();
+    });
+
     it('rejects a codeberg link even though claims allow it', function (): void {
         Http::fake();
 
