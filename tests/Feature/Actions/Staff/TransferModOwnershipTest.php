@@ -69,7 +69,7 @@ it('keeps the previous owner as a member without manage collaborators', function
 
     $permissions = $mod->fresh()->membershipFor($previous)?->permissions();
 
-    expect($permissions)->toHaveCount(13)
+    expect($permissions)->toHaveCount(12)
         ->and($permissions)->not->toContain(CollaboratorPermission::ManageCollaborators);
 });
 

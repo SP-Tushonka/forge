@@ -35,6 +35,19 @@ describe('static pages', function (): void {
         $this->get('/installer')->assertOk();
     });
 
+    it('links the installer download for the visitor\'s platform', function (string $userAgent, string $url): void {
+        $this->withHeader('User-Agent', $userAgent)
+            ->get('/installer')
+            ->assertSee('href="'.$url.'"', false);
+    })->with([
+        'Linux' => ['Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', 'https://patcher.sp-tushonka.com/SPTInstaller'],
+        'Ubuntu' => ['Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', 'https://patcher.sp-tushonka.com/SPTInstaller'],
+        'Windows' => ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 'https://patcher.sp-tushonka.com/SPTInstaller.exe'],
+        'Android' => ['Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', 'https://patcher.sp-tushonka.com/SPTInstaller.exe'],
+        'macOS' => ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15', 'https://patcher.sp-tushonka.com/SPTInstaller.exe'],
+        'no user agent' => ['', 'https://patcher.sp-tushonka.com/SPTInstaller.exe'],
+    ]);
+
     it('renders the developers API page', function (): void {
         $this->get('/developers')->assertOk();
     });

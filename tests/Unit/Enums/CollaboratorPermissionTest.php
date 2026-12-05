@@ -17,6 +17,20 @@ it('maintainer preset is everything applicable except manage collaborators', fun
         ->and(CollaboratorPermission::maintainerPreset(new Addon))->toHaveCount(5);
 });
 
+it('gives every group one icon', function (): void {
+    $icons = [];
+    foreach (CollaboratorPermission::cases() as $permission) {
+        $icons[$permission->group()][] = $permission->groupIcon();
+    }
+
+    expect(array_map(fn (array $names) => array_values(array_unique($names)), $icons))->toBe([
+        'Content' => ['document-text'],
+        'Comments' => ['chat-bubble-left-ellipsis'],
+        'Issues' => ['bug-ant'],
+        'Team' => ['user-group'],
+    ]);
+});
+
 it('collaborator preset is the two comment moderation boxes', function (): void {
     expect(CollaboratorPermission::collaboratorPreset())->toBe([CollaboratorPermission::PinComments, CollaboratorPermission::ModerateComments]);
 });

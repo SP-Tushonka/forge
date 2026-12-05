@@ -185,11 +185,20 @@
                         <tr>
                             <th
                                 scope="rowgroup"
-                                class="sticky left-0 z-10 border-b border-r border-gray-800 border-r-gray-700 bg-gray-800 px-3 py-1.5 text-left text-xs font-semibold text-gray-300 sm:px-6"
-                            >{{ __($group) }}</th>
+                                class="sticky left-0 z-10 border-b border-r border-gray-800 border-r-gray-700 bg-gray-900 px-3 pb-2 pt-5 text-left text-sm font-semibold text-white sm:px-6"
+                            >
+                                <span class="flex items-center gap-2">
+                                    <flux:icon
+                                        :icon="$permissions[0]->groupIcon()"
+                                        variant="micro"
+                                        class="text-cyan-400"
+                                    />
+                                    {{ __($group) }}
+                                </span>
+                            </th>
                             <td
                                 colspan="{{ count($columns) + 1 }}"
-                                class="border-b border-gray-800 bg-gray-800"
+                                class="border-b border-gray-800"
                             ></td>
                         </tr>
 
@@ -411,7 +420,14 @@
                     >
                         @foreach ($this->groups as $group => $permissions)
                             <div wire:key="invite-group-{{ $group }}">
-                                <div class="bg-gray-800 px-3 py-1.5 text-xs font-semibold text-gray-300">
+                                <div
+                                    class="flex items-center gap-2 border-b border-gray-800 px-3 pb-2 pt-4 text-sm font-semibold text-white"
+                                >
+                                    <flux:icon
+                                        :icon="$permissions[0]->groupIcon()"
+                                        variant="micro"
+                                        class="text-cyan-400"
+                                    />
                                     {{ __($group) }}
                                 </div>
                                 @foreach ($permissions as $permission)

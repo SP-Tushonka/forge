@@ -79,6 +79,16 @@ enum CollaboratorPermission: string
         };
     }
 
+    public function groupIcon(): string
+    {
+        return match ($this) {
+            self::EditDetails, self::ManageVersions, self::ManageAddons, self::ViewStats => 'document-text',
+            self::PinComments, self::ModerateComments, self::BanFromComments => 'chat-bubble-left-ellipsis',
+            self::TriageIssues, self::LockIssues, self::DeleteIssues, self::ModerateIssueThreads, self::BanFromIssues => 'bug-ant',
+            self::ManageCollaborators => 'user-group',
+        };
+    }
+
     public function appliesTo(Mod|Addon $subject): bool
     {
         if ($subject instanceof Mod) {

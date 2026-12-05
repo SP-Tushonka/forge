@@ -121,10 +121,8 @@
             <div class="mt-6">
                 <flux:separator
                     variant="subtle"
-                    class="text-gray-500"
-                >
-                    {{ __('Or continue with') }}
-                </flux:separator>
+                    :text="__('Or continue with')"
+                />
 
                 <div class="mt-6">
                     <a
