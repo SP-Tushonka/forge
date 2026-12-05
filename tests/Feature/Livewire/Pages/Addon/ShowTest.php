@@ -549,6 +549,28 @@ describe('rendering', function (): void {
             ->assertDontSee('PendingInviteeName')
             ->assertDontSee('Additional Authors');
     });
+
+    it('lists maintainers and collaborators under their own headings', function (): void {
+        $mod = createVisibleModForAddonShow();
+        $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();
+        $addon->addCollaborator(User::factory()->create(['name' => 'MaintainerMira']), [CollaboratorPermission::ManageVersions]);
+        $addon->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
+
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSeeInOrder(['data-test="maintainers"', 'MaintainerMira', 'data-test="collaborators"', 'CollaboratorLua'], false);
+    });
+
+    it('leaves out a heading with nobody under it', function (): void {
+        $mod = createVisibleModForAddonShow();
+        $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();
+        $addon->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
+
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSee('data-test="collaborators"', false)
+            ->assertDontSee('data-test="maintainers"', false);
+    });
 });
 
 describe('mod addons tab', function (): void {

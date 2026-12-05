@@ -122,6 +122,25 @@ trait HasCollaborators
     }
 
     /**
+     * The accepted members split for the public page: those holding Manage versions, then everyone else, each sorted
+     * by name.
+     *
+     * @return array{0: Collection<int, User>, 1: Collection<int, User>}
+     */
+    public function maintainersAndCollaborators(): array
+    {
+        $maintainerIds = $this->memberships
+            ->filter(fn (Collaborator $membership): bool => $membership->holds(CollaboratorPermission::ManageVersions))
+            ->pluck('user_id');
+
+        [$maintainers, $collaborators] = $this->collaborators
+            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+            ->partition(fn (User $user): bool => $maintainerIds->contains($user->id));
+
+        return [$maintainers->values(), $collaborators->values()];
+    }
+
+    /**
      * Adds the user straight to the team, replacing any permissions they already hold. Null means the maintainer preset.
      *
      * @param  list<CollaboratorPermission>|null  $permissions

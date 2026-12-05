@@ -9,9 +9,9 @@
         </div>
     </x-slot>
 
-    <div class="px-6 lg:px-8">
+    <div class="max-w-page mx-auto px-6 lg:px-8">
         @if ($this->getActiveFilters())
-            <div class="my-6">
+            <div class="mb-4 mt-6 sm:mt-0">
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                     <span class="flex-shrink-0 text-sm font-medium text-gray-300">Filtering:</span>
                     <div class="min-w-0">
@@ -44,7 +44,7 @@
             </div>
         @endif
 
-        <div class="space-y-6">
+        <div class="space-y-4">
             {{-- Filters Section --}}
             <div
                 id="filters-container"

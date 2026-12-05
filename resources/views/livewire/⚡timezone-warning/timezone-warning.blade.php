@@ -1,6 +1,6 @@
 <div>
     @if ($this->shouldShowWarning)
-        <div class="mx-auto max-w-7xl gap-6 px-4 pb-6 sm:px-6 lg:px-8">
+        <div class="max-w-page mx-auto gap-6 px-4 pb-6 sm:px-6 lg:px-8">
             <flux:callout
                 icon="exclamation-triangle"
                 color="orange"

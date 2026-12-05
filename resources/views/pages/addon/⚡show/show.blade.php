@@ -36,7 +36,7 @@
                     wire:key="addon-show-add-to-list-{{ $addon->id }}"
                 />
             @endauth
-            @if ($addon->collaboratorCan(auth()->user(), App\Enums\CollaboratorPermission::UploadVersions))
+            @if ($addon->collaboratorCan(auth()->user(), App\Enums\CollaboratorPermission::ManageVersions))
                 @can('create', [App\Models\AddonVersion::class, $addon])
                     <flux:button
                         href="{{ route('addon.version.create', ['addon' => $addon->id]) }}"
@@ -70,7 +70,7 @@
     @else
 
     @if ($shouldShowWarnings && !empty($warningMessages))
-        <div class="mx-auto max-w-7xl gap-6 px-4 pb-6 sm:px-6 lg:px-8">
+        <div class="max-w-page mx-auto gap-6 px-4 pb-6 sm:px-6 lg:px-8">
             <flux:callout
                 icon="exclamation-triangle"
                 color="orange"
@@ -98,8 +98,8 @@
         </div>
     @endif
 
-    <div class="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-3 lg:px-8">
-        <div class="flex flex-col gap-6 lg:col-span-2">
+    <div class="max-w-page mx-auto grid grid-cols-1 gap-4 px-4 py-6 sm:px-6 sm:pt-0 lg:grid-cols-3 lg:px-8">
+        <div class="flex flex-col gap-4 lg:col-span-2">
 
             {{-- Main Addon Details Card --}}
             <div
@@ -232,7 +232,7 @@
                         if (lazyEl && expr) window.Alpine.evaluate(lazyEl, expr);
                     });
                 }"
-                class="flex flex-col gap-6 lg:col-span-2"
+                class="flex flex-col gap-4 lg:col-span-2"
             >
                 <div>
                     {{-- Mobile Dropdown --}}
@@ -307,7 +307,7 @@
         </div>
 
         {{-- Right Column --}}
-        <div class="col-span-1 flex flex-col gap-6">
+        <div class="col-span-1 flex flex-col gap-4">
 
             {{-- Desktop Download Button --}}
             @if ($addon->latestVersion)
@@ -328,7 +328,10 @@
             @endif
 
             {{-- Additional Addon Details --}}
-            <div class="rounded-xl bg-gray-950 p-4 shadow-md shadow-gray-950 drop-shadow-2xl sm:p-6">
+            <div
+                class="rounded-xl bg-gray-950 p-4 shadow-md shadow-gray-950 drop-shadow-2xl sm:p-6"
+                data-test="details-panel"
+            >
                 <h2 class="text-2xl font-bold text-gray-100">{{ __('Details') }}</h2>
                 <ul
                     role="list"
@@ -356,19 +359,19 @@
                             </p>
                         </li>
                     @endif
-                    @if ($addon->collaborators->isNotEmpty())
-                        <li class="px-4 py-4 last:pb-0 sm:px-0">
-                            <h3 class="font-bold">{{ __('Collaborators') }}</h3>
-                            <p class="truncate">
-                                @foreach ($addon->collaborators->sortDesc() as $user)
-                                    <a
-                                        href="{{ $user->profile_url }}"
-                                        class="underline hover:text-white"
-                                    ><x-user-name :user="$user" /></a>{{ $loop->last ? '' : ',' }}
-                                @endforeach
-                            </p>
-                        </li>
-                    @endif
+                    @php
+                        [$maintainers, $collaborators] = $addon->maintainersAndCollaborators();
+                    @endphp
+                    <x-collaborator-list
+                        :heading="__('Maintainers')"
+                        :users="$maintainers"
+                        test="maintainers"
+                    />
+                    <x-collaborator-list
+                        :heading="__('Collaborators')"
+                        :users="$collaborators"
+                        test="collaborators"
+                    />
                     @if ($addon->license)
                         <li class="px-4 py-4 last:pb-0 sm:px-0">
                             <h3 class="font-bold">{{ __('License') }}</h3>

@@ -33,12 +33,12 @@ beforeEach(function (): void {
 
     $this->ricky = User::factory()->create();
     $this->rickyRow = Collaborator::factory()->for($this->mod, 'authorable')->for($this->ricky, 'user')
-        ->withPermissions([CollaboratorPermission::ManageCollaborators, CollaboratorPermission::UploadVersions, CollaboratorPermission::PinComments])
+        ->withPermissions([CollaboratorPermission::ManageCollaborators, CollaboratorPermission::ManageVersions, CollaboratorPermission::PinComments])
         ->create();
 
     $this->lua = User::factory()->create();
     $this->luaRow = Collaborator::factory()->for($this->mod, 'authorable')->for($this->lua, 'user')
-        ->withPermissions([CollaboratorPermission::UploadVersions])
+        ->withPermissions([CollaboratorPermission::ManageVersions])
         ->create();
 
     $this->mira = User::factory()->create();
@@ -48,11 +48,11 @@ beforeEach(function (): void {
 it('applies only changed cells', function (): void {
     $action = resolve(UpdateCollaboratorPermissions::class);
 
-    // Ricky's page loaded while Lua still held Upload; the owner revokes it before Ricky saves.
-    $action->execute($this->mod, $this->owner, [memberPermissionCell($this->luaRow, CollaboratorPermission::UploadVersions, false)]);
+    // Ricky's page loaded while Lua still held Manage versions; the owner revokes it before Ricky saves.
+    $action->execute($this->mod, $this->owner, [memberPermissionCell($this->luaRow, CollaboratorPermission::ManageVersions, false)]);
     $action->execute($this->mod, $this->ricky, [memberPermissionCell($this->miraRow, CollaboratorPermission::PinComments, true)]);
 
-    expect($this->luaRow->fresh()->holds(CollaboratorPermission::UploadVersions))->toBeFalse()
+    expect($this->luaRow->fresh()->holds(CollaboratorPermission::ManageVersions))->toBeFalse()
         ->and($this->miraRow->fresh()->holds(CollaboratorPermission::PinComments))->toBeTrue();
 
     Notification::assertSentToTimes($this->mira, CollaboratorMembershipChangedNotification::class, 1);
@@ -122,13 +122,13 @@ it('makes the saver the sender of an edited invite', function (): void {
         ->create(['invited_by_id' => $this->owner->id]);
 
     resolve(UpdateCollaboratorPermissions::class)->execute($this->mod, $this->ricky, [
-        ['target' => 'invitation', 'id' => $invitation->id, 'permission' => CollaboratorPermission::UploadVersions, 'grant' => true],
+        ['target' => 'invitation', 'id' => $invitation->id, 'permission' => CollaboratorPermission::ManageVersions, 'grant' => true],
     ]);
 
     $invitation->refresh();
 
     expect($invitation->invited_by_id)->toBe($this->ricky->id)
-        ->and($invitation->permissions->all())->toEqualCanonicalizing([CollaboratorPermission::PinComments, CollaboratorPermission::UploadVersions])
+        ->and($invitation->permissions->all())->toEqualCanonicalizing([CollaboratorPermission::PinComments, CollaboratorPermission::ManageVersions])
         ->and($this->mod->isCollaborator($invitee))->toBeFalse();
 
     Notification::assertNotSentTo($invitee, CollaboratorMembershipChangedNotification::class);
@@ -151,8 +151,8 @@ it('treats a staff manager unticking manage collaborators as moderation', functi
 
     expect($event->is_moderation_action)->toBeTrue()
         ->and($event->reason)->toBe('Manager dispute')
-        ->and($event->event_data['before'])->toBe(['upload_versions', 'pin_comments', 'manage_collaborators'])
-        ->and($event->event_data['after'])->toBe(['upload_versions', 'pin_comments'])
+        ->and($event->event_data['before'])->toBe(['manage_versions', 'pin_comments', 'manage_collaborators'])
+        ->and($event->event_data['after'])->toBe(['manage_versions', 'pin_comments'])
         ->and($event->event_data['revoked'])->toBe(['manage_collaborators'])
         ->and($event->event_data['granted'])->toBe([])
         ->and($this->rickyRow->fresh()->isManager())->toBeFalse();

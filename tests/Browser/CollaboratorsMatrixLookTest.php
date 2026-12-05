@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\CollaboratorPermission;
+use App\Models\Addon;
 use App\Models\Collaborator;
 use App\Models\CollaboratorInvitation;
 use App\Models\CommentBan;
@@ -192,6 +193,45 @@ it('captures the banned notice on a mod page', function (): void {
 
     visit($url)->on()->desktop()->assertPresent('@comment-banned-notice')->screenshot(true, 'comment-banned-notice-desktop');
     visit($url)->on()->mobile()->resize(360, 800)->assertPresent('@comment-banned-notice')->screenshot(true, 'comment-banned-notice-mobile');
+})->skip(! env('CAPTURE_COLLABORATORS', false), $skip);
+
+it('captures the public Details panel', function (): void {
+    $owner = User::factory()->create(['name' => 'Owner Olga']);
+    $mod = modWithIssues(['name' => 'Collaborators Preview', 'owner_id' => $owner->id]);
+    $addon = Addon::factory()->for($mod)->for($owner, 'owner')->published()->withVersions(1)->create();
+    $collaboratorNames = [
+        'Lua',
+        'AuroraBorealisModdingCollective',
+        'CinderfallTheQuartermasterOfSPT',
+        'DovetailLogisticsAndAmmoBalance',
+        'EmberglowRaidTimerEnthusiast',
+        'FjordlandsCustomTradersWorkshop',
+    ];
+
+    // Usernames are unique, so the addon's team gets its own users.
+    foreach (['mod' => $mod, 'addon' => $addon] as $type => $subject) {
+        $suffix = $type === 'addon' ? '2' : '';
+        $subject->addCollaborator(User::factory()->create(['name' => 'Ricky'.$suffix]), CollaboratorPermission::applicableTo($subject));
+
+        foreach (['Mira', 'Bramblethorn_TarkovTweaks_2026'] as $name) {
+            $subject->addCollaborator(User::factory()->create(['name' => $name.$suffix]), CollaboratorPermission::maintainerPreset($subject));
+        }
+
+        foreach ($collaboratorNames as $name) {
+            $subject->addCollaborator(User::factory()->create(['name' => $name.$suffix]), CollaboratorPermission::collaboratorPreset());
+        }
+    }
+
+    $this->actingAs($owner);
+    $urls = [
+        'mod' => route('mod.show', [$mod->id, $mod->slug]),
+        'addon' => route('addon.show', [$addon->id, $addon->slug]),
+    ];
+
+    foreach ($urls as $type => $url) {
+        visit($url)->on()->desktop()->screenshotElement('[data-test="details-panel"]', "public-details-{$type}-desktop");
+        visit($url)->on()->mobile()->resize(360, 800)->screenshotElement('[data-test="details-panel"]', "public-details-{$type}-mobile");
+    }
 })->skip(! env('CAPTURE_COLLABORATORS', false), $skip);
 
 it('captures the accept page', function (): void {

@@ -80,19 +80,19 @@ describe('create', function (): void {
         expect($this->policy->create($owner, $addon))->toBeFalse();
     });
 
-    it('lets a member with UploadVersions create a version', function (): void {
+    it('lets a member with ManageVersions create a version', function (): void {
         $addon = Addon::factory()->for(User::factory()->withMfa(), 'owner')->create();
 
-        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::UploadVersions), 'create', [AddonVersion::class, $addon]))->toBe([
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'create', [AddonVersion::class, $addon]))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => false, 'admin' => false,
         ]);
     });
 
-    it('still requires MFA from a member with UploadVersions', function (): void {
+    it('still requires MFA from a member with ManageVersions', function (): void {
         $member = User::factory()->create();
         $addon = Addon::factory()->create();
-        $addon->addCollaborator($member, [CollaboratorPermission::UploadVersions]);
+        $addon->addCollaborator($member, [CollaboratorPermission::ManageVersions]);
 
         expect($this->policy->create($member, $addon))->toBeFalse();
     });
@@ -135,11 +135,11 @@ describe('update', function (): void {
         expect($this->policy->update($this->user, $version))->toBeTrue();
     });
 
-    it('lets a member with EditVersions update a version', function (): void {
+    it('lets a member with ManageVersions update a version', function (): void {
         $addon = Addon::factory()->create();
         $version = AddonVersion::factory()->for($addon)->create();
 
-        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::EditVersions), 'update', $version))->toBe([
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'update', $version))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => true, 'admin' => true,
         ]);
@@ -310,11 +310,11 @@ describe('unpublish', function (): void {
         expect($this->policy->unpublish($this->user, $version))->toBeTrue();
     });
 
-    it('lets a member with EditVersions unpublish a version', function (): void {
+    it('lets a member with ManageVersions unpublish a version', function (): void {
         $addon = Addon::factory()->create();
         $version = AddonVersion::factory()->for($addon)->create();
 
-        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::EditVersions), 'unpublish', $version))->toBe([
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'unpublish', $version))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => false, 'admin' => false,
         ]);
@@ -344,11 +344,11 @@ describe('publish', function (): void {
         expect($this->policy->publish($this->user, $version))->toBeTrue();
     });
 
-    it('lets a member with EditVersions publish a version', function (): void {
+    it('lets a member with ManageVersions publish a version', function (): void {
         $addon = Addon::factory()->create();
         $version = AddonVersion::factory()->for($addon)->create();
 
-        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::EditVersions), 'publish', $version))->toBe([
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'publish', $version))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => false, 'admin' => false,
         ]);
@@ -386,11 +386,11 @@ describe('submitVerification', function (): void {
         expect($this->policy->submitVerification($this->user, $version))->toBeTrue();
     });
 
-    it('lets a member with EditVersions submit a version for verification', function (): void {
+    it('lets a member with ManageVersions submit a version for verification', function (): void {
         $addon = Addon::factory()->create();
         $version = AddonVersion::factory()->for($addon)->create();
 
-        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::EditVersions), 'submitVerification', $version))->toBe([
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'submitVerification', $version))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => true, 'admin' => true,
         ]);

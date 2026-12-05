@@ -19,7 +19,7 @@ new class extends Component
     }
 
     /**
-     * Open chats whose last message is the user's. Shared by all staff, so any reply clears it for everyone.
+     * Shared by all staff, so a reply or "Mark as viewed" from anyone clears it for everyone.
      */
     #[Computed]
     public function waitingCount(): int
@@ -28,9 +28,7 @@ new class extends Component
             return 0;
         }
 
-        return $this->openChats()
-            ->whereHas('lastMessage', fn (Builder $query): Builder => $query->where('user_id', '!=', $this->moderatorId))
-            ->count();
+        return $this->openChats()->waitingOnStaff($this->moderatorId)->count();
     }
 
     /**

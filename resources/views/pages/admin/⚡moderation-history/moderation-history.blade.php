@@ -10,10 +10,10 @@
         </h2>
     </x-slot>
 
-    <div class="px-6 lg:px-8">
+    <div class="max-w-page mx-auto px-6 lg:px-8">
         <div
             id="history-container"
-            class="mt-6 overflow-hidden rounded-lg border border-gray-700 bg-gray-900 shadow-sm"
+            class="mt-6 overflow-hidden rounded-lg border border-gray-700 bg-gray-900 shadow-sm sm:mt-0"
         >
             <div class="flex flex-col gap-4 border-b border-gray-700 p-6 sm:flex-row sm:items-center sm:justify-between">
                 <h3 class="text-lg font-semibold text-gray-100">

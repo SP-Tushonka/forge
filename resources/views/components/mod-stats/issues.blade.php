@@ -95,7 +95,7 @@
         />
     </div>
 
-    <div class="grid gap-6 lg:grid-cols-2">
+    <div class="grid gap-4 lg:grid-cols-2">
         @foreach ([['heading' => __('Open issues by type'), 'rows' => $issues['by_type']], ['heading' => __('Open issues by status'), 'rows' => $issues['by_status']]] as $breakdown)
             <div class="rounded-lg bg-gray-900 p-4 shadow-xl">
                 <flux:heading class="mb-3">{{ $breakdown['heading'] }}</flux:heading>

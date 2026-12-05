@@ -80,19 +80,19 @@ describe('create', function (): void {
         expect($this->policy->create($owner, $mod))->toBeFalse();
     });
 
-    it('lets a member with UploadVersions create a version', function (): void {
+    it('lets a member with ManageVersions create a version', function (): void {
         $mod = Mod::factory()->for(User::factory()->withMfa(), 'owner')->create();
 
-        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::UploadVersions), 'create', [ModVersion::class, $mod]))->toBe([
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'create', [ModVersion::class, $mod]))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => false, 'admin' => false,
         ]);
     });
 
-    it('still requires MFA from a member with UploadVersions', function (): void {
+    it('still requires MFA from a member with ManageVersions', function (): void {
         $member = User::factory()->create();
         $mod = Mod::factory()->create();
-        $mod->addCollaborator($member, [CollaboratorPermission::UploadVersions]);
+        $mod->addCollaborator($member, [CollaboratorPermission::ManageVersions]);
 
         expect($this->policy->create($member, $mod))->toBeFalse();
     });
@@ -135,11 +135,11 @@ describe('update', function (): void {
         expect($this->policy->update($this->user, $version))->toBeTrue();
     });
 
-    it('lets a member with EditVersions update a version', function (): void {
+    it('lets a member with ManageVersions update a version', function (): void {
         $mod = Mod::factory()->create();
         $version = ModVersion::factory()->for($mod)->create();
 
-        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::EditVersions), 'update', $version))->toBe([
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'update', $version))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => true, 'admin' => true,
         ]);
@@ -351,11 +351,11 @@ describe('unpublish', function (): void {
         expect($this->policy->unpublish($this->user, $version))->toBeTrue();
     });
 
-    it('lets a member with EditVersions unpublish a version', function (): void {
+    it('lets a member with ManageVersions unpublish a version', function (): void {
         $mod = Mod::factory()->create();
         $version = ModVersion::factory()->for($mod)->create();
 
-        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::EditVersions), 'unpublish', $version))->toBe([
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'unpublish', $version))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => false, 'admin' => false,
         ]);
@@ -385,11 +385,11 @@ describe('publish', function (): void {
         expect($this->policy->publish($this->user, $version))->toBeTrue();
     });
 
-    it('lets a member with EditVersions publish a version', function (): void {
+    it('lets a member with ManageVersions publish a version', function (): void {
         $mod = Mod::factory()->create();
         $version = ModVersion::factory()->for($mod)->create();
 
-        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::EditVersions), 'publish', $version))->toBe([
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'publish', $version))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => false, 'admin' => false,
         ]);
@@ -427,11 +427,11 @@ describe('submitVerification', function (): void {
         expect($this->policy->submitVerification($this->user, $version))->toBeTrue();
     });
 
-    it('lets a member with EditVersions submit a version for verification', function (): void {
+    it('lets a member with ManageVersions submit a version for verification', function (): void {
         $mod = Mod::factory()->create();
         $version = ModVersion::factory()->for($mod)->create();
 
-        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::EditVersions), 'submitVerification', $version))->toBe([
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'submitVerification', $version))->toBe([
             'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
             'stranger' => false, 'moderator' => true, 'admin' => true,
         ]);

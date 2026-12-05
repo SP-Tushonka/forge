@@ -16,7 +16,7 @@
     </h2>
 </x-slot>
 
-<div class="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-0 lg:px-8">
+<div class="max-w-page mx-auto px-4 pt-6 sm:px-6 sm:pt-0 lg:px-8">
     <livewire:collaborators.matrix
         :subject-type="'mod'"
         :subject-id="$this->mod->id"

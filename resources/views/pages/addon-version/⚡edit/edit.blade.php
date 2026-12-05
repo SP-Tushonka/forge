@@ -14,7 +14,7 @@
 </x-slot>
 
 <div>
-    <div class="mx-auto max-w-7xl py-10 sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto py-6 sm:px-6 sm:pt-0 lg:px-8">
         <div class="md:grid md:grid-cols-3 md:gap-6">
             <div class="px-4 sm:px-0 md:col-span-1">
                 <h3 class="text-lg font-medium text-gray-100">Version Information</h3>

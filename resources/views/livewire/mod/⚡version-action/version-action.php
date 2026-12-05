@@ -249,7 +249,7 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && $version->mod->staffModeration($user, CollaboratorPermission::EditVersions);
+        $isModerationAction = $user && $version->mod->staffModeration($user, CollaboratorPermission::ManageVersions);
 
         Track::eventSync(TrackingEventType::VERSION_PUBLISH, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
@@ -279,7 +279,7 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && $version->mod->staffModeration($user, CollaboratorPermission::EditVersions);
+        $isModerationAction = $user && $version->mod->staffModeration($user, CollaboratorPermission::ManageVersions);
 
         Track::eventSync(TrackingEventType::VERSION_UNPUBLISH, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 

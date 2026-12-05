@@ -404,9 +404,7 @@ new #[Layout('layouts::base')] class extends Component
     protected function getMod(int $modId): Mod
     {
         return Mod::query()
-            ->with(['sourceCodeLinks', 'category', 'owner', 'collaborators', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestLegacyVersion'])
-            // The header's permission checks read the team's boxes, for signed-in viewers only.
-            ->when(auth()->check(), fn (Builder $query): Builder => $query->with('memberships.grants'))
+            ->with(['sourceCodeLinks', 'category', 'owner', 'collaborators', 'memberships.grants', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestLegacyVersion'])
             ->findOrFail($modId);
     }
 

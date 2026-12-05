@@ -14,7 +14,7 @@
     </x-slot>
 
     <div>
-        <div class="mx-auto max-w-7xl py-10 sm:px-6 lg:px-8">
+        <div class="max-w-page mx-auto py-6 sm:px-6 sm:pt-0 lg:px-8">
             @if (Laravel\Fortify\Features::canUpdateProfileInformation())
                 @livewire('profile.update-profile-form')
 

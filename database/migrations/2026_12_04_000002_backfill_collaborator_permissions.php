@@ -9,12 +9,12 @@ return new class extends Migration
 {
     private const array TYPES = [
         'App\Models\Mod' => [
-            'edit_details', 'upload_versions', 'edit_versions', 'manage_addons', 'view_stats', 'pin_comments',
+            'edit_details', 'manage_versions', 'manage_addons', 'view_stats', 'pin_comments',
             'moderate_comments', 'ban_from_comments', 'triage_issues', 'lock_issues', 'delete_issues', 'moderate_issue_threads',
             'ban_from_issues', 'manage_collaborators',
         ],
         'App\Models\Addon' => [
-            'edit_details', 'upload_versions', 'edit_versions', 'pin_comments', 'moderate_comments',
+            'edit_details', 'manage_versions', 'pin_comments', 'moderate_comments',
             'ban_from_comments', 'manage_collaborators',
         ],
     ];

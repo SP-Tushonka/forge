@@ -68,7 +68,7 @@ it('refuses the edit page to a member without Edit details', function (): void {
     $owner = User::factory()->create();
     $member = User::factory()->create();
     $mod = Mod::factory()->recycle($owner)->create();
-    $mod->addCollaborator($member, [CollaboratorPermission::UploadVersions]);
+    $mod->addCollaborator($member, [CollaboratorPermission::ManageVersions]);
 
     $this->actingAs($member)
         ->get('/mod/'.$mod->id.'/edit')
@@ -80,7 +80,7 @@ it('asks an uploader without Edit details to have a teammate set the GUID', func
     $owner = User::factory()->create();
     $uploader = User::factory()->withMfa()->create();
     $mod = Mod::factory()->recycle($owner)->create(['guid' => '']);
-    $mod->addCollaborator($uploader, [CollaboratorPermission::UploadVersions]);
+    $mod->addCollaborator($uploader, [CollaboratorPermission::ManageVersions]);
 
     Livewire::actingAs($uploader)
         ->test('pages::mod-version.create', ['mod' => $mod])
@@ -100,7 +100,7 @@ it('asks an uploader without Edit details to have a teammate set the category', 
     $owner = User::factory()->create();
     $uploader = User::factory()->withMfa()->create();
     $mod = Mod::factory()->recycle($owner)->create(['category_id' => null]);
-    $mod->addCollaborator($uploader, [CollaboratorPermission::UploadVersions]);
+    $mod->addCollaborator($uploader, [CollaboratorPermission::ManageVersions]);
 
     Livewire::actingAs($uploader)
         ->test('pages::mod-version.create', ['mod' => $mod])

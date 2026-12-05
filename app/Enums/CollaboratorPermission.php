@@ -10,8 +10,7 @@ use App\Models\Mod;
 enum CollaboratorPermission: string
 {
     case EditDetails = 'edit_details';
-    case UploadVersions = 'upload_versions';
-    case EditVersions = 'edit_versions';
+    case ManageVersions = 'manage_versions';
     case ManageAddons = 'manage_addons';
     case ViewStats = 'view_stats';
     case PinComments = 'pin_comments';
@@ -55,8 +54,7 @@ enum CollaboratorPermission: string
     {
         return match ($this) {
             self::EditDetails => __('Edit details'),
-            self::UploadVersions => __('Upload versions'),
-            self::EditVersions => __('Edit versions'),
+            self::ManageVersions => __('Manage versions'),
             self::ManageAddons => __('Manage addons'),
             self::ViewStats => __('View stats'),
             self::PinComments => __('Pin comments'),
@@ -74,7 +72,7 @@ enum CollaboratorPermission: string
     public function group(): string
     {
         return match ($this) {
-            self::EditDetails, self::UploadVersions, self::EditVersions, self::ManageAddons, self::ViewStats => 'Content',
+            self::EditDetails, self::ManageVersions, self::ManageAddons, self::ViewStats => 'Content',
             self::PinComments, self::ModerateComments, self::BanFromComments => 'Comments',
             self::TriageIssues, self::LockIssues, self::DeleteIssues, self::ModerateIssueThreads, self::BanFromIssues => 'Issues',
             self::ManageCollaborators => 'Team',
@@ -88,7 +86,7 @@ enum CollaboratorPermission: string
         }
 
         return match ($this) {
-            self::EditDetails, self::UploadVersions, self::EditVersions, self::PinComments, self::ModerateComments, self::BanFromComments, self::ManageCollaborators => true,
+            self::EditDetails, self::ManageVersions, self::PinComments, self::ModerateComments, self::BanFromComments, self::ManageCollaborators => true,
             default => false,
         };
     }

@@ -25,9 +25,9 @@ describe('Mod', function (): void {
     it('grants a member only the boxes they hold', function (): void {
         $mod = Mod::factory()->create();
         $member = User::factory()->create();
-        $mod->addCollaborator($member, [CollaboratorPermission::UploadVersions]);
+        $mod->addCollaborator($member, [CollaboratorPermission::ManageVersions]);
 
-        expect($mod->collaboratorCan($member, CollaboratorPermission::UploadVersions))->toBeTrue()
+        expect($mod->collaboratorCan($member, CollaboratorPermission::ManageVersions))->toBeTrue()
             ->and($mod->collaboratorCan($member, CollaboratorPermission::EditDetails))->toBeFalse()
             ->and($mod->isCollaborator($member))->toBeTrue()
             ->and($mod->collaborators->pluck('id')->all())->toBe([$member->id]);
@@ -180,6 +180,25 @@ describe('Mod', function (): void {
         expect(Cache::has(sprintf('user:%d:authored-mod-ids', $member->id)))->toBeFalse()
             ->and(Cache::has(sprintf('user:%d:authored-addon-ids', $member->id)))->toBeFalse();
     });
+
+    it('splits members into maintainers and collaborators, each sorted by name', function (): void {
+        $mod = Mod::factory()->create();
+        $teams = [
+            'zed' => [CollaboratorPermission::ManageVersions],
+            'Amy' => [CollaboratorPermission::ManageVersions, CollaboratorPermission::ManageCollaborators],
+            'Cat' => [CollaboratorPermission::PinComments],
+            'bob' => [CollaboratorPermission::ManageCollaborators],
+        ];
+        foreach ($teams as $name => $boxes) {
+            $mod->addCollaborator(User::factory()->create(['name' => $name]), $boxes);
+        }
+
+        [$maintainers, $collaborators] = $mod->fresh()->maintainersAndCollaborators();
+
+        expect($maintainers->pluck('name')->all())->toBe(['Amy', 'zed'])
+            ->and($collaborators->pluck('name')->all())->toBe(['bob', 'Cat'])
+            ->and($maintainers->merge($collaborators)->pluck('id'))->not->toContain($mod->owner_id);
+    });
 });
 
 describe('Addon', function (): void {
@@ -205,9 +224,9 @@ describe('Addon', function (): void {
     it('grants a member only the boxes they hold', function (): void {
         $addon = Addon::factory()->create();
         $member = User::factory()->create();
-        $addon->addCollaborator($member, [CollaboratorPermission::UploadVersions]);
+        $addon->addCollaborator($member, [CollaboratorPermission::ManageVersions]);
 
-        expect($addon->collaboratorCan($member, CollaboratorPermission::UploadVersions))->toBeTrue()
+        expect($addon->collaboratorCan($member, CollaboratorPermission::ManageVersions))->toBeTrue()
             ->and($addon->collaboratorCan($member, CollaboratorPermission::EditDetails))->toBeFalse();
     });
 

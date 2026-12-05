@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Override;
@@ -117,7 +118,7 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
             DB::table('comments')->where('id', $rootId)->lockForUpdate()->first();
 
             $rows = DB::table('comments')
-                ->where(fn ($query) => $query->where('id', $rootId)->orWhere('root_id', $rootId))
+                ->where(fn (QueryBuilder $query): QueryBuilder => $query->where('id', $rootId)->orWhere('root_id', $rootId))
                 ->lockForUpdate()
                 ->get(['id', 'parent_id', 'deleted_at', 'hidden_by_deletion'])
                 ->keyBy('id');

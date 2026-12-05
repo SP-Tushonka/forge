@@ -232,10 +232,9 @@ new #[Layout('layouts::base')] class extends Component
     {
         return Addon::query()
             ->withoutGlobalScopes()
-            ->with(['sourceCodeLinks', 'mod:id,name,slug,disabled,published_at,owner_id', 'owner', 'collaborators', 'license', 'latestVersion'])
-            // The header's permission checks read the team's boxes (the parent mod's for attach/detach), for signed-in
-            // viewers only.
-            ->when(auth()->check(), fn (Builder $query): Builder => $query->with(['memberships.grants', 'mod.memberships.grants']))
+            ->with(['sourceCodeLinks', 'mod:id,name,slug,disabled,published_at,owner_id', 'owner', 'collaborators', 'memberships.grants', 'license', 'latestVersion'])
+            // The header's attach/detach checks read the parent mod's boxes, for signed-in viewers only.
+            ->when(auth()->check(), fn (Builder $query): Builder => $query->with('mod.memberships.grants'))
             ->findOrFail($addonId);
     }
 

@@ -45,7 +45,7 @@ final class ModVersionPolicy
             return true;
         }
 
-        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::EditVersions);
+        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::ManageVersions);
     }
 
     /**
@@ -53,7 +53,7 @@ final class ModVersionPolicy
      */
     public function create(User $user, Mod $mod): bool
     {
-        return $mod->collaboratorCan($user, CollaboratorPermission::UploadVersions) && $user->hasMfaEnabled();
+        return $mod->collaboratorCan($user, CollaboratorPermission::ManageVersions) && $user->hasMfaEnabled();
     }
 
     /**
@@ -70,7 +70,7 @@ final class ModVersionPolicy
             return true;
         }
 
-        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::EditVersions);
+        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::ManageVersions);
     }
 
     /**
@@ -165,7 +165,7 @@ final class ModVersionPolicy
             return false;
         }
 
-        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::EditVersions);
+        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::ManageVersions);
     }
 
     /**
@@ -178,6 +178,6 @@ final class ModVersionPolicy
             return false;
         }
 
-        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::EditVersions);
+        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::ManageVersions);
     }
 }

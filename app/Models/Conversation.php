@@ -29,6 +29,7 @@ use Override;
  * @property int|null $created_by
  * @property CarbonImmutable|null $last_message_at
  * @property int|null $last_message_id
+ * @property int|null $waiting_dismissed_message_id
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property User|null $other_user
@@ -189,6 +190,20 @@ final class Conversation extends Model
         return $this->isModeratorChat()
             && $this->last_message_at !== null
             && $this->last_message_at->lte(now()->subDays(ModeratorChatService::OPEN_DAYS));
+    }
+
+    /**
+     * An open Moderator chat whose last message is the user's and hasn't been marked viewed. Must match the
+     * waitingOnStaff scope.
+     */
+    public function isWaitingOnStaff(?int $moderatorId): bool
+    {
+        return $moderatorId !== null
+            && $this->isModeratorChat()
+            && ! $this->isClosed()
+            && $this->lastMessage !== null
+            && $this->lastMessage->user_id !== $moderatorId
+            && $this->last_message_id !== $this->waiting_dismissed_message_id;
     }
 
     /**
@@ -416,6 +431,23 @@ final class Conversation extends Model
     protected function closedModeratorChats(Builder $query): Builder
     {
         return $query->moderatorChats()->where('last_message_at', '<=', now()->subDays(ModeratorChatService::OPEN_DAYS));
+    }
+
+    /**
+     * Must match isWaitingOnStaff().
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    #[Scope]
+    protected function waitingOnStaff(Builder $query, int $moderatorId): Builder
+    {
+        return $query->openModeratorChats()
+            ->whereHas('lastMessage', fn (Builder $q): Builder => $q->where('user_id', '!=', $moderatorId))
+            ->where(function (Builder $q): void {
+                $q->whereNull('waiting_dismissed_message_id')
+                    ->orWhereColumn('waiting_dismissed_message_id', '!=', 'last_message_id');
+            });
     }
 
     /**

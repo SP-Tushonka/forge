@@ -45,7 +45,7 @@ final class AddonVersionPolicy
             return true;
         }
 
-        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::EditVersions);
+        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::ManageVersions);
     }
 
     /**
@@ -53,7 +53,7 @@ final class AddonVersionPolicy
      */
     public function create(User $user, Addon $addon): bool
     {
-        return $addon->collaboratorCan($user, CollaboratorPermission::UploadVersions) && $user->hasMfaEnabled();
+        return $addon->collaboratorCan($user, CollaboratorPermission::ManageVersions) && $user->hasMfaEnabled();
     }
 
     /**
@@ -70,7 +70,7 @@ final class AddonVersionPolicy
             return true;
         }
 
-        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::EditVersions);
+        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::ManageVersions);
     }
 
     /**
@@ -154,7 +154,7 @@ final class AddonVersionPolicy
             return false;
         }
 
-        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::EditVersions);
+        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::ManageVersions);
     }
 
     /**
@@ -167,6 +167,6 @@ final class AddonVersionPolicy
             return false;
         }
 
-        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::EditVersions);
+        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::ManageVersions);
     }
 }

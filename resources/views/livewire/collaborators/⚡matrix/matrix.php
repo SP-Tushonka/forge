@@ -476,7 +476,7 @@ new class extends Component
     {
         return match (true) {
             $membership->isManager() => __('Manager'),
-            $membership->holds(CollaboratorPermission::UploadVersions), $membership->holds(CollaboratorPermission::EditVersions) => __('Maintainer'),
+            $membership->holds(CollaboratorPermission::ManageVersions) => __('Maintainer'),
             default => __('Collaborator'),
         };
     }

@@ -55,15 +55,24 @@ beforeEach(function (): void {
         ->create(['invited_by_id' => $this->owner->id]);
 });
 
-it('renders 14 rows for a mod and 7 for an addon', function (): void {
+it('renders 13 rows for a mod and 6 for an addon', function (): void {
     $addon = Addon::factory()->create();
 
     $modHtml = Livewire::actingAs($this->owner)->test('collaborators.matrix', matrixProps($this->mod))->html();
     $addonHtml = Livewire::actingAs($addon->owner)->test('collaborators.matrix', matrixProps($addon))->html();
 
-    expect(mb_substr_count($modHtml, 'data-test="cell-owner-'))->toBe(14)
-        ->and(mb_substr_count($addonHtml, 'data-test="cell-owner-'))->toBe(7)
+    expect(mb_substr_count($modHtml, 'data-test="cell-owner-'))->toBe(13)
+        ->and(mb_substr_count($addonHtml, 'data-test="cell-owner-'))->toBe(6)
         ->and($addonHtml)->not->toContain('data-test="cell-owner-view_stats"');
+});
+
+it('labels members Manager, Maintainer or Collaborator from their boxes', function (): void {
+    $labels = collect(Livewire::actingAs($this->owner)->test('collaborators.matrix', matrixProps($this->mod))->instance()->columns)
+        ->pluck('label', 'key');
+
+    expect($labels['m'.$this->rickyRow->id])->toBe('Manager')
+        ->and($labels['m'.$this->luaRow->id])->toBe('Maintainer')
+        ->and($labels['m'.$this->miraRow->id])->toBe('Collaborator');
 });
 
 it('locks cells per the policy', function (): void {
@@ -86,14 +95,14 @@ it('locks cells per the policy', function (): void {
         ->and($matrix->lockedReason('m'.$samRow->id, P::ManageCollaborators->value))->toBe('Only the owner or staff can remove this')
         ->and($matrix->lockedReason('m'.$this->luaRow->id, P::ManageCollaborators->value))->toBeNull()
         ->and($matrix->lockedReason($mira, P::PinComments->value))->toBeNull()
-        ->and($matrix->lockedReason('i'.$this->devInvite->id, P::UploadVersions->value))->toBeNull();
+        ->and($matrix->lockedReason('i'.$this->devInvite->id, P::ManageVersions->value))->toBeNull();
 });
 
 it('saves only changed cells', function (): void {
     $component = Livewire::actingAs($this->ricky)->test('collaborators.matrix', matrixProps($this->mod));
 
-    // The owner revokes Lua's Upload while Ricky's page is still open.
-    $this->luaRow->grants()->where('permission', P::UploadVersions->value)->delete();
+    // The owner revokes Lua's Manage versions while Ricky's page is still open.
+    $this->luaRow->grants()->where('permission', P::ManageVersions->value)->delete();
 
     $component->set('cells.m'.$this->miraRow->id.'.'.P::EditDetails->value, true)
         ->call('save')
@@ -101,12 +110,12 @@ it('saves only changed cells', function (): void {
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::COLLABORATOR_PERMISSIONS->value)->sole();
 
-    expect($this->luaRow->fresh()->holds(P::UploadVersions))->toBeFalse()
+    expect($this->luaRow->fresh()->holds(P::ManageVersions))->toBeFalse()
         ->and($this->miraRow->fresh()->holds(P::EditDetails))->toBeTrue()
         ->and($event->event_data['user_id'])->toBe($this->mira->id)
         ->and($event->event_data['granted'])->toBe([P::EditDetails->value])
         ->and($event->event_data['revoked'])->toBe([])
-        ->and($component->get('original')['m'.$this->luaRow->id][P::UploadVersions->value])->toBeFalse();
+        ->and($component->get('original')['m'.$this->luaRow->id][P::ManageVersions->value])->toBeFalse();
 });
 
 it('shows the manage warning naming the member when ticked', function (): void {
@@ -268,7 +277,7 @@ it('locks the boxes the viewer cannot grant', function (): void {
         ->querySelector('[data-test="invite-box-'.$permission->value.'"]');
 
     expect($box(P::ViewStats)?->hasAttribute('disabled'))->toBeTrue()
-        ->and($box(P::UploadVersions)?->hasAttribute('disabled'))->toBeFalse()
+        ->and($box(P::ManageVersions)?->hasAttribute('disabled'))->toBeFalse()
         ->and(mb_substr_count($html, e("(You don't hold this permission)")))->toBe(2);
 });
 

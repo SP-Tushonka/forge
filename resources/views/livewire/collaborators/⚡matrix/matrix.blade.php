@@ -23,7 +23,7 @@
     $placesLimit = App\Actions\Collaborators\InviteCollaborator::TEAM_LIMIT;
 @endphp
 
-<div class="space-y-6">
+<div class="space-y-4">
     @if ($this->showStaffPanel)
         <section
             data-test="staff-panel"

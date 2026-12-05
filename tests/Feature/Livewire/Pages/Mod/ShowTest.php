@@ -307,11 +307,31 @@ describe('collaborators', function (): void {
             ->assertDontSee('Additional Authors');
     });
 
-    it('offers Create Mod Version to an uploader without Edit details but not to a member without Upload versions', function (): void {
+    it('lists maintainers and collaborators under their own headings', function (): void {
+        $mod = createVisibleModForShow();
+        $mod->addCollaborator(User::factory()->create(['name' => 'MaintainerMira']), [CollaboratorPermission::ManageVersions]);
+        $mod->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
+
+        $this->get(route('mod.show', [$mod->id, $mod->slug]))
+            ->assertOk()
+            ->assertSeeInOrder(['data-test="maintainers"', 'MaintainerMira', 'data-test="collaborators"', 'CollaboratorLua'], false);
+    });
+
+    it('leaves out a heading with nobody under it', function (): void {
+        $mod = createVisibleModForShow();
+        $mod->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
+
+        $this->get(route('mod.show', [$mod->id, $mod->slug]))
+            ->assertOk()
+            ->assertSee('data-test="collaborators"', false)
+            ->assertDontSee('data-test="maintainers"', false);
+    });
+
+    it('offers Create Mod Version to an uploader without Edit details but not to a member without Manage versions', function (): void {
         $mod = createVisibleModForShow();
         $uploader = User::factory()->withMfa()->create();
         $commenter = User::factory()->withMfa()->create();
-        $mod->addCollaborator($uploader, [CollaboratorPermission::UploadVersions]);
+        $mod->addCollaborator($uploader, [CollaboratorPermission::ManageVersions]);
         $mod->addCollaborator($commenter, [CollaboratorPermission::PinComments]);
 
         $this->actingAs($uploader)

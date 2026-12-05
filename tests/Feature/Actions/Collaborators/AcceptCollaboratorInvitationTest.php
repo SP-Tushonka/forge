@@ -29,7 +29,7 @@ beforeEach(function (): void {
 
     $this->ricky = User::factory()->create();
     $this->rickyRow = Collaborator::factory()->for($this->mod, 'authorable')->for($this->ricky, 'user')
-        ->withPermissions([CollaboratorPermission::ManageCollaborators, CollaboratorPermission::UploadVersions, CollaboratorPermission::PinComments])
+        ->withPermissions([CollaboratorPermission::ManageCollaborators, CollaboratorPermission::ManageVersions, CollaboratorPermission::PinComments])
         ->create();
 });
 
@@ -38,11 +38,11 @@ it('trims to what the sender can grant now', function (): void {
         $this->mod,
         $this->invitee,
         $this->ricky,
-        [CollaboratorPermission::UploadVersions, CollaboratorPermission::PinComments],
+        [CollaboratorPermission::ManageVersions, CollaboratorPermission::PinComments],
     );
 
     resolve(UpdateCollaboratorPermissions::class)->execute($this->mod, $this->owner, [
-        ['target' => 'member', 'id' => $this->rickyRow->id, 'permission' => CollaboratorPermission::UploadVersions, 'grant' => false],
+        ['target' => 'member', 'id' => $this->rickyRow->id, 'permission' => CollaboratorPermission::ManageVersions, 'grant' => false],
     ]);
 
     expect(AcceptCollaboratorInvitation::survivingPermissions($invitation->fresh()))->toBe([CollaboratorPermission::PinComments]);
