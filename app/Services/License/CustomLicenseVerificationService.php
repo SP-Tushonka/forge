@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\License;
 
 use App\Enums\ClaimVerificationMethod;
+use App\Models\Mod;
 use App\Models\User;
 use App\Support\ClaimRepositoryUrl;
 use Illuminate\Support\Facades\Http;
@@ -17,6 +18,26 @@ use Throwable;
  */
 final readonly class CustomLicenseVerificationService
 {
+    /**
+     * Deliberately vague, so a failure gives nothing away about which repository or branch was checked.
+     */
+    public const string FAILURE_MESSAGE = 'There was an error verifying your LICENSE.md file';
+
+    /**
+     * Free for other licenses, the full throttled check for custom.
+     */
+    public function permitsPublishing(Mod $mod, User $user): bool
+    {
+        if ($mod->license?->isCustom() !== true) {
+            return true;
+        }
+
+        /** @var list<string> $urls */
+        $urls = $mod->sourceCodeLinks->pluck('url')->values()->all();
+
+        return $this->passes($urls, $user);
+    }
+
     /**
      * @param  list<string>  $urls  Every source code link on the mod.
      */
@@ -126,7 +147,8 @@ final readonly class CustomLicenseVerificationService
             return null;
         }
 
-        if ($response->notFound()) {
+        // GitLab answers a deleted or private project with a redirect to its sign-in page rather than a 404.
+        if ($response->notFound() || parse_url((string) $response->header('Location'), PHP_URL_PATH) === '/users/sign_in') {
             return false;
         }
 

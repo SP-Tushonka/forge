@@ -89,29 +89,37 @@
     @else
 
     @if ($shouldShowWarnings && !empty($warningMessages))
-        <div class="max-w-page mx-auto gap-6 px-4 pb-6 sm:px-6 lg:px-8">
+        <div class="max-w-page mx-auto gap-6 px-4 pt-6 sm:px-6 sm:pb-6 sm:pt-0 lg:px-8">
             <flux:callout
                 icon="exclamation-triangle"
                 color="orange"
                 inline="inline"
             >
-                <flux:callout.heading>Visibility Warning</flux:callout.heading>
-                <flux:callout.text>
-                    @foreach ($warningMessages as $warning)
-                        <div>{{ $warning }}</div>
-                    @endforeach
-                </flux:callout.text>
-                @cachedCan('create', [App\Models\ModVersion::class, $mod])
-                    @if (isset($warningMessages['no_versions']))
-                        <x-slot
-                            name="actions"
-                            class="@md:h-full m-0!"
-                        >
-                            <flux:button href="{{ route('mod.version.create', ['mod' => $mod->id]) }}">Create Version
-                            </flux:button>
-                        </x-slot>
+                {{-- Buttons stay in the default slot: Blaze hoists a named slot out of any @if around it. --}}
+                <div class="@md:flex-row @md:items-center @md:justify-between flex flex-col gap-3">
+                    <div class="flex flex-col gap-2">
+                        <flux:callout.heading>Visibility Warning</flux:callout.heading>
+                        <flux:callout.text>
+                            @foreach ($warningMessages as $warning)
+                                <div>{{ $warning }}</div>
+                            @endforeach
+                        </flux:callout.text>
+                    </div>
+                    @if ($canRecheckLicense || $canCreateVersion)
+                        <div class="flex shrink-0 flex-wrap items-center gap-2">
+                            @if ($canRecheckLicense)
+                                <flux:button
+                                    wire:click="verifyLicenseAndRepublish"
+                                    data-test="verify-license-button"
+                                >{{ __('Verify license & republish') }}</flux:button>
+                            @endif
+                            @if ($canCreateVersion)
+                                <flux:button href="{{ route('mod.version.create', ['mod' => $mod->id]) }}">
+                                    {{ __('Create Version') }}</flux:button>
+                            @endif
+                        </div>
                     @endif
-                @endcachedCan
+                </div>
             </flux:callout>
         </div>
     @endif

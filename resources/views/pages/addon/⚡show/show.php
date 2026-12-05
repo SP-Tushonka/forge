@@ -180,10 +180,13 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function with(): array
     {
+        $warningMessages = $this->getWarningMessages();
+
         return [
             'addon' => $this->addon,
             'shouldShowWarnings' => $this->shouldShowWarnings(),
-            'warningMessages' => $this->getWarningMessages(),
+            'warningMessages' => $warningMessages,
+            'canCreateVersion' => isset($warningMessages['no_versions']) && Gate::allows('create', [AddonVersion::class, $this->addon]),
             'versionCount' => $this->getVersionCount(),
             'commentCount' => $this->getCommentCount(),
         ];

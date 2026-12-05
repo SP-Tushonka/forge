@@ -31,6 +31,16 @@ final readonly class ModObserver
     }
 
     /**
+     * Once a mod is published again, by whatever route, the audit's mark no longer applies.
+     */
+    public function saving(Mod $mod): void
+    {
+        if ($mod->published_at !== null) {
+            $mod->license_unpublished_at = null;
+        }
+    }
+
+    /**
      * Handle the Mod "saved" event.
      */
     public function saved(Mod $mod): void
