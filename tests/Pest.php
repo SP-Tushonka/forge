@@ -2,10 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
+use App\Models\Addon;
+use App\Models\CollaboratorInvitation;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\User;
 use App\Services\DeviceService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Sleep;
@@ -71,4 +76,48 @@ function modWithIssues(array $attributes = []): Mod
     ]);
 
     return $mod;
+}
+
+/**
+ * One user per team role around a mod or addon: the owner, a member holding only the given box, a member holding every
+ * other applicable box, a pending invitee offered every box, a stranger, a moderator and an admin. The users it creates
+ * have MFA, so a create ability turns on the box alone.
+ *
+ * @return array{owner: User, holder: User, member: User, invitee: User, stranger: User, moderator: User, admin: User}
+ */
+function collaboratorRoles(Mod|Addon $subject, CollaboratorPermission $permission): array
+{
+    $holder = User::factory()->withMfa()->create();
+    $subject->addCollaborator($holder, [$permission]);
+
+    $member = User::factory()->withMfa()->create();
+    $subject->addCollaborator($member, array_values(array_filter(
+        CollaboratorPermission::applicableTo($subject),
+        fn (CollaboratorPermission $other): bool => $other !== $permission,
+    )));
+
+    $invitee = User::factory()->withMfa()->create();
+    CollaboratorInvitation::factory()->for($subject, 'authorable')->for($invitee, 'user')
+        ->withPermissions(CollaboratorPermission::applicableTo($subject))->create();
+
+    return [
+        'owner' => $subject->owner,
+        'holder' => $holder,
+        'member' => $member,
+        'invitee' => $invitee,
+        'stranger' => User::factory()->withMfa()->create(),
+        'moderator' => User::factory()->withMfa()->moderator()->create(),
+        'admin' => User::factory()->withMfa()->admin()->create(),
+    ];
+}
+
+/**
+ * Which of the roles the gate lets through, keyed like the roles.
+ *
+ * @param  array<string, User>  $roles
+ * @return array<string, bool>
+ */
+function rolesAllowed(array $roles, string $ability, mixed $arguments): array
+{
+    return array_map(fn (User $user): bool => Gate::forUser($user)->allows($ability, $arguments), $roles);
 }

@@ -213,10 +213,10 @@ describe('Mod model', function (): void {
             SptVersion::factory()->create(['version' => '1.1.1']);
 
             $mod1 = Mod::factory()->create(['published_at' => null]); // Unpublished
-            $mod1->additionalAuthors()->attach($user);
+            $mod1->addCollaborator($user);
 
             $mod2 = Mod::factory()->create(['published_at' => now()->addDays(1)]); // Published in the future
-            $mod2->additionalAuthors()->attach($user);
+            $mod2->addCollaborator($user);
 
             // Clear the cached authored mod IDs so PublishedScope picks up the new relationships.
             Cache::forget(sprintf('user:%d:authored-mod-ids', $user->id));
@@ -2526,30 +2526,30 @@ describe('Cheat Notice', function (): void {
     });
 
     describe('author and owner checks', function (): void {
-        it('identifies the owner and additional authors', function (): void {
+        it('identifies the owner and collaborators', function (): void {
             $owner = User::factory()->create();
             $author = User::factory()->create();
             $other = User::factory()->create();
             $mod = Mod::factory()->create(['owner_id' => $owner->id]);
-            $mod->additionalAuthors()->attach($author);
+            $mod->addCollaborator($author);
 
-            expect($mod->isAuthorOrOwner($owner))->toBeTrue()
-                ->and($mod->isAuthorOrOwner($author))->toBeTrue()
-                ->and($mod->isAuthorOrOwner($other))->toBeFalse()
-                ->and($mod->isAuthorOrOwner(null))->toBeFalse();
+            expect($mod->isCollaborator($owner))->toBeTrue()
+                ->and($mod->isCollaborator($author))->toBeTrue()
+                ->and($mod->isCollaborator($other))->toBeFalse()
+                ->and($mod->isCollaborator(null))->toBeFalse();
         });
 
-        it('resolves additional authors from the loaded relation without querying', function (): void {
+        it('resolves collaborators from the loaded relation without querying', function (): void {
             $author = User::factory()->create();
             $other = User::factory()->create();
             $mod = Mod::factory()->create();
-            $mod->additionalAuthors()->attach($author);
+            $mod->addCollaborator($author);
 
-            $mod->load('additionalAuthors');
+            $mod->load('collaborators');
 
             DB::enableQueryLog();
-            $isAuthor = $mod->isAuthorOrOwner($author);
-            $isOther = $mod->isAuthorOrOwner($other);
+            $isAuthor = $mod->isCollaborator($author);
+            $isOther = $mod->isCollaborator($other);
             DB::disableQueryLog();
 
             expect($isAuthor)->toBeTrue()

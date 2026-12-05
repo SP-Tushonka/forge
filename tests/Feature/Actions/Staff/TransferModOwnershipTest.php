@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 use App\Actions\Staff\DetachUserEmail;
 use App\Actions\Staff\TransferModOwnership;
+use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
 use App\Exceptions\StaffActionException;
+use App\Models\CollaboratorGrant;
+use App\Models\CollaboratorInvitation;
+use App\Models\CommentBan;
 use App\Models\Message;
 use App\Models\Mod;
 use App\Models\TrackingEvent;
@@ -53,7 +57,7 @@ it('messages the previous owner and notifies the new owner', function (): void {
         ->and($message->content)->toBe("**Mod ownership transferred:** {$mod->name}\n\nMessage");
 });
 
-it('keeps the previous owner as an additional author when asked', function (): void {
+it('keeps the previous owner as a member without manage collaborators', function (): void {
     Notification::fake();
 
     $staff = User::factory()->admin()->create();
@@ -63,10 +67,13 @@ it('keeps the previous owner as an additional author when asked', function (): v
 
     resolve(TransferModOwnership::class)->execute($staff, $mod, $next, true, 'Handover', 'Message');
 
-    expect($mod->fresh()->additionalAuthors->pluck('id')->all())->toContain($previous->id);
+    $permissions = $mod->fresh()->membershipFor($previous)?->permissions();
+
+    expect($permissions)->toHaveCount(13)
+        ->and($permissions)->not->toContain(CollaboratorPermission::ManageCollaborators);
 });
 
-it('does not keep the previous owner as an author when not asked', function (): void {
+it('does not keep the previous owner as a member when not asked', function (): void {
     Notification::fake();
 
     $staff = User::factory()->admin()->create();
@@ -76,21 +83,37 @@ it('does not keep the previous owner as an author when not asked', function (): 
 
     resolve(TransferModOwnership::class)->execute($staff, $mod, $next, false, 'Handover', 'Message');
 
-    expect($mod->fresh()->additionalAuthors->pluck('id')->all())->not->toContain($previous->id);
+    expect($mod->fresh()->collaborators->pluck('id')->all())->not->toContain($previous->id);
 });
 
-it('detaches the new owner from the additional authors', function (): void {
+it('drops the new owner\'s membership and pending invite on transfer', function (): void {
     Notification::fake();
 
     $staff = User::factory()->admin()->create();
     $previous = User::factory()->create();
     $next = User::factory()->create();
     $mod = Mod::factory()->recycle($previous)->create();
-    $mod->additionalAuthors()->attach($next->id);
+    $mod->addCollaborator($next);
+    CollaboratorInvitation::factory()->for($mod, 'authorable')->for($next, 'user')->create();
 
     resolve(TransferModOwnership::class)->execute($staff, $mod, $next, false, 'Handover', 'Message');
 
-    expect($mod->fresh()->additionalAuthors->pluck('id')->all())->not->toContain($next->id);
+    expect($mod->memberships()->where('user_id', $next->id)->exists())->toBeFalse()
+        ->and($mod->collaboratorInvitations()->where('user_id', $next->id)->exists())->toBeFalse()
+        ->and(CollaboratorGrant::query()->count())->toBe(0);
+});
+
+it('lifts the new owner\'s comment ban on the mod', function (): void {
+    Notification::fake();
+
+    $staff = User::factory()->admin()->create();
+    $next = User::factory()->create();
+    $mod = Mod::factory()->create();
+    CommentBan::factory()->for($mod, 'bannable')->for($next, 'user')->create();
+
+    resolve(TransferModOwnership::class)->execute($staff, $mod, $next, false, 'Handover', 'Message');
+
+    expect($mod->commentBans()->where('user_id', $next->id)->exists())->toBeFalse();
 });
 
 it('refuses to transfer to the current owner', function (): void {
@@ -139,7 +162,7 @@ it('refuses to transfer to someone with a block relationship with an author', fu
     $next = User::factory()->create();
 
     $mod = Mod::factory()->recycle($owner)->create();
-    $mod->additionalAuthors()->attach($author->id);
+    $mod->addCollaborator($author);
     $next->block($author);
 
     resolve(TransferModOwnership::class)->execute($staff, $mod, $next, false, 'nope', 'Message');

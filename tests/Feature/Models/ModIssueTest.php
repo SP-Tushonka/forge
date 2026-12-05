@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\IssueNotificationLevel;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
@@ -125,12 +126,13 @@ describe('mod helpers', function (): void {
             ->and($mod->isIssueBanned($expired))->toBeFalse();
     });
 
-    it('lists the owner and co-authors as managers', function (): void {
+    it('lists the owner and triage holders as issue managers', function (): void {
         $mod = modWithIssues();
         $author = User::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
+        $mod->addCollaborator(User::factory()->create(), [CollaboratorPermission::PinComments]);
 
-        expect($mod->fresh()?->managers()->pluck('id')->sort()->values()->all())
+        expect($mod->fresh()?->collaboratorsWith(CollaboratorPermission::TriageIssues)->pluck('id')->sort()->values()->all())
             ->toBe(collect([$mod->owner_id, $author->id])->sort()->values()->all());
     });
 

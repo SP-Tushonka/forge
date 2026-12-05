@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Models\Mod;
-use App\Traits\Livewire\ProvidesReactionSummary;
 use App\Traits\Livewire\ModeratesMod;
+use App\Traits\Livewire\ProvidesReactionSummary;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -23,8 +23,8 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts::base')] class extends Component
 {
-    use ProvidesReactionSummary;
     use ModeratesMod;
+    use ProvidesReactionSummary;
     use WithPagination;
 
     /**
@@ -122,7 +122,7 @@ new #[Layout('layouts::base')] class extends Component
                     ->latest('mod_versions.created_at')
                     ->limit(1);
             }])
-            ->with(['owner:id,name', 'additionalAuthors:id,name', 'latestVersion.latestSptVersion'])
+            ->with(['owner:id,name', 'collaborators:id,name', 'latestVersion.latestSptVersion'])
             ->when($showDisabled, fn (Builder $query) => $query->withVisibilityFlags())
             ->unless($showDisabled, fn (Builder $query) => $query->where('mods.disabled', false))
             ->withoutIgnoredBy(auth()->user())

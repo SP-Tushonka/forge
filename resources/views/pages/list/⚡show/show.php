@@ -11,8 +11,8 @@ use App\Models\ModVersion;
 use App\Models\SptVersion;
 use App\Models\User;
 use App\Services\ModListService;
-use App\Support\IgnoredContent;
 use App\Support\DataTransferObjects\ResolvedListVersion;
+use App\Support\IgnoredContent;
 use App\Traits\Livewire\HandlesIgnoredContent;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -28,18 +28,6 @@ use Livewire\Component;
 new #[Layout('layouts::base')] class extends Component
 {
     use HandlesIgnoredContent;
-
-    protected function ignorableSubject(): ModList
-    {
-        return $this->modList;
-    }
-
-    protected function ignorableUrl(): string
-    {
-        return $this->shareToken === null
-            ? $this->modList->detailUrl()
-            : route('list.show.shared', ['listId' => $this->modList->id, 'slug' => $this->modList->slug, 'shareToken' => $this->shareToken]);
-    }
 
     public ModList $modList;
 
@@ -617,11 +605,23 @@ new #[Layout('layouts::base')] class extends Component
         ];
     }
 
+    protected function ignorableSubject(): ModList
+    {
+        return $this->modList;
+    }
+
+    protected function ignorableUrl(): string
+    {
+        return $this->shareToken === null
+            ? $this->modList->detailUrl()
+            : route('list.show.shared', ['listId' => $this->modList->id, 'slug' => $this->modList->slug, 'shareToken' => $this->shareToken]);
+    }
+
     /**
      * Whether the current viewer may see the captured mod/addon name on tombstoned items in this group.
      *
-     * Mod authors/owners and staff/mods see the name; everyone else gets a generic placeholder so the opt-out does not
-     * leak which mods were involved.
+     * The mod's owner, its collaborators and staff see the name; everyone else gets a generic placeholder so the
+     * opt-out does not leak which mods were involved.
      */
     private function canViewTombstoneNames(?Mod $mod, ?User $viewer, bool $viewerIsStaff): bool
     {
@@ -629,7 +629,7 @@ new #[Layout('layouts::base')] class extends Component
             return true;
         }
 
-        return $mod instanceof Mod && $mod->isAuthorOrOwner($viewer);
+        return $mod instanceof Mod && $mod->isCollaborator($viewer);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\User;
@@ -31,22 +32,6 @@ final class ModVersionPolicy
     }
 
     /**
-     * Determine whether the user can view the mod version's failed verification details.
-     */
-    public function viewFailedVerification(?User $user, ModVersion $modVersion): bool
-    {
-        if (! $user instanceof User) {
-            return false;
-        }
-
-        if ($user->isModOrAdmin()) {
-            return true;
-        }
-
-        return $modVersion->mod->isAuthorOrOwner($user);
-    }
-
-    /**
      * Determine whether the user can submit the mod version for verification.
      */
     public function submitVerification(User $user, ModVersion $modVersion): bool
@@ -60,7 +45,7 @@ final class ModVersionPolicy
             return true;
         }
 
-        return $modVersion->mod->isAuthorOrOwner($user);
+        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::EditVersions);
     }
 
     /**
@@ -68,7 +53,7 @@ final class ModVersionPolicy
      */
     public function create(User $user, Mod $mod): bool
     {
-        return $mod->isAuthorOrOwner($user) && $user->hasMfaEnabled();
+        return $mod->collaboratorCan($user, CollaboratorPermission::UploadVersions) && $user->hasMfaEnabled();
     }
 
     /**
@@ -85,7 +70,7 @@ final class ModVersionPolicy
             return true;
         }
 
-        return $modVersion->mod->isAuthorOrOwner($user);
+        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::EditVersions);
     }
 
     /**
@@ -130,8 +115,8 @@ final class ModVersionPolicy
             return true;
         }
 
-        // Authors/owners can always download their own mod versions.
-        if ($user && $modVersion->mod->isAuthorOrOwner($user)) {
+        // The mod's team can always download its versions.
+        if ($modVersion->mod->isCollaborator($user)) {
             return true;
         }
 
@@ -180,7 +165,7 @@ final class ModVersionPolicy
             return false;
         }
 
-        return $modVersion->mod->isAuthorOrOwner($user);
+        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::EditVersions);
     }
 
     /**
@@ -193,6 +178,6 @@ final class ModVersionPolicy
             return false;
         }
 
-        return $modVersion->mod->isAuthorOrOwner($user);
+        return $modVersion->mod->collaboratorCan($user, CollaboratorPermission::EditVersions);
     }
 }

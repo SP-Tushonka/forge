@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
+use App\Models\CollaboratorInvitation;
 use App\Models\Dependency;
 use App\Models\DependencyResolved;
 use App\Models\Mod;
@@ -286,5 +288,38 @@ describe('endorsement count refresh', function (): void {
 
         $component->dispatch('endorsement-changed', kind: 'mod', id: $mod->id, endorsed: true)
             ->assertSeeHtml('title="Exactly 77"');
+    });
+});
+
+describe('collaborators', function (): void {
+    it('lists accepted collaborators under "Collaborators" on the show page and never pending invitees', function (): void {
+        $mod = createVisibleModForShow();
+        $member = User::factory()->create(['name' => 'AcceptedMemberName']);
+        $invitee = User::factory()->create(['name' => 'PendingInviteeName']);
+        $mod->addCollaborator($member, [CollaboratorPermission::PinComments]);
+        CollaboratorInvitation::factory()->for($mod, 'authorable')->for($invitee, 'user')->create();
+
+        $this->get(route('mod.show', [$mod->id, $mod->slug]))
+            ->assertOk()
+            ->assertSee('Collaborators')
+            ->assertSee('AcceptedMemberName')
+            ->assertDontSee('PendingInviteeName')
+            ->assertDontSee('Additional Authors');
+    });
+
+    it('offers Create Mod Version to an uploader without Edit details but not to a member without Upload versions', function (): void {
+        $mod = createVisibleModForShow();
+        $uploader = User::factory()->withMfa()->create();
+        $commenter = User::factory()->withMfa()->create();
+        $mod->addCollaborator($uploader, [CollaboratorPermission::UploadVersions]);
+        $mod->addCollaborator($commenter, [CollaboratorPermission::PinComments]);
+
+        $this->actingAs($uploader)
+            ->get(route('mod.show', [$mod->id, $mod->slug]))
+            ->assertSee(route('mod.version.create', ['mod' => $mod->id]));
+
+        $this->actingAs($commenter)
+            ->get(route('mod.show', [$mod->id, $mod->slug]))
+            ->assertDontSee(route('mod.version.create', ['mod' => $mod->id]));
     });
 });

@@ -85,7 +85,7 @@ describe('claim button visibility', function (): void {
     it('does not offer the MFA-disabled button to a mod author without MFA', function (): void {
         $mod = unownedMod();
         $author = User::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
 
         Livewire::actingAs($author)
             ->test('mod-claim', ['modId' => $mod->id])

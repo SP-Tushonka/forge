@@ -98,6 +98,12 @@ new class extends Component
             return $events->reject(fn (TrackingEvent $event): bool => $this->shouldEventBePrivate($event));
         }
 
+        // The owner counts as the public for comments the thread hides, but still sees their own spam
+        if (! $authUser->isModOrAdmin()) {
+            return $events->reject(fn (TrackingEvent $event): bool => $event->visitable_type === Comment::class
+                && (! $event->visitable instanceof Comment || $event->visitable->isHiddenFromPublic()));
+        }
+
         return $events;
     }
 
@@ -166,7 +172,7 @@ new class extends Component
         if ($event->visitable_type === Comment::class) {
             $comment = $event->visitable;
 
-            return ! $comment instanceof Comment || $comment->isDeleted() || ! $comment->isSpamClean();
+            return ! $comment instanceof Comment || $comment->isHiddenFromPublic() || ! $comment->isSpamClean();
         }
 
         // For mod-related events, check if the mod is unpublished

@@ -44,7 +44,7 @@ final class ModClaimPolicy
             return false;
         }
 
-        return ! $mod->isAuthorOrOwner($user);
+        return ! $mod->isCollaborator($user);
     }
 
     /**

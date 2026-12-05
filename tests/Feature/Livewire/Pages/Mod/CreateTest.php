@@ -2,16 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\ModIssueType;
 use App\Enums\VersionChange;
 use App\Enums\VersionTagColor;
 use App\Jobs\GenerateThumbnailVariants;
+use App\Models\CollaboratorInvitation;
 use App\Models\CommentSubscription;
 use App\Models\License;
 use App\Models\Mod;
 use App\Models\ModCategory;
 use App\Models\User;
+use App\Notifications\CollaboratorInvitationNotification;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -479,5 +483,42 @@ describe('Thumbnail Variants', function (): void {
             ->assertRedirect();
 
         Queue::assertNotPushed(GenerateThumbnailVariants::class);
+    });
+});
+
+describe('Invite collaborators', function (): void {
+    beforeEach(function (): void {
+        config()->set('honeypot.enabled', false);
+        Notification::fake();
+    });
+
+    it('sends maintainer invites instead of attaching authors on create', function (): void {
+        $owner = User::factory()->withMfa()->create();
+        $invitee = User::factory()->create();
+
+        Livewire::actingAs($owner)
+            ->test('pages::mod.create')
+            ->fill([
+                'name' => 'Invite Mod',
+                'teaser' => 'A teaser',
+                'description' => 'A description',
+                'license' => (string) License::factory()->create()->id,
+                'category' => (string) ModCategory::factory()->create()->id,
+                'sourceCodeLinks.0.url' => 'https://github.com/example/repo',
+                'sourceCodeLinks.0.label' => '',
+            ])
+            ->set('authorIds', [$invitee->id])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $mod = Mod::query()->where('name', 'Invite Mod')->firstOrFail();
+        $invitation = CollaboratorInvitation::query()->where('user_id', $invitee->id)->sole();
+
+        expect($mod->memberships()->count())->toBe(0)
+            ->and($invitation->authorable_id)->toBe($mod->id)
+            ->and($invitation->invited_by_id)->toBe($owner->id)
+            ->and($invitation->permissions->all())->toBe(CollaboratorPermission::maintainerPreset($mod));
+
+        Notification::assertSentTo($invitee, CollaboratorInvitationNotification::class);
     });
 });

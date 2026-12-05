@@ -38,7 +38,8 @@
             @if ($permissions->can($comment->id, 'modOwnerSoftDelete') ||
                     $permissions->can($comment->id, 'modOwnerRestore') ||
                     $permissions->can($comment->id, 'showOwnerPinAction') ||
-                    $permissions->can($comment->id, 'banFromIssues'))
+                    $permissions->can($comment->id, 'banFromIssues') ||
+                    $permissions->can($comment->id, 'banFromCommenting'))
                 <flux:menu.group heading="Author Actions">
                     @if ($permissions->can($comment->id, 'showOwnerPinAction'))
                         @if ($comment->isPinned())
@@ -89,6 +90,16 @@
                             data-test="ban-from-issues-{{ $comment->id }}"
                         >
                             {{ __('Ban from issues') }}
+                        </flux:menu.item>
+                    @endif
+
+                    @if ($permissions->can($comment->id, 'banFromCommenting'))
+                        <flux:menu.item
+                            x-on:click="$dispatch('ban-from-commenting', { userId: {{ $comment->user_id }} })"
+                            icon:trailing="no-symbol"
+                            data-test="ban-from-commenting-{{ $comment->id }}"
+                        >
+                            {{ __('Ban from commenting') }}
                         </flux:menu.item>
                     @endif
                 </flux:menu.group>

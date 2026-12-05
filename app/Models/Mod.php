@@ -21,6 +21,8 @@ use App\Support\Api\V0\PublicViewpoint;
 use App\Support\IgnoredContent;
 use App\Support\Markdown\EmojiRenderContext;
 use App\Support\WordCensor;
+use App\Traits\HasCollaborators;
+use App\Traits\HasCommentBans;
 use App\Traits\HasComments;
 use App\Traits\HasReactions;
 use App\Traits\HasReports;
@@ -40,9 +42,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -93,7 +93,9 @@ use Stevebauman\Purify\Facades\Purify;
  * @property-read User|null $owner
  * @property-read License|null $license
  * @property-read ModCategory|null $category
- * @property-read Collection<int, User> $additionalAuthors
+ * @property-read Collection<int, User> $collaborators
+ * @property-read Collection<int, Collaborator> $memberships
+ * @property-read Collection<int, CollaboratorInvitation> $collaboratorInvitations
  * @property-read Collection<int, ModVersion> $versions
  * @property-read Collection<int, SourceCodeLink> $sourceCodeLinks
  * @property-read Collection<int, Addon> $addons
@@ -111,6 +113,9 @@ use Stevebauman\Purify\Facades\Purify;
 ])]
 final class Mod extends Model implements Commentable, Reactable, Reportable, Trackable, VersionedCommentable
 {
+    use HasCollaborators;
+    use HasCommentBans;
+
     /** @use HasComments<self> */
     use HasComments;
 
@@ -215,16 +220,6 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
     }
 
     /**
-     * The relationship between a mod and its additional authors (Users).
-     *
-     * @return MorphToMany<User, $this>
-     */
-    public function additionalAuthors(): MorphToMany
-    {
-        return $this->morphToMany(User::class, 'authorable', 'additional_authors');
-    }
-
-    /**
      * The relationship between a mod and its license.
      *
      * @return BelongsTo<License, $this>
@@ -324,17 +319,6 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
     public function allowsIssueType(ModIssueType $type): bool
     {
         return in_array($type, $this->enabledIssueTypes(), true);
-    }
-
-    /**
-     * The owner and co-authors, who triage this mod's issues.
-     *
-     * @return SupportCollection<int, User>
-     */
-    public function managers(): SupportCollection
-    {
-        /** @var SupportCollection<int, User> */
-        return collect([$this->owner])->merge($this->additionalAuthors)->filter()->unique('id')->values();
     }
 
     /**
@@ -770,26 +754,6 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
     public function getTrackingContext(): string
     {
         return $this->description;
-    }
-
-    /**
-     * Check if the given user is an author or the owner of this mod.
-     */
-    public function isAuthorOrOwner(?User $user): bool
-    {
-        if (! $user instanceof User) {
-            return false;
-        }
-
-        if ($user->id === $this->owner_id) {
-            return true;
-        }
-
-        if ($this->relationLoaded('additionalAuthors')) {
-            return $this->additionalAuthors->contains('id', $user->id);
-        }
-
-        return $this->additionalAuthors()->where('user_id', $user->id)->exists();
     }
 
     /**

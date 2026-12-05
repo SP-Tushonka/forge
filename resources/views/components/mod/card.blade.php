@@ -14,6 +14,8 @@
     'reactionWhitelist' => null,
 ])
 
+@php($canSeeActions = auth()->user()?->isModOrAdmin() || CachedGate::allows('viewActions', $mod))
+
 <div {{ $attributes->merge(['class' => 'mod-list-component relative isolate mx-auto max-w-2xl h-full w-full']) }}>
 
     <livewire:ribbon.mod
@@ -24,7 +26,7 @@
         :featured="$mod->featured"
         :homepage-featured="$homepageFeatured"
         :publicly-visible="$mod->publiclyVisibleWithoutQuery()"
-        :can-see-warnings="auth()->user()?->isModOrAdmin() || $mod->isAuthorOrOwner(auth()->user())"
+        :can-see-warnings="auth()->user()?->isModOrAdmin() || $mod->isCollaborator(auth()->user())"
     />
 
     <a
@@ -68,7 +70,7 @@
                 <div class="@lg:pb-3">
                     <h3 @class([
                         'text-lg leading-tight font-medium text-white',
-                        'pr-10 lg:pr-12' => $showActions ?? CachedGate::allows('update', $mod),
+                        'pr-10 lg:pr-12' => $showActions ?? $canSeeActions,
                     ])>
                         <span class="group-hover:underline">{{ $mod->name }}</span>
                         @if ($version)
@@ -203,7 +205,7 @@
         </div>
     </a>
 
-    @cachedCan('update', $mod)
+    @if ($canSeeActions)
         <livewire:mod.action
             wire:key="mod-action-{{ $section }}-{{ $mod->id }}"
             :mod-id="$mod->id"
@@ -213,5 +215,5 @@
             :mod-published="(bool) $mod->published_at && $mod->published_at <= now()"
             :homepage-featured="$homepageFeatured"
         />
-    @endcachedCan
+    @endif
 </div>

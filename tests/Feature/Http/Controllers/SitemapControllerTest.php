@@ -92,7 +92,7 @@ it('includes owners and additional authors of public content but excludes empty 
     $mod = publiclyVisibleMod(['owner_id' => $owner->id]);
 
     $coAuthor = User::factory()->create();
-    $mod->additionalAuthors()->attach($coAuthor->id);
+    $mod->addCollaborator($coAuthor);
 
     $withoutContent = User::factory()->create();
 

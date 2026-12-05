@@ -40,7 +40,7 @@
                     inline
                 >
                     <flux:callout.text>
-                        {{ __('This issue has been deleted. Only the mod authors and staff can see it.') }}
+                        {{ __('This issue has been deleted. Only staff, the mod owner and collaborators who can delete issues can see it.') }}
                     </flux:callout.text>
                 </flux:callout>
             @endif
@@ -52,7 +52,7 @@
                     inline
                 >
                     <flux:callout.text>
-                        {{ __('This issue is locked. Only the mod authors and staff can comment.') }}
+                        {{ __('This issue is locked. Only staff, the mod owner and collaborators can comment.') }}
                     </flux:callout.text>
                 </flux:callout>
             @endif
@@ -194,7 +194,7 @@
                 </dl>
             </section>
 
-            @if (Gate::any(['manage', 'restore'], $issue))
+            @if (Gate::any(['manage', 'lock', 'delete', 'restore'], $issue) || Gate::allows('manageBans', [App\Models\ModIssue::class, $issue->mod]))
                 <livewire:mod-issue.manage-panel
                     wire:key="issue-manage-panel-{{ $issue->id }}"
                     :issue-id="$issue->id"

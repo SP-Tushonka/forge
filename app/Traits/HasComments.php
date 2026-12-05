@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * @template TModel of Model
@@ -124,7 +125,7 @@ trait HasComments
                 'latestVersion',
             ])
             ->withCount('reactions')
-            ->visibleToUser($user)
+            ->visibleToUser($user, $this->seesDeletedComments($user))
             ->orderBy('created_at');
 
         return $query->get();
@@ -145,9 +146,17 @@ trait HasComments
             ->where('commentable_type', static::class)
             ->where('commentable_id', $this->getKey())
             ->whereNotNull('root_id')
-            ->visibleToUser($user)
+            ->visibleToUser($user, $this->seesDeletedComments($user))
             ->groupBy(['root_id'])
             ->pluck('reply_count', 'root_id')
             ->toArray();
+    }
+
+    /**
+     * Whether the user sees the deleted comments on this commentable, and the replies hidden below them.
+     */
+    public function seesDeletedComments(?User $user): bool
+    {
+        return $user instanceof User && Gate::forUser($user)->allows('viewDeleted', [Comment::class, $this]);
     }
 }

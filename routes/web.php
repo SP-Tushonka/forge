@@ -165,6 +165,10 @@ Route::middleware('reject.banned')->group(function (): void {
 
         Route::livewire('/notifications', 'pages::notifications')->name('notifications');
 
+        Route::livewire('/collaborator-invitations/{invitationId}', 'pages::collaborator-invitation.show')
+            ->where(['invitationId' => '[0-9]+'])
+            ->name('collaborator-invitations.show');
+
         Route::livewire('/mods/recently-updated', 'pages::mod.recently-updated')
             ->can('viewAny', Mod::class)
             ->name('mods.recently-updated');
@@ -192,6 +196,14 @@ Route::middleware('reject.banned')->group(function (): void {
         Route::livewire('/mod/{modId}/{slug}/stats', 'pages::mod.stats')
             ->where(['modId' => '[0-9]+'])
             ->name('mod.stats');
+
+        Route::livewire('/mod/{modId}/{slug}/collaborators', 'pages::mod.collaborators')
+            ->where(['modId' => '[0-9]+'])
+            ->name('mod.collaborators');
+
+        Route::livewire('/addon/{addonId}/{slug}/collaborators', 'pages::addon.collaborators')
+            ->where(['addonId' => '[0-9]+'])
+            ->name('addon.collaborators');
 
         Route::livewire('/mod/{modId}/{slug}/issues/create', 'pages::mod-issue.create')
             ->where(['modId' => '[0-9]+', 'slug' => '[a-z0-9-]+'])

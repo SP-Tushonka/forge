@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
 use App\Models\Comment;
@@ -171,12 +172,16 @@ it('serves a fresh report once the stats version changes', function (): void {
     expect(($this->tile)($this->service->forMod($this->mod, $range), 'downloads')['total'])->toBe(9);
 });
 
-it('builds the overview from owned and co-authored mods only', function (): void {
+it('builds the overview from owned mods and mods the user can view stats on only', function (): void {
     $user = User::factory()->create();
     $owned = Mod::factory()->create(['owner_id' => $user->id, 'name' => 'Alpha']);
     $coAuthored = Mod::factory()->unpublished()->create(['name' => 'Beta']);
-    $coAuthored->additionalAuthors()->attach($user);
-    Mod::factory()->create(['name' => 'Gamma']);
+    $coAuthored->addCollaborator($user, [CollaboratorPermission::ViewStats]);
+    Mod::factory()->create(['name' => 'Gamma'])->addCollaborator($user, array_values(array_filter(
+        CollaboratorPermission::cases(),
+        fn (CollaboratorPermission $permission): bool => $permission !== CollaboratorPermission::ViewStats,
+    )));
+    Mod::factory()->create(['name' => 'Delta']);
     ($this->day)('2026-09-17', 4, 10, $owned);
     ($this->day)('2026-09-17', 6, 0, $coAuthored);
 

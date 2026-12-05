@@ -85,12 +85,12 @@ new #[Layout('layouts::base')] class extends Component
             return false;
         }
 
-        // Only show warnings to privileged users (owners, authors, mods, admins)
+        // Only show warnings to privileged users (the owner, collaborators, mods, admins)
         if ($user->isModOrAdmin()) {
             return true;
         }
 
-        return $this->addon->isAuthorOrOwner($user);
+        return $this->addon->isCollaborator($user);
     }
 
     /**
@@ -170,7 +170,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         $user = auth()->user();
 
-        return $this->addon->comments()->visibleToUser($user)->count();
+        return $this->addon->comments()->visibleToUser($user, $this->addon->seesDeletedComments($user))->count();
     }
 
     /**
@@ -232,7 +232,10 @@ new #[Layout('layouts::base')] class extends Component
     {
         return Addon::query()
             ->withoutGlobalScopes()
-            ->with(['sourceCodeLinks', 'mod:id,name,slug,disabled,published_at', 'owner', 'additionalAuthors', 'license', 'latestVersion'])
+            ->with(['sourceCodeLinks', 'mod:id,name,slug,disabled,published_at,owner_id', 'owner', 'collaborators', 'license', 'latestVersion'])
+            // The header's permission checks read the team's boxes (the parent mod's for attach/detach), for signed-in
+            // viewers only.
+            ->when(auth()->check(), fn (Builder $query): Builder => $query->with(['memberships.grants', 'mod.memberships.grants']))
             ->findOrFail($addonId);
     }
 

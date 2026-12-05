@@ -8,6 +8,7 @@ use App\Models\ModIssue;
 use App\Models\ModIssueBan;
 use App\Models\Scopes\PublishedScope;
 use App\Models\User;
+use App\Support\Timezone;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -42,6 +43,12 @@ new class extends Component
     public function requiresReason(): bool
     {
         return Auth::user()?->isModOrAdmin() ?? false;
+    }
+
+    #[Computed]
+    public function timezone(): string
+    {
+        return Timezone::resolve(Auth::user()?->timezone);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\User;
@@ -31,22 +32,6 @@ final class AddonVersionPolicy
     }
 
     /**
-     * Determine whether the user can view the addon version's failed verification details.
-     */
-    public function viewFailedVerification(?User $user, AddonVersion $addonVersion): bool
-    {
-        if (! $user instanceof User) {
-            return false;
-        }
-
-        if ($user->isModOrAdmin()) {
-            return true;
-        }
-
-        return $addonVersion->addon->isAuthorOrOwner($user);
-    }
-
-    /**
      * Determine whether the user can submit the addon version for verification.
      */
     public function submitVerification(User $user, AddonVersion $addonVersion): bool
@@ -60,7 +45,7 @@ final class AddonVersionPolicy
             return true;
         }
 
-        return $addonVersion->addon->isAuthorOrOwner($user);
+        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::EditVersions);
     }
 
     /**
@@ -68,7 +53,7 @@ final class AddonVersionPolicy
      */
     public function create(User $user, Addon $addon): bool
     {
-        return $addon->isAuthorOrOwner($user) && $user->hasMfaEnabled();
+        return $addon->collaboratorCan($user, CollaboratorPermission::UploadVersions) && $user->hasMfaEnabled();
     }
 
     /**
@@ -85,7 +70,7 @@ final class AddonVersionPolicy
             return true;
         }
 
-        return $addonVersion->addon->isAuthorOrOwner($user);
+        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::EditVersions);
     }
 
     /**
@@ -169,7 +154,7 @@ final class AddonVersionPolicy
             return false;
         }
 
-        return $addonVersion->addon->isAuthorOrOwner($user);
+        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::EditVersions);
     }
 
     /**
@@ -182,6 +167,6 @@ final class AddonVersionPolicy
             return false;
         }
 
-        return $addonVersion->addon->isAuthorOrOwner($user);
+        return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::EditVersions);
     }
 }

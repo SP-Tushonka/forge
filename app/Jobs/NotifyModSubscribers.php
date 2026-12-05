@@ -102,7 +102,7 @@ final class NotifyModSubscribers implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $releasers = $mod->additionalAuthors()->pluck('users.id')->push($mod->owner_id)->filter()->all();
+        $releasers = $mod->collaborators()->pluck('users.id')->push($mod->owner_id)->filter()->all();
         $notification = ModVersionReleasedNotification::forVersion($mod, $latest);
 
         User::query()

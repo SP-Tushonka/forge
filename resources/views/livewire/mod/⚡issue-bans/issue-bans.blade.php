@@ -1,4 +1,4 @@
-<div class="rounded-md bg-gray-900 px-4 py-5 shadow sm:p-6">
+<div>
     @forelse ($this->bans as $ban)
         <div
             wire:key="issue-ban-{{ $ban->id }}"
@@ -7,7 +7,7 @@
             <div class="min-w-0">
                 <p class="font-medium text-gray-100">{{ $ban->user->name }}</p>
                 <p class="text-xs text-gray-400">
-                    {{ $ban->expires_at ? __('Until :date', ['date' => $ban->expires_at->toFormattedDayDateString()]) : __('Permanent') }}
+                    {{ $ban->expires_at ? __('Until :date', ['date' => $ban->expires_at->setTimezone($this->timezone)->toFormattedDayDateString()]) : __('Permanent') }}
                     @if ($ban->bannedBy)
                         · {{ __('by :name', ['name' => $ban->bannedBy->name]) }}
                     @endif
@@ -52,6 +52,6 @@
             </div>
         </div>
     @empty
-        <p class="text-sm text-gray-400">{{ __('Nobody is banned from this mod\'s issues.') }}</p>
+        <p class="py-4 text-sm text-gray-400">{{ __('Nobody is banned from this mod\'s issues.') }}</p>
     @endforelse
 </div>

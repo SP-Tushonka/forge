@@ -36,9 +36,8 @@
                     wire:key="addon-show-add-to-list-{{ $addon->id }}"
                 />
             @endauth
-            @if (auth()->user()
-                    ?->can('viewActions', [App\Models\Addon::class, $addon]))
-                @if (auth()->user()?->hasMfaEnabled())
+            @if ($addon->collaboratorCan(auth()->user(), App\Enums\CollaboratorPermission::UploadVersions))
+                @can('create', [App\Models\AddonVersion::class, $addon])
                     <flux:button
                         href="{{ route('addon.version.create', ['addon' => $addon->id]) }}"
                         size="sm"
@@ -54,7 +53,7 @@
                             >{{ __('Create Addon Version') }}</flux:button>
                         </div>
                     </flux:tooltip>
-                @endif
+                @endcan
             @endif
             @endunless
         </div>
@@ -105,7 +104,7 @@
             {{-- Main Addon Details Card --}}
             <div
                 class="relative rounded-xl bg-gray-950 p-4 text-center shadow-md shadow-gray-950 drop-shadow-2xl filter-none sm:p-6 sm:text-left">
-                @cachedCan('update', $addon)
+                @if (auth()->user()?->isModOrAdmin() || CachedGate::allows('viewActions', $addon) || CachedGate::allows($addon->isDetached() ? 'attach' : 'detach', $addon))
                     <livewire:addon.action
                         wire:key="addon-action-show-{{ $addon->id }}"
                         :addon-id="$addon->id"
@@ -114,7 +113,7 @@
                         :addon-published="(bool) $addon->published_at && $addon->published_at <= now()"
                         :addon-detached="(bool) $addon->detached_at"
                     />
-                @endcachedCan
+                @endif
 
                 <livewire:ribbon.addon
                     wire:key="addon-ribbon-show-{{ $addon->id }}"
@@ -142,7 +141,7 @@
                         <div class="flex items-center justify-between space-x-3">
                             <h2 @class([
                                 'pb-1 sm:pb-2 text-3xl font-bold text-white',
-                                'sm:pr-12' => Gate::check('update', $addon),
+                                'sm:pr-12' => auth()->user()?->isModOrAdmin() || CachedGate::allows('viewActions', $addon) || CachedGate::allows($addon->isDetached() ? 'attach' : 'detach', $addon),
                             ])>
                                 {{ $addon->name }}
                                 @if ($addon->latestVersion)
@@ -246,7 +245,7 @@
                             <flux:select.option value="description">{{ __('Description') }}</flux:select.option>
                             <flux:select.option value="versions">{{ $versionCount }}
                                 {{ __(Str::plural('Version', $versionCount)) }}</flux:select.option>
-                            @if (!$addon->comments_disabled || auth()->user()?->isModOrAdmin() || $addon->isAuthorOrOwner(auth()->user()))
+                            @if (!$addon->comments_disabled || auth()->user()?->isModOrAdmin() || $addon->isCollaborator(auth()->user()))
                                 <flux:select.option value="comments">{{ $commentCount }}
                                     {{ __(Str::plural('Comment', $commentCount)) }}</flux:select.option>
                             @endif
@@ -265,7 +264,7 @@
                                 value="versions"
                                 :count="$versionCount"
                             />
-                            @if (!$addon->comments_disabled || auth()->user()?->isModOrAdmin() || $addon->isAuthorOrOwner(auth()->user()))
+                            @if (!$addon->comments_disabled || auth()->user()?->isModOrAdmin() || $addon->isCollaborator(auth()->user()))
                                 <x-tab-button
                                     name="Comments"
                                     value="comments"
@@ -293,7 +292,7 @@
                 </div>
 
                 {{-- Comments --}}
-                @if (!$addon->comments_disabled || auth()->user()?->isModOrAdmin() || $addon->isAuthorOrOwner(auth()->user()))
+                @if (!$addon->comments_disabled || auth()->user()?->isModOrAdmin() || $addon->isCollaborator(auth()->user()))
                     <div
                         x-ref="commentsTab"
                         x-show="selectedTab === 'comments'"
@@ -357,11 +356,11 @@
                             </p>
                         </li>
                     @endif
-                    @if ($addon->additionalAuthors->isNotEmpty())
+                    @if ($addon->collaborators->isNotEmpty())
                         <li class="px-4 py-4 last:pb-0 sm:px-0">
-                            <h3 class="font-bold">{{ __('Additional Authors') }}</h3>
+                            <h3 class="font-bold">{{ __('Collaborators') }}</h3>
                             <p class="truncate">
-                                @foreach ($addon->additionalAuthors->sortDesc() as $user)
+                                @foreach ($addon->collaborators->sortDesc() as $user)
                                     <a
                                         href="{{ $user->profile_url }}"
                                         class="underline hover:text-white"
@@ -476,5 +475,13 @@
             </div>
         </div>
     </div>
+
+    @if (Gate::allows('manage', [App\Models\CommentBan::class, $addon]))
+        <livewire:comments.ban-modal
+            wire:key="comment-ban-modal-addon-{{ $addon->id }}"
+            subject-type="addon"
+            :subject-id="$addon->id"
+        />
+    @endif
     @endif
 </div>

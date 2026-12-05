@@ -389,7 +389,7 @@ describe('show', function (): void {
     it('always includes additional_authors relationship', function (): void {
         $addon = ($this->createVisibleAddon)();
         $authors = User::factory()->count(2)->create();
-        $addon->additionalAuthors()->attach($authors);
+        $authors->each(fn (User $author) => $addon->addCollaborator($author));
 
         $response = $this->getJson(sprintf('/api/v0/addon/%d', $addon->id));
 

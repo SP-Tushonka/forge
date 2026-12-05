@@ -23,6 +23,10 @@ final class CommentObserver
     {
         $comment->updateRootId();
 
+        if (! $comment->isRoot()) {
+            Comment::refreshThreadVisibility((int) $comment->root_id);
+        }
+
         if ($comment->commentable_type === ModIssue::class) {
             resolve(HandleModIssueComment::class)->execute($comment);
         }
@@ -54,15 +58,23 @@ final class CommentObserver
      */
     public function updated(Comment $comment): void
     {
-        if ($comment->wasChanged('parent_id')) {
+        $parentChanged = $comment->wasChanged('parent_id');
+        $deletionChanged = $comment->wasChanged('deleted_at');
+        $spamChanged = $comment->wasChanged('spam_status');
+
+        if ($parentChanged) {
             $comment->updateRootId();
             $comment->updateChildRootIds();
+        }
+
+        if ($parentChanged || $deletionChanged) {
+            Comment::refreshThreadVisibility((int) ($comment->root_id ?? $comment->id));
         }
 
         // Clear cached gate permissions for this comment when it's updated
         CachedGate::clearForModel($comment);
 
-        if ($comment->wasChanged('spam_status')) {
+        if ($spamChanged || $deletionChanged) {
             $this->flushHomepageSections($comment);
         }
     }

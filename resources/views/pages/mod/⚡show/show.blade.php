@@ -14,7 +14,7 @@
         </h2>
         <div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
             @unless ($this->hidesIgnoredContent)
-            @unless ($mod->isAuthorOrOwner(auth()->user()))
+            @unless ($mod->isCollaborator(auth()->user()))
                 <livewire:mod-subscribe-button
                     :mod-id="$mod->id"
                     wire:key="mod-subscribe-{{ $mod->id }}"
@@ -55,9 +55,8 @@
                     @endif
                 @endif
             @endauth
-            @if (auth()->user()
-                    ?->can('viewActions', [App\Models\Mod::class, $mod]))
-                @if (auth()->user()?->hasMfaEnabled())
+            @if ($mod->collaboratorCan(auth()->user(), App\Enums\CollaboratorPermission::UploadVersions))
+                @can('create', [App\Models\ModVersion::class, $mod])
                     <flux:button
                         href="{{ route('mod.version.create', ['mod' => $mod->id]) }}"
                         size="sm"
@@ -73,7 +72,7 @@
                             >{{ __('Create Mod Version') }}</flux:button>
                         </div>
                     </flux:tooltip>
-                @endif
+                @endcan
             @endif
             @endunless
         </div>
@@ -123,7 +122,7 @@
             {{-- Main Mod Details Card --}}
             <div
                 class="relative rounded-xl bg-gray-950 p-4 text-center shadow-md shadow-gray-950 drop-shadow-2xl filter-none sm:p-6 sm:text-left">
-                @cachedCan('update', $mod)
+                @if (auth()->user()?->isModOrAdmin() || CachedGate::allows('viewActions', $mod))
                     <livewire:mod.action
                         wire:key="mod-action-show-{{ $mod->id }}"
                         :mod-id="$mod->id"
@@ -132,7 +131,7 @@
                         :mod-disabled="(bool) $mod->disabled"
                         :mod-published="(bool) $mod->published_at && $mod->published_at <= now()"
                     />
-                @endcachedCan
+                @endif
 
                 <livewire:ribbon.mod
                     wire:key="mod-ribbon-show-{{ $mod->id }}"
@@ -141,7 +140,7 @@
                     :published-at="$mod->published_at?->toISOString()"
                     :featured="$mod->featured"
                     :publicly-visible="$mod->publiclyVisibleWithoutQuery()"
-                    :can-see-warnings="auth()->user()?->isModOrAdmin() || $mod->isAuthorOrOwner(auth()->user())"
+                    :can-see-warnings="auth()->user()?->isModOrAdmin() || $mod->isCollaborator(auth()->user())"
                 />
 
                 <div class="flex flex-col gap-4 sm:flex-row sm:gap-6">
@@ -162,7 +161,7 @@
                         <div class="flex items-center justify-between space-x-3">
                             <h2 @class([
                                 'pb-1 sm:pb-2 text-3xl font-bold text-white',
-                                'sm:pr-12' => Gate::check('update', $mod),
+                                'sm:pr-12' => auth()->user()?->isModOrAdmin() || CachedGate::allows('viewActions', $mod),
                             ])>
                                 {{ $mod->name }}
                                 @if ($displayVersion)
@@ -316,7 +315,7 @@
                                 <flux:select.option value="dependents">{{ $dependentCount }}
                                     {{ __(Str::plural('Dependent', $dependentCount)) }}</flux:select.option>
                             @endif
-                            @if (!$mod->comments_disabled || auth()->user()?->isModOrAdmin() || $mod->isAuthorOrOwner(auth()->user()))
+                            @if (!$mod->comments_disabled || auth()->user()?->isModOrAdmin() || $mod->isCollaborator(auth()->user()))
                                 <flux:select.option value="comments">{{ $commentCount }}
                                     {{ __(Str::plural('Comment', $commentCount)) }}</flux:select.option>
                             @endif
@@ -353,7 +352,7 @@
                                     :count="$dependentCount"
                                 />
                             @endif
-                            @if (!$mod->comments_disabled || auth()->user()?->isModOrAdmin() || $mod->isAuthorOrOwner(auth()->user()))
+                            @if (!$mod->comments_disabled || auth()->user()?->isModOrAdmin() || $mod->isCollaborator(auth()->user()))
                                 <x-tab-button
                                     name="Comments"
                                     value="comments"
@@ -415,7 +414,7 @@
                 @endif
 
                 {{-- Comments --}}
-                @if (!$mod->comments_disabled || auth()->user()?->isModOrAdmin() || $mod->isAuthorOrOwner(auth()->user()))
+                @if (!$mod->comments_disabled || auth()->user()?->isModOrAdmin() || $mod->isCollaborator(auth()->user()))
                     <div
                         x-ref="commentsTab"
                         x-show="selectedTab === 'comments'"
@@ -629,11 +628,11 @@
                             @endif
                         </p>
                     </li>
-                    @if ($mod->additionalAuthors->isNotEmpty())
+                    @if ($mod->collaborators->isNotEmpty())
                         <li class="px-4 py-4 last:pb-0 sm:px-0">
-                            <h3 class="font-bold">{{ __('Additional Authors') }}</h3>
+                            <h3 class="font-bold">{{ __('Collaborators') }}</h3>
                             <p class="truncate [&>span:not(:last-child)]:after:content-[',_']">
-                                @foreach ($mod->additionalAuthors->sortDesc() as $user)
+                                @foreach ($mod->collaborators->sortDesc() as $user)
                                     <span><a
                                             href="{{ $user->profile_url }}"
                                             class="hover:text-white"
@@ -763,5 +762,13 @@
             />
         </div>
     </div>
+
+    @if (Gate::allows('manage', [App\Models\CommentBan::class, $mod]))
+        <livewire:comments.ban-modal
+            wire:key="comment-ban-modal-mod-{{ $mod->id }}"
+            subject-type="mod"
+            :subject-id="$mod->id"
+        />
+    @endif
     @endif
 </div>

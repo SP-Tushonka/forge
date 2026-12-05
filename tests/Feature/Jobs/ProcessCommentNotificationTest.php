@@ -176,3 +176,28 @@ describe('subscriber notifications', function (): void {
         Notification::assertSentTo($otherSubscriber, NewCommentNotification::class);
     });
 });
+
+describe('hidden chains', function (): void {
+    it('sends nothing for a reply posted into a hidden chain', function (): void {
+        $subscriber = User::factory()->create();
+        $writer = User::factory()->create();
+        $mod = Mod::factory()->create();
+        $mod->subscribeUser($subscriber);
+
+        $comment = fn (?Comment $parent, User $author): Comment => Comment::factory()->create([
+            'commentable_id' => $mod->id,
+            'commentable_type' => $mod::class,
+            'parent_id' => $parent?->id,
+            'user_id' => $author->id,
+        ]);
+        $a = $comment(null, User::factory()->create());
+        $b = $comment($a, $writer);
+        $c = $comment($b, $writer);
+        $b->update(['deleted_at' => now()]);
+        $d = $comment($c, User::factory()->moderator()->create());
+
+        new ProcessCommentNotification($d)->handle();
+
+        Notification::assertNothingSent();
+    });
+});

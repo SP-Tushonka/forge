@@ -244,8 +244,8 @@ describe('index', function (): void {
         $user2 = User::factory()->create();
 
         $mod = Mod::factory()->hasVersions(1, ['spt_version_constraint' => '3.8.0'])->create();
-        $mod->additionalAuthors()->attach($user1);
-        $mod->additionalAuthors()->attach($user2);
+        $mod->addCollaborator($user1);
+        $mod->addCollaborator($user2);
 
         $response = $this->getJson('/api/v0/mods');
 
@@ -866,7 +866,7 @@ describe('show', function (): void {
         SptVersion::factory()->state(['version' => '3.8.0'])->create();
         $authors = User::factory()->count(2)->create();
         $mod = Mod::factory()->hasVersions(1, ['spt_version_constraint' => '3.8.0'])->create();
-        $mod->additionalAuthors()->attach($authors);
+        $authors->each(fn (User $author) => $mod->addCollaborator($author));
 
         $response = $this->getJson(sprintf('/api/v0/mod/%s', $mod->id));
 

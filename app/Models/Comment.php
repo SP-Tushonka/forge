@@ -57,6 +57,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property CarbonImmutable|null $edited_at
  * @property CarbonImmutable|null $deleted_at
  * @property int|null $deleted_by
+ * @property bool $hidden_by_deletion
  * @property CarbonImmutable|null $pinned_at
  * @property int|null $pinned_by
  * @property CarbonImmutable|null $staff_moderated_at
@@ -102,6 +103,61 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
      * @var list<string>
      */
     protected $with = ['latestVersion'];
+
+    /**
+     * Recompute hidden_by_deletion for a whole thread: the top comment and every row whose root_id is $rootId.
+     *
+     * A comment is hidden when its parent is deleted or hidden itself. Writes go through the query builder so no
+     * model events fire and updated_at stays untouched. Locking the top comment first serialises concurrent recomputes
+     * of one thread, so none writes flags from a read made before another's delete or restore committed.
+     */
+    public static function refreshThreadVisibility(int $rootId): void
+    {
+        DB::transaction(function () use ($rootId): void {
+            DB::table('comments')->where('id', $rootId)->lockForUpdate()->first();
+
+            $rows = DB::table('comments')
+                ->where(fn ($query) => $query->where('id', $rootId)->orWhere('root_id', $rootId))
+                ->lockForUpdate()
+                ->get(['id', 'parent_id', 'deleted_at', 'hidden_by_deletion'])
+                ->keyBy('id');
+
+            $hidden = [];
+            $resolve = function (int $id) use (&$resolve, &$hidden, $rows, $rootId): bool {
+                if (array_key_exists($id, $hidden)) {
+                    return $hidden[$id];
+                }
+
+                $row = $rows[$id];
+                $parentId = $row->parent_id ?? ($id === $rootId ? null : $rootId);
+                $parent = $parentId === null ? null : $rows->get($parentId);
+
+                return $hidden[$id] = $parent !== null
+                    && ($parent->deleted_at !== null || $resolve((int) $parentId));
+            };
+
+            $hide = [];
+            $unhide = [];
+
+            foreach ($rows as $id => $row) {
+                $shouldHide = $resolve((int) $id);
+
+                if ($shouldHide && ! $row->hidden_by_deletion) {
+                    $hide[] = $id;
+                } elseif (! $shouldHide && $row->hidden_by_deletion) {
+                    $unhide[] = $id;
+                }
+            }
+
+            if ($hide !== []) {
+                DB::table('comments')->whereIn('id', $hide)->update(['hidden_by_deletion' => true]);
+            }
+
+            if ($unhide !== []) {
+                DB::table('comments')->whereIn('id', $unhide)->update(['hidden_by_deletion' => false]);
+            }
+        }, 3);
+    }
 
     /**
      * The relationship between a comment and it's user.
@@ -221,6 +277,53 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
     public function isDeleted(): bool
     {
         return $this->deleted_at !== null;
+    }
+
+    /**
+     * Check if this comment is deleted or sits below a deleted comment in its reply chain.
+     */
+    public function isHiddenFromPublic(): bool
+    {
+        return $this->isDeleted() || $this->hidden_by_deletion;
+    }
+
+    /**
+     * Every comment below this one in its reply chain, not including itself.
+     *
+     * A reply cannot use descendants(): that relation is keyed on root_id, which for a reply would pull in its
+     * siblings and cousins, so the parent_id chain is walked one generation at a time instead. That includes an orphan
+     * (a reply whose parent was hard deleted, leaving parent_id null but root_id set).
+     *
+     * @return list<int>
+     */
+    public function chainIds(): array
+    {
+        if ($this->root_id === null) {
+            /** @var list<int> $ids */
+            $ids = $this->descendants()->pluck('id')->all();
+
+            return $ids;
+        }
+
+        $allIds = [];
+        $frontier = [$this->id];
+
+        while (true) {
+            /** @var list<int> $childIds */
+            $childIds = self::query()
+                ->whereIn('parent_id', $frontier)
+                ->pluck('id')
+                ->all();
+
+            if ($childIds === []) {
+                break;
+            }
+
+            array_push($allIds, ...$childIds);
+            $frontier = $childIds;
+        }
+
+        return $allIds;
     }
 
     /**
@@ -571,16 +674,35 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
     }
 
     /**
-     * Scope a query to only include comments visible to a user.
+     * Scope a query to comments that are neither deleted nor below a deleted comment.
      *
      * @param  Builder<Comment>  $query
      */
     #[Scope]
-    protected function visibleToUser(Builder $query, ?User $user = null): void
+    protected function shownToPublic(Builder $query): void
+    {
+        $query->whereNull($query->qualifyColumn('deleted_at'))
+            ->where($query->qualifyColumn('hidden_by_deletion'), false);
+    }
+
+    /**
+     * Scope a query to only include comments visible to a user.
+     *
+     * The scope only knows the user, so a caller that knows the commentable passes $seesDeleted for the viewer who
+     * moderates its comments.
+     *
+     * @param  Builder<Comment>  $query
+     */
+    #[Scope]
+    protected function visibleToUser(Builder $query, ?User $user = null, bool $seesDeleted = false): void
     {
         // Moderators and admins see everything.
         if ($user instanceof User && $user->isModOrAdmin()) {
             return;
+        }
+
+        if (! $seesDeleted) {
+            $query->shownToPublic();
         }
 
         // Guests only see clean comments.
@@ -612,6 +734,7 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
             'edited_at' => 'datetime',
             'deleted_at' => 'datetime',
             'deleted_by' => 'integer',
+            'hidden_by_deletion' => 'boolean',
             'pinned_by' => 'integer',
             'pinned_at' => 'datetime',
             'staff_moderated_at' => 'datetime',
@@ -638,7 +761,8 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
      * Resolve the root_id of this comment by traversing the parent_id chain in a single query.
      *
      * Uses a recursive CTE instead of a while-loop to avoid N+1 queries
-     * for deeply nested comment threads.
+     * for deeply nested comment threads. When the topmost ancestor is an orphan (parent_id null, root_id set), its
+     * root_id is the real top comment.
      */
     private function resolveRootId(): ?int
     {
@@ -652,15 +776,15 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
 
         $result = DB::select(<<<'SQL'
             WITH RECURSIVE ancestors AS (
-                SELECT id, parent_id
+                SELECT id, parent_id, root_id
                 FROM comments
                 WHERE id = ?
                 UNION ALL
-                SELECT c.id, c.parent_id
+                SELECT c.id, c.parent_id, c.root_id
                 FROM comments c
                 INNER JOIN ancestors a ON a.parent_id = c.id
             )
-            SELECT id FROM ancestors WHERE parent_id IS NULL LIMIT 1
+            SELECT COALESCE(root_id, id) AS id FROM ancestors WHERE parent_id IS NULL LIMIT 1
             SQL, [$this->parent_id]);
 
         /** @var array<int, object{id: int}> $result */

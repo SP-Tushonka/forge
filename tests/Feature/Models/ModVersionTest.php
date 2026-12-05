@@ -390,7 +390,7 @@ describe('mod version downloads', function (): void {
             'slug' => 'unpublished-mod',
             'published_at' => null,
         ]);
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
 
         $modVersion = ModVersion::factory()->recycle($mod)->create([
             'spt_version_constraint' => $spt->version,

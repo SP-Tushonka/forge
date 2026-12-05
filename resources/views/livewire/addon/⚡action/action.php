@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\Addon;
+use App\Models\User;
 use App\Services\ModeratorChatService;
 use App\Traits\Livewire\ModerationActionMenu;
 use Flux\Flux;
@@ -99,20 +101,31 @@ new class extends Component
         return Addon::query()
             ->withoutGlobalScopes()
             ->select(['id', 'name', 'slug', 'description', 'disabled', 'published_at', 'owner_id', 'detached_at', 'mod_id'])
-            ->with(['owner:id,name', 'additionalAuthors:id'])
+            ->with(['owner:id,name', 'memberships.grants', 'mod', 'mod.memberships.grants'])
             ->findOrFail($this->addonId);
     }
 
     /**
-     * Determine if the moderation reason field should be shown.
-     * Only show for mod/admin users who are NOT an owner or additional author.
+     * Shared by every modal except attach and detach, so it follows the widest case: deleting, which is moderation for
+     * staff who aren't the owner. Staff on the team may see the field for an action that isn't logged as moderation.
      */
     #[Computed]
     public function showModerationReason(): bool
     {
         $user = Auth::user();
 
-        return $user && $user->isModOrAdmin() && ! $this->addon->isAuthorOrOwner($user);
+        return $user && $this->addon->staffModeration($user, null);
+    }
+
+    /**
+     * Attaching and detaching are judged on the parent mod, so their modals have a reason field of their own.
+     */
+    #[Computed]
+    public function showAttachModerationReason(): bool
+    {
+        $user = Auth::user();
+
+        return $user && $this->moderatesParentMod($user);
     }
 
     /**
@@ -140,11 +153,11 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $addon->staffModeration($user, null);
 
         $event = Track::eventSync(TrackingEventType::ADDON_DISABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($this->showModerationUserMessage) {
+        if ($isModerationAction && $this->showModerationUserMessage) {
             resolve(ModeratorChatService::class)->postActionEntry($event, $addon, $this->moderationUserMessage);
         }
 
@@ -177,11 +190,11 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $addon->staffModeration($user, null);
 
         $event = Track::eventSync(TrackingEventType::ADDON_ENABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($this->showModerationUserMessage) {
+        if ($isModerationAction && $this->showModerationUserMessage) {
             resolve(ModeratorChatService::class)->postActionEntry($event, $addon, $this->moderationUserMessage);
         }
 
@@ -214,7 +227,7 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $addon->staffModeration($user, CollaboratorPermission::EditDetails);
 
         Track::eventSync(TrackingEventType::ADDON_PUBLISH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
@@ -245,7 +258,7 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $addon->staffModeration($user, CollaboratorPermission::EditDetails);
 
         Track::eventSync(TrackingEventType::ADDON_UNPUBLISH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
@@ -270,6 +283,7 @@ new class extends Component
         $addon = $this->addon;
 
         $this->authorize('attach', $addon);
+        $this->validateAttachModerationReason();
 
         $addon->detached_at = null;
         $addon->detached_by_user_id = null;
@@ -280,7 +294,7 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $this->moderatesParentMod($user);
 
         Track::eventSync(TrackingEventType::ADDON_ATTACH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
@@ -302,6 +316,7 @@ new class extends Component
         $addon = $this->addon;
 
         $this->authorize('detach', $addon);
+        $this->validateAttachModerationReason();
 
         $addon->detached_at = now();
         $addon->detached_by_user_id = (int) auth()->id();
@@ -312,7 +327,7 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $addon->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $this->moderatesParentMod($user);
 
         Track::eventSync(TrackingEventType::ADDON_DETACH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
@@ -324,5 +339,20 @@ new class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->menuOpen = false;
+    }
+
+    private function validateAttachModerationReason(): void
+    {
+        if ($this->showAttachModerationReason) {
+            $this->validate(['moderationReason' => 'required|string|max:1000']);
+        }
+    }
+
+    /**
+     * Attaching and detaching are authorised on the parent mod, so moderation is judged there too.
+     */
+    private function moderatesParentMod(User $user): bool
+    {
+        return $this->addon->mod?->staffModeration($user, CollaboratorPermission::ManageAddons) ?? false;
     }
 };

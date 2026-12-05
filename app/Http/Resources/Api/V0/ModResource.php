@@ -162,7 +162,7 @@ final class ModResource extends JsonResource
         // Owner and additional_authors are serialized when the hydrating query builder loads authorship
         if ($this->hydratesAuthorship()) {
             $data['owner'] = $this->resource->owner ? new UserResource($this->resource->owner) : null;
-            $data['additional_authors'] = UserResource::collection($this->resource->additionalAuthors);
+            $data['additional_authors'] = UserResource::collection($this->resource->collaborators);
         }
 
         // Other relationships are only included when loaded

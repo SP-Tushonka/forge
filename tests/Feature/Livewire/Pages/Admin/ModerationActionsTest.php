@@ -224,7 +224,7 @@ it('paginates actions correctly', function (): void {
 
 it("links a row to each recipient's chat", function (): void {
     $mod = Mod::factory()->create();
-    $mod->additionalAuthors()->attach(User::factory()->create());
+    $mod->addCollaborator(User::factory()->create());
     $event = TrackingEvent::factory()->moderationAction()->create([
         'event_name' => TrackingEventType::MOD_DISABLE->value,
         'visitor_id' => $this->adminUser->id,

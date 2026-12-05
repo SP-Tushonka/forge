@@ -217,14 +217,13 @@
                                 <flux:error name="category" />
                             </flux:field>
 
-                            {{-- Author selection --}}
                             <div class="col-span-6">
                                 <livewire:form.user-select
                                     :selected-users="$authorIds"
                                     :max-users="10"
                                     :exclude-users="[auth()->user()->id]"
-                                    label="Additional Authors"
-                                    description="Add other users as co-authors of this mod. You are automatically listed as the owner and don't need to add yourself here."
+                                    label="Invite collaborators"
+                                    description="Each person you pick is invited as a maintainer once the mod is created, and joins the team when they accept. You can change what they can do on the Collaborators page."
                                     placeholder="Search for users by name or email..."
                                 />
                             </div>
@@ -400,7 +399,7 @@
                                         value="true"
                                         wire:model.live="issuesEnabled"
                                         label="Enable Issues"
-                                        description="Adds an Issues tab where users can report bugs and request features. You and your co-authors can triage, close and lock issues."
+                                        description="Adds an Issues tab where users can report bugs and request features. You and collaborators with Triage issues can triage and close issues."
                                     />
                                 </flux:checkbox.group>
 

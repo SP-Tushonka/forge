@@ -199,7 +199,7 @@ describe('Lazy Visibility Resolution', function (): void {
             ->test('ribbon.mod', [...getModRibbonProps($mod), 'canSeeWarnings' => false])
             ->assertDontSee('class="ribbon');
         $modQueries = collect(DB::getQueryLog())
-            ->filter(fn (array $query): bool => str_contains($query['query'], 'mods') || str_contains($query['query'], 'additional_authors'));
+            ->filter(fn (array $query): bool => str_contains($query['query'], 'mods') || str_contains($query['query'], 'collaborators'));
         DB::disableQueryLog();
 
         expect($modQueries)->toBeEmpty();
@@ -215,7 +215,7 @@ describe('Lazy Visibility Resolution', function (): void {
             ->assertSee('ribbon amber')
             ->assertSee('Unpublished');
         $modQueries = collect(DB::getQueryLog())
-            ->filter(fn (array $query): bool => str_contains($query['query'], 'mods') || str_contains($query['query'], 'additional_authors'));
+            ->filter(fn (array $query): bool => str_contains($query['query'], 'mods') || str_contains($query['query'], 'collaborators'));
         DB::disableQueryLog();
 
         expect($modQueries)->toBeEmpty();

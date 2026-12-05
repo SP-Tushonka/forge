@@ -50,5 +50,9 @@ final readonly class AddonObserver
             ->where('listable_type', Addon::class)
             ->where('listable_id', $addon->id)
             ->delete();
+
+        $addon->memberships()->delete();
+        $addon->collaboratorInvitations()->delete();
+        $addon->commentBans()->delete();
     }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
 use App\Models\ModIssue;
@@ -81,4 +82,65 @@ it('locks and deletes, and lets staff restore', function (): void {
         ->call('restoreIssue');
 
     expect($this->issue->fresh()?->trashed())->toBeFalse();
+});
+
+it('gates lock and delete buttons separately in the issue manage panel', function (): void {
+    $triager = User::factory()->create();
+    $this->mod->addCollaborator($triager, [CollaboratorPermission::TriageIssues]);
+
+    Livewire::actingAs($triager)
+        ->test('mod-issue.manage-panel', ['issueId' => $this->issue->id])
+        ->assertSeeHtml('data-test="issue-status-select"')
+        ->assertDontSeeHtml('data-test="issue-lock-toggle"')
+        ->assertDontSeeHtml('data-test="issue-delete"')
+        ->call('toggleLock')
+        ->assertForbidden();
+
+    expect($this->issue->fresh()?->isLocked())->toBeFalse();
+});
+
+it('lets a member holding only Lock issues lock without triaging', function (): void {
+    $locker = User::factory()->create();
+    $this->mod->addCollaborator($locker, [CollaboratorPermission::LockIssues]);
+
+    $panel = Livewire::actingAs($locker)
+        ->test('mod-issue.manage-panel', ['issueId' => $this->issue->id])
+        ->assertSeeHtml('data-test="issue-lock-toggle"')
+        ->assertDontSeeHtml('data-test="issue-status-select"')
+        ->assertDontSeeHtml('data-test="issue-delete"');
+
+    $panel->call('toggleLock');
+    expect($this->issue->fresh()?->isLocked())->toBeTrue();
+
+    $panel->set('status', ModIssueStatus::InProgress->value)
+        ->call('saveStatus')
+        ->assertForbidden();
+});
+
+it('shows a BanFromIssues-only member just the Ban reporter control', function (): void {
+    $banner = User::factory()->create();
+    $this->mod->addCollaborator($banner, [CollaboratorPermission::BanFromIssues]);
+
+    Livewire::actingAs($banner)
+        ->test('mod-issue.manage-panel', ['issueId' => $this->issue->id])
+        ->assertOk()
+        ->assertSeeHtml('data-test="issue-ban-reporter"')
+        ->assertDontSeeHtml('data-test="issue-status-select"')
+        ->assertDontSeeHtml('data-test="issue-lock-toggle"')
+        ->assertDontSeeHtml('data-test="issue-delete"')
+        ->assertDontSeeHtml('data-test="issue-manage-nothing"');
+});
+
+it('tells a BanFromIssues-only member when the reporter cannot be banned', function (): void {
+    $banner = User::factory()->create();
+    $reporter = User::factory()->create();
+    $this->mod->addCollaborator($banner, [CollaboratorPermission::BanFromIssues]);
+    $this->mod->addCollaborator($reporter, [CollaboratorPermission::PinComments]);
+    $issue = ModIssue::factory()->for($this->mod)->for($reporter)->create();
+
+    Livewire::actingAs($banner)
+        ->test('mod-issue.manage-panel', ['issueId' => $issue->id])
+        ->assertOk()
+        ->assertSeeHtml('data-test="issue-manage-nothing"')
+        ->assertDontSeeHtml('data-test="issue-ban-reporter"');
 });

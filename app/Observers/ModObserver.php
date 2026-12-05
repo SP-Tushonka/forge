@@ -81,6 +81,11 @@ final readonly class ModObserver
             ->where('listable_id', $mod->id)
             ->delete();
 
+        // The team is polymorphic, so the DB cannot cascade it; grants follow their membership by FK.
+        $mod->memberships()->delete();
+        $mod->collaboratorInvitations()->delete();
+        $mod->commentBans()->delete();
+
         // The mod_issues cascade would skip ModIssue's forceDeleting hook and orphan the issues' comments.
         ModIssue::withTrashed()->where('mod_id', $mod->id)->each(function (ModIssue $issue): void {
             $issue->forceDelete();

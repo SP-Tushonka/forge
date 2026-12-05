@@ -24,7 +24,7 @@ trait ModeratesModVersion
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $version->mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $version->mod->staffModeration($user, null);
 
         $chats = resolve(ModeratorChatService::class);
         $recipients = $isModerationAction ? $chats->recipientsFor($version) : collect();

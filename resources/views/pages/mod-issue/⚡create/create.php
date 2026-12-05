@@ -104,7 +104,7 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Versions the reporter can see, newest first. Managers may file against versions that are not public yet.
+     * Versions the reporter can see, newest first. Staff and the mod's team may file against versions that are not public yet.
      *
      * @return Collection<int, ModVersion>
      */
@@ -112,10 +112,10 @@ new #[Layout('layouts::base')] class extends Component
     public function affectedVersions(): Collection
     {
         $user = Auth::user();
-        $isManager = $user instanceof User && ($user->isModOrAdmin() || $this->mod->isAuthorOrOwner($user));
+        $isTeamOrStaff = $user instanceof User && ($user->isModOrAdmin() || $this->mod->isCollaborator($user));
 
         return $this->mod->versions()
-            ->unless($isManager, function (Builder $query): void {
+            ->unless($isTeamOrStaff, function (Builder $query): void {
                 $query->where(function (Builder $visible): void {
                     $visible->publiclyVisible()->orWhere(function (Builder $legacy): void {
                         $legacy->legacyPubliclyVisible();
@@ -136,7 +136,7 @@ new #[Layout('layouts::base')] class extends Component
 
         /** @var User $user */
         $user = Auth::user();
-        $rateLimited = ! $user->isModOrAdmin() && ! $this->mod->isAuthorOrOwner($user);
+        $rateLimited = ! $user->isModOrAdmin() && ! $this->mod->isCollaborator($user);
         $key = 'mod-issues:'.$user->id;
 
         if ($rateLimited && RateLimiter::tooManyAttempts($key, config()->integer('mod-issues.rate_limiting.max_attempts'))) {
