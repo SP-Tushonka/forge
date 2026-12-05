@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\SpamStatus;
 use App\Enums\TrackingEventType;
+use App\Facades\CachedGate;
 use App\Jobs\CheckCommentForSpam;
 use App\Jobs\TranslateComment;
 use App\Models\Addon;
 use App\Models\Comment;
+use App\Models\CommentBan;
 use App\Models\CommentVersion;
 use App\Models\Emoji;
 use App\Models\License;
@@ -23,6 +26,7 @@ use App\Models\User;
 use App\Models\UserRole;
 use App\Services\CommentSpamService;
 use App\Support\DataTransferObjects\CommentTranslationResult;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Queue;
@@ -65,7 +69,7 @@ dataset('ownContentCommenters', [
     'mod co-author' => function (): array {
         $mod = Mod::factory()->create();
         $coAuthor = User::factory()->create();
-        $mod->additionalAuthors()->attach($coAuthor);
+        $mod->addCollaborator($coAuthor);
 
         return [$mod, $coAuthor];
     },
@@ -1775,42 +1779,22 @@ describe('Deletion', function (): void {
     });
 
     describe('deleted comment display', function (): void {
-        it('shows deleted placeholder instead of comment content', function (): void {
-            $user = User::factory()->create();
-            $mod = createPublishedMod();
-
-            Comment::factory()->create([
-                'commentable_type' => Mod::class,
-                'commentable_id' => $mod->id,
-                'user_id' => $user->id,
-                'body' => 'This is my comment',
-                'deleted_at' => now()->subMinutes(5),
-            ]);
-
-            Livewire::test('comment-component', ['commentable' => $mod])
-                ->assertSee('[deleted at')
-                ->assertDontSee('This is my comment');
-        });
-
         it('hides action buttons for deleted comments', function (): void {
-            $user = User::factory()->create();
             $mod = createPublishedMod();
 
             $comment = Comment::factory()->create([
                 'commentable_type' => Mod::class,
                 'commentable_id' => $mod->id,
-                'user_id' => $user->id,
+                'user_id' => User::factory()->create()->id,
                 'body' => 'This is my comment',
                 'deleted_at' => now(),
             ]);
 
-            $this->actingAs($user);
+            // The mod's owner still sees the deleted comment, and could reply to it if it weren't deleted
+            $this->actingAs($mod->owner);
 
-            $response = Livewire::test('comment-component', ['commentable' => $mod]);
-
-            // Check that the specific action buttons are not present for deleted comments
-            $response->assertDontSee('wire:click="toggleEditForm('.$comment->id.')"', false)
-                ->assertDontSee('wire:click="deleteComment('.$comment->id.')"', false)
+            Livewire::test('comment-component', ['commentable' => $mod])
+                ->assertSee('[deleted at')
                 ->assertDontSee('wire:click="toggleReplyForm('.$comment->id.')"', false);
         });
 
@@ -1934,7 +1918,7 @@ describe('Deletion', function (): void {
             $this->actingAs($regularUser);
 
             Livewire::test('comment-component', ['commentable' => $mod])
-                ->assertSee('[deleted at')
+                ->assertDontSee('[deleted at')
                 ->assertDontSee('This comment should not be visible to regular users')
                 ->assertDontSee('Comment was deleted on');
         });
@@ -1952,7 +1936,7 @@ describe('Deletion', function (): void {
             ]);
 
             Livewire::test('comment-component', ['commentable' => $mod])
-                ->assertSee('[deleted at')
+                ->assertDontSee('[deleted at')
                 ->assertDontSee('This comment should not be visible to guests')
                 ->assertDontSee('Comment was deleted on');
         });
@@ -1992,7 +1976,7 @@ describe('Deletion', function (): void {
             $modAuthor = User::factory()->create();
             $commenter = User::factory()->create();
             $mod = createPublishedMod();
-            $mod->additionalAuthors()->attach($modAuthor);
+            $mod->addCollaborator($modAuthor);
 
             $comment = Comment::factory()->create([
                 'commentable_type' => Mod::class,
@@ -2011,6 +1995,48 @@ describe('Deletion', function (): void {
 
             $comment->refresh();
             expect($comment->isDeleted())->toBeTrue();
+        });
+
+        it('allows an addon collaborator holding Soft-delete & restore comments to soft delete comments', function (): void {
+            $member = User::factory()->create();
+            $addon = Addon::factory()->create();
+            $addon->addCollaborator($member, [CollaboratorPermission::ModerateComments]);
+
+            $comment = Comment::factory()->create([
+                'commentable_type' => Addon::class,
+                'commentable_id' => $addon->id,
+                'user_id' => User::factory()->create()->id,
+            ]);
+
+            $this->actingAs($member);
+
+            Livewire::test('comment-component', ['commentable' => $addon])
+                ->call('confirmModOwnerSoftDeleteComment', $comment->id)
+                ->assertSet('showModOwnerSoftDeleteModal', true)
+                ->call('modOwnerSoftDeleteComment')
+                ->assertSuccessful();
+
+            expect($comment->refresh()->isDeleted())->toBeTrue();
+        });
+
+        it('prevents a collaborator without Soft-delete & restore comments from soft deleting comments', function (): void {
+            $member = User::factory()->create();
+            $mod = createPublishedMod();
+            $mod->addCollaborator($member, [CollaboratorPermission::PinComments]);
+
+            $comment = Comment::factory()->create([
+                'commentable_type' => Mod::class,
+                'commentable_id' => $mod->id,
+                'user_id' => User::factory()->create()->id,
+            ]);
+
+            $this->actingAs($member);
+
+            Livewire::test('comment-component', ['commentable' => $mod])
+                ->call('confirmModOwnerSoftDeleteComment', $comment->id)
+                ->assertForbidden();
+
+            expect($comment->refresh()->isDeleted())->toBeFalse();
         });
 
         it('prevents mod owners from soft deleting comments on other mods', function (): void {
@@ -2353,7 +2379,7 @@ describe('Deletion', function (): void {
             $modAuthor = User::factory()->create();
             $commenter = User::factory()->create();
             $mod = createPublishedMod();
-            $mod->additionalAuthors()->attach($modAuthor);
+            $mod->addCollaborator($modAuthor);
 
             $comment = Comment::factory()->create([
                 'commentable_type' => Mod::class,
@@ -4653,7 +4679,7 @@ describe('Disabled', function (): void {
 
         it('allows mod authors to view comments when comments are disabled', function (): void {
             $author = User::factory()->create();
-            $this->mod->additionalAuthors()->attach($author);
+            $this->mod->addCollaborator($author);
             $this->mod->update(['comments_disabled' => true]);
             $this->comment->refresh();
 
@@ -4857,7 +4883,7 @@ describe('Disabled', function (): void {
 
         it('shows comments tab for mod authors when comments are disabled', function (): void {
             $author = User::factory()->create();
-            $this->mod->additionalAuthors()->attach($author);
+            $this->mod->addCollaborator($author);
             $this->mod->update(['comments_disabled' => true]);
             $this->actingAs($author);
 
@@ -4895,12 +4921,12 @@ describe('Disabled', function (): void {
                 ->test('pages::mod.show', ['modId' => $this->mod->id, 'slug' => $this->mod->slug])
                 ->assertSee('Comments have been disabled for this mod')
                 ->assertSee('not visible to normal users')
-                ->assertSee('mod owner or author');
+                ->assertSee('As the mod owner, you can still view and manage all comments.');
         });
 
         it('shows author notice when comments are disabled and user is mod author', function (): void {
             $author = User::factory()->create();
-            $this->mod->additionalAuthors()->attach($author);
+            $this->mod->addCollaborator($author);
             $this->mod->update(['comments_disabled' => true]);
             $this->actingAs($author);
 
@@ -4908,7 +4934,7 @@ describe('Disabled', function (): void {
                 ->test('pages::mod.show', ['modId' => $this->mod->id, 'slug' => $this->mod->slug])
                 ->assertSee('Comments have been disabled for this mod')
                 ->assertSee('not visible to normal users')
-                ->assertSee('mod owner or author');
+                ->assertSee('As a collaborator you can still view them; moderating them needs the comment permissions.');
         });
 
         it('hides comments for guests when comments are disabled', function (): void {
@@ -4953,7 +4979,7 @@ describe('Disabled', function (): void {
 
         it('hides comment creation form for mod authors when comments are disabled', function (): void {
             $author = User::factory()->create();
-            $this->mod->additionalAuthors()->attach($author);
+            $this->mod->addCollaborator($author);
             $this->mod->update(['comments_disabled' => true]);
             $this->actingAs($author);
 
@@ -5170,7 +5196,7 @@ describe('update request warning', function (): void {
         'addon co-author' => function (): array {
             $addon = Addon::factory()->create();
             $coAuthor = User::factory()->create();
-            $addon->additionalAuthors()->attach($coAuthor);
+            $addon->addCollaborator($coAuthor);
 
             return [$addon, $coAuthor];
         },
@@ -5242,4 +5268,101 @@ describe('mandatory moderation reason', function (): void {
         ['confirmHardDeleteComment', 'hardDeleteComment'],
         ['confirmRestoreComment', 'restoreComment'],
     ]);
+});
+
+describe('comment bans', function (): void {
+    it('shows the ban item only to those who can ban', function (): void {
+        $mod = createPublishedMod();
+        $holder = User::factory()->create();
+        $mod->addCollaborator($holder, [CollaboratorPermission::BanFromComments]);
+        $pinner = User::factory()->create();
+        $mod->addCollaborator($pinner, [CollaboratorPermission::PinComments]);
+        $teammate = User::factory()->create();
+        $mod->addCollaborator($teammate, []);
+
+        $strangerComment = Comment::factory()->for($mod, 'commentable')->create();
+        $teamComment = Comment::factory()->for($mod, 'commentable')->create(['user_id' => $teammate->id]);
+
+        Livewire::actingAs($holder)
+            ->test('comment-component', ['commentable' => $mod])
+            ->assertSeeHtml('data-test="ban-from-commenting-'.$strangerComment->id.'"')
+            ->assertDontSeeHtml('data-test="ban-from-commenting-'.$teamComment->id.'"');
+
+        Livewire::actingAs($pinner)
+            ->test('comment-component', ['commentable' => $mod])
+            ->assertSeeHtml('data-test="comment-actions-'.$strangerComment->id.'"')
+            ->assertDontSeeHtml('data-test="ban-from-commenting-'.$strangerComment->id.'"');
+    });
+
+    it('drops the ban item once the author is banned', function (): void {
+        $mod = createPublishedMod();
+        $comment = Comment::factory()->for($mod, 'commentable')->create();
+
+        $component = Livewire::actingAs($mod->owner)
+            ->test('comment-component', ['commentable' => $mod])
+            ->assertSeeHtml('data-test="ban-from-commenting-'.$comment->id.'"');
+
+        CommentBan::factory()->for($mod, 'bannable')->create(['user_id' => $comment->user_id]);
+
+        // The gate cache lives for one request, but the test reuses the app between requests
+        CachedGate::clearCache();
+
+        $component->dispatch('comment-ban-updated')
+            ->assertDontSeeHtml('data-test="ban-from-commenting-'.$comment->id.'"');
+    });
+
+    it('shows the banned notice in place of the comment box, ending in the viewer\'s timezone', function (): void {
+        $mod = createPublishedMod();
+        $banned = User::factory()->create(['timezone' => 'Pacific/Auckland']);
+        CommentBan::factory()->for($mod, 'bannable')->create([
+            'user_id' => $banned->id,
+            'expires_at' => CarbonImmutable::parse('2030-01-10 12:00:00', 'UTC'),
+        ]);
+
+        Livewire::actingAs($banned)
+            ->test('comment-component', ['commentable' => $mod])
+            ->assertDontSeeHtml('data-test="new-comment-body"')
+            ->assertSeeHtml('data-test="comment-banned-notice"')
+            ->assertSee("You can't comment on this mod. Your ban ends on Fri, Jan 11, 2030.");
+    });
+
+    it('shows a permanent ban on an addon without an end date', function (): void {
+        $addon = Addon::factory()->create();
+        $banned = User::factory()->create();
+        CommentBan::factory()->for($addon, 'bannable')->create(['user_id' => $banned->id]);
+
+        Livewire::actingAs($banned)
+            ->test('comment-component', ['commentable' => $addon])
+            ->assertSeeHtml('data-test="comment-banned-notice"')
+            ->assertSee("You can't comment on this addon.")
+            ->assertDontSee('Your ban ends on');
+    });
+
+    it('does not invite a banned viewer to be the first to comment', function (): void {
+        $mod = createPublishedMod();
+        $banned = User::factory()->create();
+        CommentBan::factory()->for($mod, 'bannable')->create(['user_id' => $banned->id]);
+
+        Livewire::actingAs($banned)
+            ->test('comment-component', ['commentable' => $mod])
+            ->assertSee('No comments yet')
+            ->assertDontSee('Be the first to share');
+
+        CachedGate::clearCache();
+
+        Livewire::actingAs(User::factory()->create())
+            ->test('comment-component', ['commentable' => $mod])
+            ->assertSee('Be the first to share');
+    });
+
+    it('keeps the verify-email prompt ahead of the banned notice', function (): void {
+        $mod = createPublishedMod();
+        $banned = User::factory()->unverified()->create();
+        CommentBan::factory()->for($mod, 'bannable')->create(['user_id' => $banned->id]);
+
+        Livewire::actingAs($banned)
+            ->test('comment-component', ['commentable' => $mod])
+            ->assertSee('Email Verification Required')
+            ->assertDontSeeHtml('data-test="comment-banned-notice"');
+    });
 });

@@ -6,6 +6,7 @@ use App\Models\Addon;
 use App\Models\User;
 use App\Traits\Livewire\ModeratesAddon;
 use App\Traits\Livewire\ProvidesReactionSummary;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Lazy;
@@ -49,10 +50,12 @@ new #[Lazy] class extends Component
     public function addons(): LengthAwarePaginator
     {
         $query = $this->user->visibleAddonsFor(auth()->user())
-            ->with(['owner', 'additionalAuthors', 'latestVersion', 'mod:id,name,slug', 'mod.latestVersion:id,mod_id,version_major,version_minor,version_patch', 'versions.compatibleModVersions'])
+            ->with(['owner', 'collaborators', 'latestVersion', 'mod:id,name,slug,owner_id', 'mod.latestVersion:id,mod_id,version_major,version_minor,version_patch', 'versions.compatibleModVersions'])
+            // The action cog checks the parent mod's team on every card, for signed-in viewers only.
+            ->when(auth()->check(), fn (Builder $query): Builder => $query->with('mod.memberships.grants'))
             ->orderBy('addons.downloads', 'desc');
 
-        // Total with addons.id so the LEFT JOIN against additional_authors doesn't inflate the paginator total.
+        // Total with addons.id so the LEFT JOIN against collaborators doesn't inflate the paginator total.
         $total = $query->toBase()->getCountForPagination(['addons.id']);
 
         $paginator = $query->paginate(perPage: 10, pageName: 'addonPage', total: $total);

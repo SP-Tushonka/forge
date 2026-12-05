@@ -9,8 +9,8 @@
         </div>
     </x-slot>
 
-    <div class="px-6 lg:px-8">
-        <div class="space-y-6">
+    <div class="max-w-page mx-auto px-6 lg:px-8">
+        <div class="space-y-4">
             {{-- Actions Bar --}}
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex flex-wrap gap-2">

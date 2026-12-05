@@ -27,8 +27,8 @@
         </div>
     </x-slot>
 
-    <div class="px-6 py-6 lg:px-8">
-        <div class="space-y-6">
+    <div class="max-w-page mx-auto px-6 py-6 sm:pt-0 lg:px-8">
+        <div class="space-y-4">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 @foreach ([['Active watches', $this->stats['active']], ['Unreviewed matches', $this->stats['unreviewed']], ['Matches in the last 7 days', $this->stats['recent']]] as [$label, $value])
                     <div class="rounded-lg border border-gray-700 bg-gray-900 p-4 shadow-sm">

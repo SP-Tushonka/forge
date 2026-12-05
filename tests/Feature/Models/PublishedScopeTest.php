@@ -84,7 +84,7 @@ describe('PublishedScope', function (): void {
             $mod = Mod::factory()->create([
                 'published_at' => null,
             ]);
-            $mod->additionalAuthors()->attach($this->author->id);
+            $mod->addCollaborator($this->author);
 
             $this->actingAs($this->author);
             $results = Mod::query()->get();
@@ -163,7 +163,7 @@ describe('PublishedScope', function (): void {
 
         it('allows mod authors to see versions of mods they authored', function (): void {
             $mod = Mod::factory()->create(['published_at' => Date::now()->subDay()]);
-            $mod->additionalAuthors()->attach($this->author->id);
+            $mod->addCollaborator($this->author);
             $unpublishedVersion = ModVersion::factory()->create([
                 'mod_id' => $mod->id,
                 'published_at' => null,
@@ -242,7 +242,7 @@ describe('PublishedScope', function (): void {
             $addon = Addon::factory()->create([
                 'published_at' => null,
             ]);
-            $addon->additionalAuthors()->attach($this->author->id);
+            $addon->addCollaborator($this->author);
 
             $this->actingAs($this->author);
             $results = Addon::query()->get();
@@ -321,7 +321,7 @@ describe('PublishedScope', function (): void {
 
         it('allows addon authors to see versions of addons they authored', function (): void {
             $addon = Addon::factory()->create(['published_at' => Date::now()->subDay()]);
-            $addon->additionalAuthors()->attach($this->author->id);
+            $addon->addCollaborator($this->author);
             $unpublishedVersion = AddonVersion::factory()->create([
                 'addon_id' => $addon->id,
                 'published_at' => null,

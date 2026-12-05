@@ -78,7 +78,9 @@ new #[Lazy] class extends Component
             ->with('user')
             ->withCount([
                 'comments' => function (Builder $query): void {
-                    $query->where('spam_status', SpamStatus::CLEAN->value)->whereNull('deleted_at');
+                    $query->where('spam_status', SpamStatus::CLEAN->value)
+                        ->whereNull('deleted_at')
+                        ->where('hidden_by_deletion', false);
                 },
                 'reactions',
             ])

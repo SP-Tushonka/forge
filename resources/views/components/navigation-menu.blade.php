@@ -17,7 +17,7 @@
         <div class="absolute right-0 top-1/3 h-16 w-px bg-gray-600/20"></div>
         <div class="absolute inset-0 shadow-inner shadow-black/60"></div>
     </div>
-    <div class="relative z-10 mx-auto max-w-7xl px-2 sm:px-4 lg:px-8">
+    <div class="max-w-page relative z-10 mx-auto px-2 sm:px-4 lg:px-8">
         <div class="relative flex h-16 items-center justify-between">
             <div class="flex items-center px-2 lg:px-0">
                 <div class="shrink-0">

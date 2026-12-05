@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\Report;
 use App\Models\User;
 use App\Services\ModeratorChatService;
+use Flux\Flux;
 use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Collection;
@@ -154,6 +155,30 @@ new #[Layout('layouts::base')] #[Title('Moderator Chats - The Forge')] class ext
         unset($this->thread, $this->needsJoinWarning, $this->chats);
 
         $this->dispatch('moderator-chat-sent');
+    }
+
+    /**
+     * Clears Waiting for all staff. Only the message the viewer was looking at is dismissed, so a reply that arrived
+     * since then stays waiting.
+     */
+    public function markViewed(int $messageId): void
+    {
+        $conversation = $this->selected;
+
+        if ($conversation instanceof Conversation && $conversation->isWaitingOnStaff($this->moderatorId)) {
+            $dismissed = Conversation::query()
+                ->whereKey($conversation->id)
+                ->where('last_message_id', $messageId)
+                ->update(['waiting_dismissed_message_id' => $messageId]);
+
+            if ($dismissed === 0) {
+                Flux::toast(text: __('A new message arrived. Read it before marking the chat viewed.'), variant: 'warning');
+            } else {
+                $this->dispatch('moderator-chat-waiting-changed');
+            }
+        }
+
+        unset($this->selected, $this->chats);
     }
 
     #[Renderless]

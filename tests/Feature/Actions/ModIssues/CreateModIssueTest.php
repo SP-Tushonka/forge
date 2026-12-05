@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\ModIssues\CreateModIssue;
+use App\Enums\CollaboratorPermission;
 use App\Enums\IssueNotificationLevel;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
@@ -17,7 +18,7 @@ beforeEach(function (): void {
 
     $this->mod = modWithIssues();
     $this->author = User::factory()->create();
-    $this->mod->additionalAuthors()->attach($this->author);
+    $this->mod->addCollaborator($this->author);
     $this->reporter = User::factory()->create();
     $this->versionId = $this->mod->versions()->value('id');
 });
@@ -65,7 +66,7 @@ it('keeps the affected version for bugs and drops it for feature requests', func
         ->and(openIssue($this, ModIssueType::Feature)->affected_mod_version_id)->toBeNull();
 });
 
-it('subscribes the reporter and managers, and notifies the managers', function (): void {
+it('subscribes the reporter and triagers, and notifies the triagers', function (): void {
     $issue = openIssue($this);
 
     expect($issue->isUserSubscribed($this->reporter))->toBeTrue()
@@ -76,6 +77,24 @@ it('subscribes the reporter and managers, and notifies the managers', function (
     Notification::assertNotSentTo($this->reporter, NewModIssueNotification::class);
 });
 
+it('notifies and subscribes only the owner and TriageIssues holders on a new issue', function (): void {
+    $lua = User::factory()->create();
+    $mira = User::factory()->create();
+    $this->mod->addCollaborator($lua, [CollaboratorPermission::TriageIssues]);
+    $this->mod->addCollaborator($mira, array_values(array_filter(
+        CollaboratorPermission::applicableTo($this->mod),
+        fn (CollaboratorPermission $permission): bool => $permission !== CollaboratorPermission::TriageIssues,
+    )));
+
+    $issue = openIssue($this);
+
+    expect($issue->isUserSubscribed($lua))->toBeTrue()
+        ->and($issue->isUserSubscribed($mira))->toBeFalse();
+
+    Notification::assertSentTo([$this->mod->owner, $lua], NewModIssueNotification::class);
+    Notification::assertNotSentTo($mira, NewModIssueNotification::class);
+});
+
 it('refuses a type the mod does not accept', function (): void {
     $this->mod->update(['disabled_issue_types' => [ModIssueType::Question->value]]);
 
@@ -83,7 +102,7 @@ it('refuses a type the mod does not accept', function (): void {
         ->toThrow(Illuminate\Validation\ValidationException::class);
 });
 
-it('leaves out managers who muted the mod or switched issue notifications off', function (): void {
+it('leaves out triagers who muted the mod or switched issue notifications off', function (): void {
     $this->author->mute($this->mod);
     $this->mod->owner->update(['issue_notifications' => IssueNotificationLevel::Off]);
 

@@ -96,7 +96,7 @@ function seedUserShowMods(User $owner, User $additionalAuthor, User $otherOwner)
         'published_at' => now()->subDay(),
     ]);
 
-    // H: public mod owned by the profile, with TWO additional authors. The LEFT JOIN against additional_authors emits
+    // H: public mod owned by the profile, with TWO additional authors. The LEFT JOIN against collaborators emits
     // 2 rows for this mod; a COUNT(*) without DISTINCT inflates the tab number.
     $modH = Mod::factory()->for($owner, 'owner')->create([
         'name' => 'Mod H Public Multi-Author',
@@ -107,10 +107,8 @@ function seedUserShowMods(User $owner, User $additionalAuthor, User $otherOwner)
         'disabled' => false,
         'published_at' => now()->subDay(),
     ]);
-    $modH->additionalAuthors()->attach([
-        $additionalAuthor->id,
-        User::factory()->create()->id,
-    ]);
+    $modH->addCollaborator($additionalAuthor);
+    $modH->addCollaborator(User::factory()->create());
 
     // I: public mod owned by another user, with the profile owner attached as an additional author. Should appear on
     // the profile owner's page.
@@ -123,7 +121,7 @@ function seedUserShowMods(User $owner, User $additionalAuthor, User $otherOwner)
         'disabled' => false,
         'published_at' => now()->subDay(),
     ]);
-    $modI->additionalAuthors()->attach($owner);
+    $modI->addCollaborator($owner);
 }
 
 /**
@@ -179,10 +177,8 @@ function seedUserShowAddons(User $owner, User $additionalAuthor, User $otherOwne
         'disabled' => false,
     ]);
     AddonVersion::factory()->recycle($addonE)->create();
-    $addonE->additionalAuthors()->attach([
-        $additionalAuthor->id,
-        User::factory()->create()->id,
-    ]);
+    $addonE->addCollaborator($additionalAuthor);
+    $addonE->addCollaborator(User::factory()->create());
 
     // F: published, owned by another user, owner is additional author.
     $otherMod = Mod::factory()->for($otherOwner, 'owner')->create([
@@ -194,7 +190,7 @@ function seedUserShowAddons(User $owner, User $additionalAuthor, User $otherOwne
         'disabled' => false,
     ]);
     AddonVersion::factory()->recycle($addonF)->create();
-    $addonF->additionalAuthors()->attach($owner);
+    $addonF->addCollaborator($owner);
 }
 
 describe('profile page access', function (): void {
@@ -270,7 +266,7 @@ describe('mods tab', function (): void {
 
         SptVersion::factory()->create(['version' => '1.0.0']);
         $mod = Mod::factory()->for($owner, 'owner')->create();
-        $mod->additionalAuthors()->attach($profileUser);
+        $mod->addCollaborator($profileUser);
 
         ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '1.0.0']);
 
@@ -399,7 +395,7 @@ describe('mods tab', function (): void {
 
             SptVersion::factory()->create(['version' => '1.0.0']);
             $mod = Mod::factory()->disabled()->for($owner, 'owner')->create();
-            $mod->additionalAuthors()->attach($author);
+            $mod->addCollaborator($author);
             ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '1.0.0']);
 
             $response = $this->actingAs($author)
@@ -478,7 +474,7 @@ describe('addons tab', function (): void {
                 'published_at' => now()->subDay(),
             ]);
 
-        $addon->additionalAuthors()->attach($profileUser);
+        $addon->addCollaborator($profileUser);
 
         AddonVersion::factory()->for($addon)->create([
             'mod_version_constraint' => '1.0.0',
@@ -571,7 +567,7 @@ describe('addons tab', function (): void {
                     'published_at' => now()->subDay(),
                 ]);
 
-            $addon->additionalAuthors()->attach($author);
+            $addon->addCollaborator($author);
 
             AddonVersion::factory()->for($addon)->create([
                 'mod_version_constraint' => '1.0.0',
@@ -693,7 +689,7 @@ describe('addons tab', function (): void {
                     'published_at' => null,
                 ]);
 
-            $addon->additionalAuthors()->attach($author);
+            $addon->addCollaborator($author);
 
             AddonVersion::factory()->for($addon)->create([
                 'mod_version_constraint' => '1.0.0',
@@ -1100,9 +1096,10 @@ describe('mods tab sorting', function (): void {
         };
 
         $versioned($this->owner, 'Owned Oldest', 30);
-        $versioned($this->owner, 'Owned Multi Author', 1)
-            ->additionalAuthors()->attach([User::factory()->create()->id, User::factory()->create()->id]);
-        $versioned($otherOwner, 'Co-authored Middle', 10)->additionalAuthors()->attach($this->owner);
+        $multiAuthor = $versioned($this->owner, 'Owned Multi Author', 1);
+        $multiAuthor->addCollaborator(User::factory()->create());
+        $multiAuthor->addCollaborator(User::factory()->create());
+        $versioned($otherOwner, 'Co-authored Middle', 10)->addCollaborator($this->owner);
 
         $tab = ($this->openTab)()->set('order', 'updated');
 

@@ -8,7 +8,7 @@
 </x-slot>
 
 <div>
-    <div class="mx-auto max-w-7xl py-10 sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto py-6 sm:px-6 sm:pt-0 lg:px-8">
         <div class="md:grid md:grid-cols-3 md:gap-6">
             <div class="flex justify-between md:col-span-1">
                 <div class="px-4 sm:px-0">

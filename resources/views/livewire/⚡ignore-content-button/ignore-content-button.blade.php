@@ -51,8 +51,8 @@
                                 />
                                 <flux:radio
                                     value="coauthored"
-                                    label="{{ __('Owned and co-authored') }}"
-                                    description="{{ __('Also hide mods and addons they co-author with others.') }}"
+                                    label="{{ __('Owned and collaborated on') }}"
+                                    description="{{ __('Also hide mods and addons they collaborate on with others.') }}"
                                 />
                             </flux:radio.group>
                         </div>

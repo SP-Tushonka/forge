@@ -17,7 +17,7 @@ it('lists ignored users with their scope and stops ignoring one', function (): v
         ->assertSee('Owned Person')
         ->assertSee('Owned only')
         ->assertSee('Wide Person')
-        ->assertSee('Owned and co-authored')
+        ->assertSee('Owned and collaborated on')
         ->call('stopIgnoring', $owned->id)
         ->assertDontSee('Owned Person');
 

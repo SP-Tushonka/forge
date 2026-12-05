@@ -15,6 +15,8 @@ use App\Models\Scopes\PublishedScope;
 use App\Observers\AddonObserver;
 use App\Support\Api\V0\PublicViewpoint;
 use App\Support\IgnoredContent;
+use App\Traits\HasCollaborators;
+use App\Traits\HasCommentBans;
 use App\Traits\HasComments;
 use App\Traits\HasReactions;
 use App\Traits\HasReports;
@@ -34,7 +36,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -74,7 +75,9 @@ use Stevebauman\Purify\Facades\Purify;
  * @property-read User|null $owner
  * @property-read User|null $detachedBy
  * @property-read License|null $license
- * @property-read Collection<int, User> $additionalAuthors
+ * @property-read Collection<int, User> $collaborators
+ * @property-read Collection<int, Collaborator> $memberships
+ * @property-read Collection<int, CollaboratorInvitation> $collaboratorInvitations
  * @property-read Collection<int, AddonVersion> $versions
  * @property-read Collection<int, SourceCodeLink> $sourceCodeLinks
  * @property-read Collection<int, AddonEndorsement> $endorsements
@@ -89,6 +92,9 @@ use Stevebauman\Purify\Facades\Purify;
 ])]
 final class Addon extends Model implements Commentable, Reactable, Reportable, Trackable, VersionedCommentable
 {
+    use HasCollaborators;
+    use HasCommentBans;
+
     /** @use HasComments<self> */
     use HasComments;
 
@@ -141,17 +147,6 @@ final class Addon extends Model implements Commentable, Reactable, Reportable, T
     public function detachedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'detached_by_user_id');
-    }
-
-    /**
-     * The relationship between an addon and its additional authors (Users).
-     *
-     * @return MorphToMany<User, $this>
-     */
-    public function additionalAuthors(): MorphToMany
-    {
-        return $this->morphToMany(User::class, 'authorable', 'additional_authors')
-            ->withTimestamps();
     }
 
     /**
@@ -225,19 +220,6 @@ final class Addon extends Model implements Commentable, Reactable, Reportable, T
     public function isDetached(): bool
     {
         return $this->detached_at !== null;
-    }
-
-    /**
-     * Check if user is author or owner of this addon.
-     */
-    public function isAuthorOrOwner(?User $user): bool
-    {
-        if (! $user instanceof User) {
-            return false;
-        }
-
-        return $this->owner_id === $user->id ||
-               $this->additionalAuthors()->where('user_id', $user->id)->exists();
     }
 
     /**

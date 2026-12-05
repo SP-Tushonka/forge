@@ -37,7 +37,7 @@ it('bans a member from the mod issues for a set time', function (): void {
 
 it('refuses to ban a co-author', function (): void {
     $author = User::factory()->create();
-    $this->mod->additionalAuthors()->attach($author);
+    $this->mod->addCollaborator($author);
 
     Livewire::actingAs($this->owner)
         ->test('mod-issue.ban-modal', ['modId' => $this->mod->id])

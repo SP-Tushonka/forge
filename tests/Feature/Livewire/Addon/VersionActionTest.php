@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
+use App\Enums\TrackingEventType;
 use App\Enums\VerificationStatus;
 use App\Enums\VerificationTrigger;
 use App\Jobs\RunVerificationJob;
@@ -10,6 +12,7 @@ use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
+use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Models\VerificationResult;
 use Illuminate\Support\Facades\Queue;
@@ -53,7 +56,7 @@ describe('version deletion from addon detail page', function (): void {
     it('prevents addon authors from deleting an addon version', function (): void {
         $author = User::factory()->create();
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author);
         $version = AddonVersion::factory()->create(['addon_id' => $addon->id]);
 
         Livewire::actingAs($author)
@@ -195,5 +198,32 @@ describe('submit verification', function (): void {
             ->assertForbidden();
 
         expect(VerificationResult::query()->count())->toBe(0);
+    });
+});
+
+describe('disable moderation', function (): void {
+    it('treats staff on the team who are not the owner as moderating', function (): void {
+        $moderator = User::factory()->moderator()->create();
+        $addon = Addon::factory()->create();
+        $addon->addCollaborator($moderator, CollaboratorPermission::applicableTo($addon));
+        $version = AddonVersion::factory()->recycle($addon)->create(['disabled' => false]);
+
+        $component = Livewire::actingAs($moderator)
+            ->test('addon.version-action', addonVersionActionParams($version))
+            ->call('disable')
+            ->assertHasErrors(['moderationReason' => 'required']);
+
+        expect($version->fresh()->disabled)->toBeFalse();
+
+        $component->set('moderationReason', 'Malware report')
+            ->set('moderationUserMessage', 'This version is disabled while we check a report.')
+            ->call('disable')
+            ->assertHasNoErrors();
+
+        $event = TrackingEvent::query()->where('event_name', TrackingEventType::ADDON_VERSION_DISABLE->value)->sole();
+
+        expect($version->fresh()->disabled)->toBeTrue()
+            ->and($event->is_moderation_action)->toBeTrue()
+            ->and($event->reason)->toBe('Malware report');
     });
 });

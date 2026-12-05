@@ -8,7 +8,6 @@ use App\Jobs\GenerateThumbnailVariants;
 use App\Models\Addon;
 use App\Models\License;
 use App\Models\SourceCodeLink;
-use App\Rules\NoBlockRelationship;
 use App\Services\ThumbnailService;
 use Flux\Flux;
 use GrahamCampbell\Markdown\Facades\Markdown;
@@ -17,10 +16,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -101,13 +98,6 @@ new #[Layout('layouts::base')] class extends Component
     public bool $subscribeToComments = false;
 
     /**
-     * The selected author user IDs.
-     *
-     * @var array<int>
-     */
-    public array $authorIds = [];
-
-    /**
      * Mount the component.
      */
     public function mount(int $addonId): void
@@ -115,7 +105,7 @@ new #[Layout('layouts::base')] class extends Component
         $this->honeypotData = new HoneypotData();
 
         $this->addon = Addon::query()
-            ->with(['sourceCodeLinks', 'additionalAuthors', 'mod'])
+            ->with(['sourceCodeLinks', 'memberships.grants', 'mod'])
             ->findOrFail($addonId);
 
         $this->authorize('update', $this->addon);
@@ -156,22 +146,6 @@ new #[Layout('layouts::base')] class extends Component
         // Check if the user is subscribed to comment notifications
         $currentUser = auth()->user();
         $this->subscribeToComments = $currentUser !== null && $this->addon->isUserSubscribed($currentUser);
-
-        // Load existing authors
-        /** @var array<int> $authorIds */
-        $authorIds = $this->addon->additionalAuthors->pluck('id')->toArray();
-        $this->authorIds = $authorIds;
-    }
-
-    /**
-     * Update the author IDs from the child component.
-     *
-     * @param  array<int>  $ids
-     */
-    #[On('updateAuthorIds')]
-    public function updateAuthorIds(array $ids): void
-    {
-        $this->authorIds = $ids;
     }
 
     /**
@@ -250,9 +224,6 @@ new #[Layout('layouts::base')] class extends Component
         if ($this->thumbnail instanceof UploadedFile) {
             dispatch(new GenerateThumbnailVariants($this->addon));
         }
-
-        // Sync authors (this will remove old ones and add new ones)
-        $this->addon->additionalAuthors()->sync($this->authorIds);
 
         // Sync source code links
         // Delete existing links
@@ -372,20 +343,7 @@ new #[Layout('layouts::base')] class extends Component
             'containsAds' => 'boolean',
             'commentsDisabled' => 'boolean',
             'subscribeToComments' => 'boolean',
-            'authorIds' => 'array|max:10',
-            'authorIds.*' => [Rule::exists('users', 'id')->whereNull('system_key'), 'distinct', new NoBlockRelationship($this->addon->owner, $this->existingAuthorIds())],
         ];
-    }
-
-    /**
-     * Get the IDs of the currently attached additional authors.
-     *
-     * @return list<int>
-     */
-    protected function existingAuthorIds(): array
-    {
-        /** @var list<int> */
-        return $this->addon->additionalAuthors()->pluck('users.id')->all();
     }
 
     /**

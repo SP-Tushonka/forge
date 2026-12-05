@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\ModIssues;
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
 use App\Enums\TrackingEventType;
@@ -47,14 +48,14 @@ final readonly class CreateModIssue
         $issue->setRelation('mod', $mod);
         $issue->setRelation('user', $reporter);
 
-        $managers = $mod->managers();
+        $triagers = $mod->collaboratorsWith(CollaboratorPermission::TriageIssues);
 
-        foreach ($managers->concat([$reporter])->unique('id') as $user) {
+        foreach ($triagers->concat([$reporter])->unique('id') as $user) {
             $issue->subscribeUnlessMuted($user);
         }
 
         Notification::send(
-            $issue->withoutOptedOut($managers->reject(fn (User $user): bool => $user->id === $reporter->id)->values()),
+            $issue->withoutOptedOut($triagers->reject(fn (User $user): bool => $user->id === $reporter->id)->values()),
             new NewModIssueNotification($issue),
         );
 

@@ -45,7 +45,7 @@ final class ModSeeder extends Seeder
         $ownerIds = $this->seedModOwners($modCount);
         $modIds = $this->seedMods($modCount, $licenseIds, $categoryIds, $ownerIds);
         $this->seedSourceCodeLinks($modIds);
-        $this->attachAdditionalAuthors($modIds, $userIds);
+        $this->addCollaborators($modIds, $userIds);
         $modVersionIds = $this->seedModVersions($modVersionCount, $modIds);
         $this->seedVirusTotalLinks($modVersionIds);
         $this->seedModDependencies($modVersionIds, $modIds);
@@ -145,36 +145,27 @@ final class ModSeeder extends Seeder
     }
 
     /**
-     * Bulk-attach 0-2 additional authors to each mod.
+     * Add 0-2 co-authors to each mod, never its owner.
      *
      * @param  list<int>  $modIds
      * @param  list<int>  $userIds
      */
-    private function attachAdditionalAuthors(array $modIds, array $userIds): void
+    private function addCollaborators(array $modIds, array $userIds): void
     {
-        if ($userIds === []) {
-            return;
-        }
+        $users = User::query()->whereIn('id', $userIds)->get(['id']);
 
-        $rows = [];
-        foreach ($modIds as $modId) {
-            $authorCount = random_int(0, 2);
-            if ($authorCount === 0) {
+        foreach (Mod::query()->withoutGlobalScopes()->whereIn('id', $modIds)->get(['id', 'owner_id']) as $mod) {
+            $candidates = $users->where('id', '!=', $mod->owner_id)->values()->all();
+            $count = min(random_int(0, 2), count($candidates));
+
+            if ($count === 0) {
                 continue;
             }
 
-            foreach ($this->randomElements($userIds, $authorCount) as $userId) {
-                $rows[] = [
-                    'authorable_type' => Mod::class,
-                    'authorable_id' => $modId,
-                    'user_id' => $userId,
-                    'created_at' => null,
-                    'updated_at' => null,
-                ];
+            foreach ($this->randomElements($candidates, $count) as $user) {
+                $mod->addCollaborator($user);
             }
         }
-
-        $this->bulkInsert('additional_authors', $rows);
     }
 
     /**

@@ -51,7 +51,7 @@ final class PublishedScope implements Scope
             });
 
             // Show unpublished and future-published models to owners and authors.
-            // Uses cached ID sets instead of whereHas('additionalAuthors') subqueries
+            // Uses cached ID sets instead of whereHas('collaborators') subqueries
             // to avoid expensive EXISTS joins on every query for authenticated users.
             if (! $forcePublic && Auth::check()) {
                 $query->orWhere(function (Builder $unpublishedQuery) use ($model): void {
@@ -103,7 +103,7 @@ final class PublishedScope implements Scope
     }
 
     /**
-     * Get mod IDs where the current user is an additional author (cached 5 minutes).
+     * Get mod IDs where the current user is a collaborator (cached 5 minutes).
      *
      * @return array<int, int>
      */
@@ -120,14 +120,14 @@ final class PublishedScope implements Scope
             sprintf('user:%d:authored-mod-ids', $userId),
             300,
             fn (): array => Mod::query()->withoutGlobalScope(self::class)
-                ->whereHas('additionalAuthors', fn (Builder $q): Builder => $q->where('users.id', $userId))
+                ->whereHas('collaborators', fn (Builder $q): Builder => $q->where('users.id', $userId))
                 ->pluck('id')
                 ->all()
         );
     }
 
     /**
-     * Get addon IDs where the current user is an additional author (cached 5 minutes).
+     * Get addon IDs where the current user is a collaborator (cached 5 minutes).
      *
      * @return array<int, int>
      */
@@ -144,7 +144,7 @@ final class PublishedScope implements Scope
             sprintf('user:%d:authored-addon-ids', $userId),
             300,
             fn (): array => Addon::query()->withoutGlobalScope(self::class)
-                ->whereHas('additionalAuthors', fn (Builder $q): Builder => $q->where('users.id', $userId))
+                ->whereHas('collaborators', fn (Builder $q): Builder => $q->where('users.id', $userId))
                 ->pluck('id')
                 ->all()
         );

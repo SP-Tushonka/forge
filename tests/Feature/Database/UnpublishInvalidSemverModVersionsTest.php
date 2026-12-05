@@ -49,7 +49,7 @@ describe('Unpublish invalid-semver mod versions migration', function (): void {
         $unrelated = User::factory()->create();
 
         $mod = Mod::factory()->for($owner, 'owner')->create(['name' => 'Test Mod', 'published_at' => now()]);
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
 
         $invalid = ModVersion::factory()->for($mod)->create([
             'version' => '2.0.1-hotfix',

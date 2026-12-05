@@ -19,7 +19,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -61,7 +60,7 @@ new class extends Component
     /** The user selected to receive the mod. */
     public ?int $newOwnerId = null;
 
-    /** Whether the outgoing owner keeps edit access as an additional author. */
+    /** Whether the outgoing owner stays on the team as a collaborator. */
     public bool $keepPreviousAsAuthor = true;
 
     public function mount(?int $modId = null): void
@@ -127,7 +126,6 @@ new class extends Component
                 'owner:id,name',
                 'license:id,name',
                 'category:id,title',
-                'additionalAuthors:id,name',
                 'sourceCodeLinks',
                 'versions',
             ])
@@ -181,15 +179,6 @@ new class extends Component
     public function customLicenseSelected(): bool
     {
         return License::query()->find((int) $this->license)?->isCustom() ?? false;
-    }
-
-    /**
-     * @param  array<int>  $ids
-     */
-    #[On('updateAuthorIds')]
-    public function updateAuthorIds(array $ids): void
-    {
-        $this->authorIds = $ids;
     }
 
     public function saveDetails(): void

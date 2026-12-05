@@ -26,7 +26,7 @@ final class TransferModOwnership
     {
         Gate::forUser($staff)->authorize('manageOwnership', $mod);
 
-        $mod->loadMissing(['owner', 'additionalAuthors']);
+        $mod->loadMissing(['owner', 'collaborators']);
 
         $this->guard($mod, $newOwner);
 
@@ -39,16 +39,30 @@ final class TransferModOwnership
         $previousOwner = $mod->owner;
 
         DB::transaction(function () use ($mod, $newOwner, $previousOwner, $keepPreviousAsAuthor): void {
+            // The mod row before its team rows, the order every team write locks in, so this can't deadlock with them.
+            Mod::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($mod->id);
+
             $mod->owner_id = $newOwner->id;
             $mod->save();
 
-            // A user is either the owner or an additional author, never both.
-            $mod->additionalAuthors()->detach($newOwner->id);
+            // A user is either the owner or a member, never both.
+            $mod->memberships()->where('user_id', $newOwner->id)->delete();
+            $mod->collaboratorInvitations()->where('user_id', $newOwner->id)->delete();
+            $mod->commentBans()->where('user_id', $newOwner->id)->delete();
 
             if ($keepPreviousAsAuthor && $previousOwner instanceof User) {
-                $mod->additionalAuthors()->syncWithoutDetaching([$previousOwner->id]);
+                $mod->addCollaborator($previousOwner);
             }
         });
+
+        $mod->unsetRelation('collaborators');
+
+        // After commit: a request during the transaction could have cached the old ids again.
+        Mod::forgetCollaboratorCaches($newOwner->id);
+
+        if ($previousOwner instanceof User) {
+            Mod::forgetCollaboratorCaches($previousOwner->id);
+        }
 
         $event = Track::eventSync(
             TrackingEventType::MOD_OWNERSHIP_TRANSFER,
@@ -94,10 +108,10 @@ final class TransferModOwnership
             StaffActionException::because('Cannot transfer ownership to an account with an unverified email address.')
         );
 
-        foreach ($mod->additionalAuthors as $author) {
-            if ($newOwner->hasBlocked($author->id) || $newOwner->isBlockedBy($author->id)) {
+        foreach ($mod->collaborators as $member) {
+            if ($newOwner->hasBlocked($member->id) || $newOwner->isBlockedBy($member->id)) {
                 throw StaffActionException::because(
-                    $author->name.' has a block relationship with an author of this mod.'
+                    $member->name.' is a collaborator on this mod and has a block relationship with the new owner.'
                 );
             }
         }

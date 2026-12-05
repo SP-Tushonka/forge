@@ -37,7 +37,11 @@ new class extends Component
     {
         $this->issueId = $issueId;
 
-        abort_unless(Gate::any(['manage', 'restore'], $this->issue), 403);
+        abort_unless(
+            Gate::any(['manage', 'lock', 'delete', 'restore'], $this->issue)
+                || Gate::allows('manageBans', [ModIssue::class, $this->issue->mod]),
+            403,
+        );
 
         $this->fillFromIssue();
     }
@@ -45,7 +49,7 @@ new class extends Component
     #[Computed]
     public function issue(): ModIssue
     {
-        return ModIssue::withTrashed()->with('mod')->findOrFail($this->issueId);
+        return ModIssue::withTrashed()->with('mod.memberships.grants')->findOrFail($this->issueId);
     }
 
     /**
@@ -99,7 +103,7 @@ new class extends Component
 
     public function toggleLock(): void
     {
-        $this->authorize('manage', $this->issue);
+        $this->authorize('lock', $this->issue);
 
         $locking = ! $this->issue->isLocked();
 

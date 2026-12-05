@@ -180,7 +180,7 @@ it('a mod action reaches the owner and every co-author once each', function (): 
     $owner = User::factory()->create();
     $coAuthors = User::factory()->count(2)->create();
     $mod = Mod::factory()->create(['owner_id' => $owner->id]);
-    $mod->additionalAuthors()->attach([$owner->id, ...$coAuthors->pluck('id')->all()]);
+    $coAuthors->each(fn (User $coAuthor) => $mod->addCollaborator($coAuthor));
 
     $messages = app(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff), $mod, 'Please fix.');
@@ -270,7 +270,7 @@ it('an addon version entry names the addon and version and reaches its authors',
     $staff = User::factory()->moderator()->create();
     $coAuthor = User::factory()->create();
     $addon = Addon::factory()->create(['name' => 'Bar']);
-    $addon->additionalAuthors()->attach($coAuthor);
+    $addon->addCollaborator($coAuthor);
     $version = AddonVersion::factory()->for($addon)->create(['version' => '1.2.3']);
 
     $messages = app(ModeratorChatService::class)

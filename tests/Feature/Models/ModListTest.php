@@ -424,7 +424,7 @@ describe('AuthorOptOut', function (): void {
         it('shows the captured mod name to additional authors of the mod', function (): void {
             [$list, $mod] = seedTombstoneOnList();
             $coAuthor = User::factory()->create();
-            $mod->additionalAuthors()->attach($coAuthor);
+            $mod->addCollaborator($coAuthor);
 
             Livewire::actingAs($coAuthor)
                 ->test('pages::list.show', ['listId' => $list->id, 'slug' => $list->slug])

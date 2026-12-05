@@ -167,7 +167,7 @@ final class IgnoredContent
             $ignoring = $mod instanceof Mod ? self::usersIgnoring($mod) : [];
         }
 
-        $authorIds = self::toIntList($model->additionalAuthors()->pluck('users.id'));
+        $authorIds = self::toIntList($model->collaborators()->pluck('users.id'));
 
         $byAuthor = IgnoredUser::query()
             ->where(function (Builder $query) use ($model, $authorIds): void {
@@ -241,13 +241,13 @@ final class IgnoredContent
     }
 
     /**
-     * An uncorrelated id list rather than a correlated EXISTS, so the database filters additional_authors by its
+     * An uncorrelated id list rather than a correlated EXISTS, so the database filters collaborators by its
      * user_id index once instead of probing it for every mod or addon row.
      */
     private static function coauthoredIds(QueryBuilder $query, Model $model): QueryBuilder
     {
         return $query->select('authorable_id')
-            ->from('additional_authors')
+            ->from('collaborators')
             ->where('authorable_type', $model->getMorphClass());
     }
 
@@ -264,7 +264,7 @@ final class IgnoredContent
             return null;
         }
 
-        return $model->additionalAuthors()->whereIn('users.id', $sets['coauthors'])->first();
+        return $model->collaborators()->whereIn('users.id', $sets['coauthors'])->first();
     }
 
     /**

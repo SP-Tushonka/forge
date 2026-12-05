@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Jobs\GenerateThumbnailVariants;
 use App\Models\License;
 use App\Models\Mod;
@@ -104,12 +105,13 @@ describe('Mod Edit Form', function (): void {
         });
     });
 
-    describe('Author Blocking Validation', function (): void {
-        it('rejects the hidden Moderator user as a co-author', function (): void {
+    describe('Team', function (): void {
+        it('leaves the team alone when the form is saved', function (): void {
             $license = License::factory()->create();
             $user = User::factory()->create();
+            $member = User::factory()->create();
             $mod = Mod::factory()->recycle($user)->create();
-            $moderator = User::moderatorAccount();
+            $mod->addCollaborator($member, [CollaboratorPermission::PinComments]);
 
             $this->actingAs($user);
 
@@ -122,64 +124,26 @@ describe('Mod Edit Form', function (): void {
                 ->set('sourceCodeLinks.0.url', 'https://github.com/example/updated')
                 ->set('sourceCodeLinks.0.label', '')
                 ->set('containsAds', false)
-                ->set('authorIds', [$moderator->id])
-                ->call('save')
-                ->assertHasErrors(['authorIds.0']);
-
-            expect($mod->fresh()->additionalAuthors->pluck('id')->all())->toBeEmpty();
-        });
-        it('rejects adding an author with a block relationship with the owner', function (): void {
-            $license = License::factory()->create();
-            $user = User::factory()->create();
-            $blockingAuthor = User::factory()->create();
-            $mod = Mod::factory()->recycle($user)->create();
-
-            $blockingAuthor->block($user);
-
-            $this->actingAs($user);
-
-            Livewire::test('pages::mod.edit', ['modId' => $mod->id])
-                ->set('name', 'Updated Mod Name')
-                ->set('guid', $mod->guid)
-                ->set('teaser', 'Updated teaser')
-                ->set('description', 'Updated description')
-                ->set('license', (string) $license->id)
-                ->set('sourceCodeLinks.0.url', 'https://github.com/example/updated')
-                ->set('sourceCodeLinks.0.label', '')
-                ->set('containsAds', false)
-                ->set('authorIds', [$blockingAuthor->id])
-                ->call('save')
-                ->assertHasErrors(['authorIds.0']);
-
-            expect($mod->fresh()->additionalAuthors->pluck('id')->all())->toBeEmpty();
-        });
-
-        it('keeps an existing author who blocked the owner after being added', function (): void {
-            $license = License::factory()->create();
-            $user = User::factory()->create();
-            $existingAuthor = User::factory()->create();
-            $mod = Mod::factory()->recycle($user)->create();
-            $mod->additionalAuthors()->attach($existingAuthor->id);
-
-            $existingAuthor->block($user);
-
-            $this->actingAs($user);
-
-            Livewire::test('pages::mod.edit', ['modId' => $mod->id])
-                ->set('name', 'Updated Mod Name')
-                ->set('guid', $mod->guid)
-                ->set('teaser', 'Updated teaser')
-                ->set('description', 'Updated description')
-                ->set('license', (string) $license->id)
-                ->set('sourceCodeLinks.0.url', 'https://github.com/example/updated')
-                ->set('sourceCodeLinks.0.label', '')
-                ->set('containsAds', false)
-                ->set('authorIds', [$existingAuthor->id])
                 ->call('save')
                 ->assertHasNoErrors()
                 ->assertRedirect();
 
-            expect($mod->fresh()->additionalAuthors->pluck('id')->all())->toBe([$existingAuthor->id]);
+            $fresh = $mod->fresh();
+
+            expect($fresh->collaborators->pluck('id')->all())->toBe([$member->id])
+                ->and($fresh->membershipFor($member)?->permissions())->toBe([CollaboratorPermission::PinComments]);
+        });
+
+        it('links to the Collaborators page instead of an author picker', function (): void {
+            $user = User::factory()->create();
+            $mod = Mod::factory()->recycle($user)->create();
+
+            $this->actingAs($user)
+                ->get('/mod/'.$mod->id.'/edit')
+                ->assertOk()
+                ->assertSee('Collaborators')
+                ->assertSee(route('mod.collaborators', ['modId' => $mod->id, 'slug' => $mod->slug]))
+                ->assertDontSee('Additional Authors');
         });
     });
 });
@@ -287,7 +251,7 @@ describe('Mod Editing Authorization', function (): void {
         ]);
 
         // Add the user as an author
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
 
         // Verify policy allows editing
         expect($author->can('update', $mod))->toBeTrue();

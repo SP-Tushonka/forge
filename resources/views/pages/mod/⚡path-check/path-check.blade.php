@@ -13,7 +13,7 @@
 </x-slot>
 
 <div>
-    <div class="mx-auto max-w-4xl py-10 sm:px-6 lg:px-8">
+    <div class="mx-auto max-w-4xl py-6 sm:px-6 sm:pt-0 lg:px-8">
         <div class="overflow-hidden bg-gray-900 shadow-sm sm:rounded-lg">
             <div class="p-6 sm:p-10">
                 <div class="mb-8 text-center">

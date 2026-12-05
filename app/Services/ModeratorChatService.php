@@ -39,7 +39,7 @@ final class ModeratorChatService
     public function recipientsFor(Model $subject): Collection
     {
         $recipients = match (true) {
-            $subject instanceof Mod, $subject instanceof Addon => collect([$subject->owner])->merge($subject->additionalAuthors),
+            $subject instanceof Mod, $subject instanceof Addon => collect([$subject->owner])->merge($subject->collaborators),
             $subject instanceof ModVersion => $this->recipientsFor($subject->mod),
             $subject instanceof AddonVersion => $this->recipientsFor($subject->addon),
             $subject instanceof Comment, $subject instanceof ModClaim => collect([$subject->user]),

@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use App\Http\Resources\Api\V0\ModResource;
+use App\Models\CollaboratorInvitation;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
+use App\Models\User;
 use App\Support\Api\V0\QueryBuilder\ModDependencyTreeQueryBuilder;
 use App\Support\Api\V0\QueryBuilder\ModQueryBuilder;
 
@@ -23,6 +25,19 @@ it('serializes every field of a mod hydrated by the mod query builder', function
 
     expect($data)->toHaveKeys(['id', 'hub_id', 'guid', 'name', 'slug', 'downloads', 'owner', 'additional_authors'])
         ->and($data['hub_id'])->toBe(4242);
+});
+
+it('still serializes additional_authors from accepted collaborators', function (): void {
+    $member = User::factory()->create();
+    $invitee = User::factory()->create();
+    $this->mod->addCollaborator($member);
+    CollaboratorInvitation::factory()->for($this->mod, 'authorable')->for($invitee, 'user')->create();
+
+    $mod = (new ModQueryBuilder)->apply()->findOrFail($this->mod->id);
+
+    $data = new ModResource($mod)->resolve(request());
+
+    expect(array_column($data['additional_authors']->resolve(request()), 'id'))->toBe([$member->id]);
 });
 
 it('omits fields outside the contract of a narrower hydrating query builder', function (): void {

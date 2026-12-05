@@ -20,6 +20,7 @@ use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
@@ -352,6 +353,15 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
+     * Setting the GUID or category edits the mod itself, which takes Edit details, not just the right to upload.
+     */
+    #[Computed]
+    public function canEditMod(): bool
+    {
+        return Gate::allows('update', $this->mod);
+    }
+
+    /**
      * Save the GUID to the mod without refreshing the page.
      */
     public function saveGuid(): void
@@ -430,6 +440,12 @@ new #[Layout('layouts::base')] class extends Component
 
         // Validate the honeypot data.
         $this->protectAgainstSpam();
+
+        if ($this->modGuidRequired && ($this->modGuid === '' || $this->modGuid === '0') && ! $this->guidSaved && ! $this->canEditMod) {
+            $this->addError('newModGuid', __('This version needs the mod to have a GUID first.'));
+
+            return;
+        }
 
         // Validate the form.
         $validated = $this->validate();

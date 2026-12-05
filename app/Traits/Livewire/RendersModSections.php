@@ -76,7 +76,7 @@ trait RendersModSections
                 'latestUpdatedVersion',
                 'latestUpdatedVersion.latestSptVersion',
                 'owner:id,name',
-                'additionalAuthors:id,name',
+                'collaborators:id,name',
                 'license:id,name,link',
             ])
             ->get()

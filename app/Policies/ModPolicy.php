@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Mod;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -31,14 +32,14 @@ final class ModPolicy
 
         // Check if mod is published and not scheduled for future
         if (! $mod->published_at || $mod->published_at->isFuture()) {
-            $isPrivilegedUser = $user && ($mod->isAuthorOrOwner($user) || $user->isModOrAdmin());
+            $isPrivilegedUser = $user && ($mod->isCollaborator($user) || $user->isModOrAdmin());
             if (! $isPrivilegedUser) {
                 return false;
             }
         }
 
         // For non-privileged users, check if mod is publicly visible
-        $isPrivilegedUser = $user && ($mod->isAuthorOrOwner($user) || $user->isModOrAdmin());
+        $isPrivilegedUser = $user && ($mod->isCollaborator($user) || $user->isModOrAdmin());
 
         return $isPrivilegedUser || $mod->isPubliclyVisible();
     }
@@ -67,7 +68,7 @@ final class ModPolicy
             return true;
         }
 
-        return $mod->isAuthorOrOwner($user);
+        return $mod->collaboratorCan($user, CollaboratorPermission::EditDetails);
     }
 
     /**
@@ -114,7 +115,7 @@ final class ModPolicy
             return Response::deny(__('You must verify your email address before endorsing a mod.'));
         }
 
-        if ($mod->isAuthorOrOwner($user)) {
+        if ($mod->isCollaborator($user)) {
             return Response::deny(__('You cannot endorse your own mod.'));
         }
 
@@ -142,7 +143,7 @@ final class ModPolicy
             return Response::deny(__('You must verify your email address before reacting.'));
         }
 
-        if ($mod->isAuthorOrOwner($user)) {
+        if ($mod->isCollaborator($user)) {
             return Response::deny(__('You cannot react to your own mod.'));
         }
 
@@ -150,11 +151,11 @@ final class ModPolicy
     }
 
     /**
-     * Determine whether the user can subscribe to the mod's new versions. Its owner and authors release them.
+     * Determine whether the user can subscribe to the mod's new versions. Its team releases them.
      */
     public function subscribe(User $user, Mod $mod): Response
     {
-        if ($mod->isAuthorOrOwner($user)) {
+        if ($mod->isCollaborator($user)) {
             return Response::deny(__('You cannot subscribe to your own mod.'));
         }
 
@@ -162,11 +163,11 @@ final class ModPolicy
     }
 
     /**
-     * Determine whether the user can ignore the mod. Its owner and authors cannot hide their own work.
+     * Determine whether the user can ignore the mod. Its team cannot hide their own work.
      */
     public function ignore(User $user, Mod $mod): Response
     {
-        if ($mod->isAuthorOrOwner($user)) {
+        if ($mod->isCollaborator($user)) {
             return Response::deny(__('You cannot ignore your own mod.'));
         }
 
@@ -217,7 +218,7 @@ final class ModPolicy
             return false;
         }
 
-        return $mod->isAuthorOrOwner($user);
+        return $mod->collaboratorCan($user, CollaboratorPermission::EditDetails);
     }
 
     /**
@@ -230,7 +231,7 @@ final class ModPolicy
             return false;
         }
 
-        return $mod->isAuthorOrOwner($user);
+        return $mod->collaboratorCan($user, CollaboratorPermission::EditDetails);
     }
 
     /**
@@ -275,16 +276,16 @@ final class ModPolicy
     }
 
     /**
-     * Determine whether the user can view actions for the model. Example: Edit, Delete, etc.
+     * Every member sees the action menu. Each item in it is authorised on its own.
      */
     public function viewActions(User $user, Mod $mod): bool
     {
-        return $mod->isAuthorOrOwner($user);
+        return $mod->isCollaborator($user);
     }
 
     /**
-     * Determine whether the user can view the mod's stats: its owner and co-authors, and staff administrators.
-     * Moderators are deliberately excluded.
+     * Determine whether the user can view the mod's stats: its owner, members holding View stats, and staff
+     * administrators. Moderators are deliberately excluded.
      */
     public function viewStats(User $user, Mod $mod): bool
     {
@@ -292,7 +293,7 @@ final class ModPolicy
             return false;
         }
 
-        return $user->isAdmin() || $mod->isAuthorOrOwner($user);
+        return $user->isAdmin() || $mod->collaboratorCan($user, CollaboratorPermission::ViewStats);
     }
 
     /**
@@ -312,8 +313,8 @@ final class ModPolicy
             return false;
         }
 
-        // Owners and authors cannot report their own mod.
-        if ($reportable instanceof Mod && $reportable->isAuthorOrOwner($user)) {
+        // The mod's team cannot report their own mod.
+        if ($reportable instanceof Mod && $reportable->isCollaborator($user)) {
             return false;
         }
 

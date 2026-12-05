@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\User;
@@ -79,12 +80,21 @@ describe('create', function (): void {
         expect($this->policy->create($owner, $addon))->toBeFalse();
     });
 
-    it('returns true for an additional author with MFA enabled', function (): void {
-        $author = User::factory()->withMfa()->create();
-        $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
+    it('lets a member with ManageVersions create a version', function (): void {
+        $addon = Addon::factory()->for(User::factory()->withMfa(), 'owner')->create();
 
-        expect($this->policy->create($author, $addon))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'create', [AddonVersion::class, $addon]))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
+    });
+
+    it('still requires MFA from a member with ManageVersions', function (): void {
+        $member = User::factory()->create();
+        $addon = Addon::factory()->create();
+        $addon->addCollaborator($member, [CollaboratorPermission::ManageVersions]);
+
+        expect($this->policy->create($member, $addon))->toBeFalse();
     });
 
     it('returns false for a regular user with MFA enabled who is not the owner or author', function (): void {
@@ -125,13 +135,14 @@ describe('update', function (): void {
         expect($this->policy->update($this->user, $version))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with ManageVersions update a version', function (): void {
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
         $version = AddonVersion::factory()->for($addon)->create();
 
-        expect($this->policy->update($author, $version))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'update', $version))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -165,10 +176,10 @@ describe('delete', function (): void {
         expect($this->policy->delete($this->user, $version))->toBeTrue();
     });
 
-    it('returns false for an additional author', function (): void {
+    it('returns false for a member holding every box', function (): void {
         $author = User::factory()->create();
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author, CollaboratorPermission::applicableTo($addon));
         $version = AddonVersion::factory()->for($addon)->create();
 
         expect($this->policy->delete($author, $version))->toBeFalse();
@@ -299,13 +310,14 @@ describe('unpublish', function (): void {
         expect($this->policy->unpublish($this->user, $version))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with ManageVersions unpublish a version', function (): void {
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
         $version = AddonVersion::factory()->for($addon)->create();
 
-        expect($this->policy->unpublish($author, $version))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'unpublish', $version))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -332,13 +344,14 @@ describe('publish', function (): void {
         expect($this->policy->publish($this->user, $version))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with ManageVersions publish a version', function (): void {
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
         $version = AddonVersion::factory()->for($addon)->create();
 
-        expect($this->policy->publish($author, $version))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'publish', $version))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -354,52 +367,6 @@ describe('publish', function (): void {
         $version = AddonVersion::factory()->for($addon)->create();
 
         expect($this->policy->publish($unverified, $version))->toBeFalse();
-    });
-});
-
-describe('viewFailedVerification', function (): void {
-    it('returns false for guests', function (): void {
-        $addon = Addon::factory()->create();
-        $version = AddonVersion::factory()->for($addon)->create();
-
-        expect($this->policy->viewFailedVerification(null, $version))->toBeFalse();
-    });
-
-    it('returns false for a regular user who is not the owner or author', function (): void {
-        $addon = Addon::factory()->create();
-        $version = AddonVersion::factory()->for($addon)->create();
-
-        expect($this->policy->viewFailedVerification($this->user, $version))->toBeFalse();
-    });
-
-    it('returns true for the addon owner', function (): void {
-        $addon = Addon::factory()->create(['owner_id' => $this->user->id]);
-        $version = AddonVersion::factory()->for($addon)->create();
-
-        expect($this->policy->viewFailedVerification($this->user, $version))->toBeTrue();
-    });
-
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
-        $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
-        $version = AddonVersion::factory()->for($addon)->create();
-
-        expect($this->policy->viewFailedVerification($author, $version))->toBeTrue();
-    });
-
-    it('returns true for moderators', function (): void {
-        $addon = Addon::factory()->create();
-        $version = AddonVersion::factory()->for($addon)->create();
-
-        expect($this->policy->viewFailedVerification($this->moderator, $version))->toBeTrue();
-    });
-
-    it('returns true for admins', function (): void {
-        $addon = Addon::factory()->create();
-        $version = AddonVersion::factory()->for($addon)->create();
-
-        expect($this->policy->viewFailedVerification($this->admin, $version))->toBeTrue();
     });
 });
 
@@ -419,13 +386,14 @@ describe('submitVerification', function (): void {
         expect($this->policy->submitVerification($this->user, $version))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with ManageVersions submit a version for verification', function (): void {
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
         $version = AddonVersion::factory()->for($addon)->create();
 
-        expect($this->policy->submitVerification($author, $version))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::ManageVersions), 'submitVerification', $version))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 
     it('returns true for moderators', function (): void {

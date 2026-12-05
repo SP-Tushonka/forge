@@ -96,7 +96,7 @@ new class extends Component
             return true;
         }
 
-        return $addon->isAuthorOrOwner($user);
+        return $addon->isCollaborator($user);
     }
 
     /**

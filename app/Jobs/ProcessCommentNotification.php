@@ -71,9 +71,10 @@ final class ProcessCommentNotification implements ShouldQueue
      */
     public function handle(): void
     {
-        // Reload the comment to check if it still exists and hasn't been soft-deleted
+        // Reload the comment to check it still exists and is neither soft-deleted nor hidden below a deleted comment
         $freshComment = Comment::query()
             ->whereNull('deleted_at')
+            ->where('hidden_by_deletion', false)
             ->find($this->comment->id);
 
         if (! $freshComment) {

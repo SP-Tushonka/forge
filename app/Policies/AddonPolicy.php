@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\Mod;
 use App\Models\Scopes\PublishedScope;
@@ -32,7 +33,7 @@ final class AddonPolicy
         }
 
         // For non-privileged users, check if addon is publicly visible
-        $isPrivilegedUser = $user && ($addon->isAuthorOrOwner($user) || $user->isModOrAdmin());
+        $isPrivilegedUser = $user && ($addon->isCollaborator($user) || $user->isModOrAdmin());
         if (! $isPrivilegedUser) {
             if (! $addon->isPubliclyVisible()) {
                 return false;
@@ -83,7 +84,7 @@ final class AddonPolicy
             return true;
         }
 
-        return $addon->isAuthorOrOwner($user);
+        return $addon->collaboratorCan($user, CollaboratorPermission::EditDetails);
     }
 
     /**
@@ -165,7 +166,7 @@ final class AddonPolicy
             return false;
         }
 
-        return $addon->isAuthorOrOwner($user);
+        return $addon->collaboratorCan($user, CollaboratorPermission::EditDetails);
     }
 
     /**
@@ -177,7 +178,7 @@ final class AddonPolicy
             return Response::deny(__('You must verify your email address.'));
         }
 
-        if (! $addon->isAuthorOrOwner($user)) {
+        if (! $addon->collaboratorCan($user, CollaboratorPermission::EditDetails)) {
             return Response::deny(__('You are not authorized to publish this addon.'));
         }
 
@@ -208,9 +209,8 @@ final class AddonPolicy
             return Response::deny(__('This addon does not have a parent mod.'));
         }
 
-        // User must be owner/author of parent mod, moderator, or admin
-        if (! $user->isModOrAdmin() && ! $addon->mod->isAuthorOrOwner($user)) {
-            return Response::deny(__('You must be an owner or author of the parent mod, or a moderator/staff member to attach this addon.'));
+        if (! $user->isModOrAdmin() && ! $addon->mod->collaboratorCan($user, CollaboratorPermission::ManageAddons)) {
+            return Response::deny(__('You must hold Manage addons on the parent mod, or be a moderator/staff member, to attach this addon.'));
         }
 
         return Response::allow();
@@ -236,9 +236,8 @@ final class AddonPolicy
             return Response::deny(__('This addon does not have a parent mod.'));
         }
 
-        // User must be owner/author of parent mod, moderator, or admin
-        if (! $user->isModOrAdmin() && ! $addon->mod->isAuthorOrOwner($user)) {
-            return Response::deny(__('You must be an owner or author of the parent mod, or a moderator/staff member to detach this addon.'));
+        if (! $user->isModOrAdmin() && ! $addon->mod->collaboratorCan($user, CollaboratorPermission::ManageAddons)) {
+            return Response::deny(__('You must hold Manage addons on the parent mod, or be a moderator/staff member, to detach this addon.'));
         }
 
         return Response::allow();
@@ -253,7 +252,7 @@ final class AddonPolicy
             return Response::deny(__('You must verify your email address before endorsing an addon.'));
         }
 
-        if ($addon->isAuthorOrOwner($user)) {
+        if ($addon->isCollaborator($user)) {
             return Response::deny(__('You cannot endorse your own addon.'));
         }
 
@@ -281,7 +280,7 @@ final class AddonPolicy
             return Response::deny(__('You must verify your email address before reacting.'));
         }
 
-        if ($addon->isAuthorOrOwner($user)) {
+        if ($addon->isCollaborator($user)) {
             return Response::deny(__('You cannot react to your own addon.'));
         }
 
@@ -289,11 +288,11 @@ final class AddonPolicy
     }
 
     /**
-     * Determine whether the user can view actions for the model. Example: Edit, Delete, etc.
+     * Every member sees the action menu. Each item in it is authorised on its own.
      */
     public function viewActions(User $user, Addon $addon): bool
     {
-        return $addon->isAuthorOrOwner($user);
+        return $addon->isCollaborator($user);
     }
 
     /**
@@ -313,8 +312,8 @@ final class AddonPolicy
             return false;
         }
 
-        // Owners and authors cannot report their own addon.
-        if ($reportable instanceof Addon && $reportable->isAuthorOrOwner($user)) {
+        // The addon's team cannot report their own addon.
+        if ($reportable instanceof Addon && $reportable->isCollaborator($user)) {
             return false;
         }
 

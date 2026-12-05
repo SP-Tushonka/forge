@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Contracts\Commentable;
+use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\Comment;
+use App\Models\CommentBan;
 use App\Models\Mod;
 use App\Models\ModIssue;
 use App\Models\ModList;
@@ -36,6 +38,7 @@ final class CommentPolicy
         'checkForSpam',
         'report',
         'banFromIssues',
+        'banFromCommenting',
     ];
 
     /**
@@ -67,6 +70,11 @@ final class CommentPolicy
      */
     public function view(?User $user, Comment $comment): bool
     {
+        // Ahead of the disabled-comments branches, whose early return would let a collaborator without the box through
+        if ($comment->isHiddenFromPublic() && ! $this->seesHidden($user, $comment)) {
+            return false;
+        }
+
         // Check if comments are disabled for mods first
         if ($comment->commentable_type === Mod::class) {
             /** @var Mod $mod */
@@ -82,13 +90,8 @@ final class CommentPolicy
                     return true;
                 }
 
-                // Mod owners can view their mod's comments
-                if ($mod->owner_id === $user->id) {
-                    return true;
-                }
-
-                // Mod authors can view comments on their authored mods. All other users cannot view disabled comments.
-                return $mod->additionalAuthors->contains($user);
+                // The mod's team can view its comments. All other users cannot view disabled comments.
+                return $mod->isCollaborator($user);
             }
         }
 
@@ -154,6 +157,10 @@ final class CommentPolicy
             return false;
         }
 
+        if ($parentComment instanceof Comment && $parentComment->isHiddenFromPublic() && ! $this->seesHidden($user, $parentComment)) {
+            return false;
+        }
+
         // Check blocking for replies against the parent comment author
         if ($parentComment instanceof Comment && $user->isBlockedMutually($parentComment->user)) {
             return false;
@@ -195,6 +202,10 @@ final class CommentPolicy
             return $this->canCommentOnIssue($user, $commentable);
         }
 
+        if (($commentable instanceof Mod || $commentable instanceof Addon) && $this->isCommentBannedOn($user, $commentable)) {
+            return false;
+        }
+
         // Check if the commentable can receive comments
         return $commentable->canReceiveComments();
     }
@@ -212,8 +223,23 @@ final class CommentPolicy
             return false;
         }
 
+        if ($comment->hidden_by_deletion && ! $this->seesHidden($user, $comment)) {
+            return false;
+        }
+
         // Only the comment author can edit their own comment
-        return $user->id === $comment->user_id;
+        if ($user->id !== $comment->user_id) {
+            return false;
+        }
+
+        $commentable = $comment->commentable;
+
+        if ($commentable instanceof Mod || $commentable instanceof Addon) {
+            return ! $this->isCommentBannedOn($user, $commentable);
+        }
+
+        // A mod or addon hidden by PublishedScope (unpublished since the page loaded) can't be checked for a ban
+        return ! in_array($comment->commentable_type, [Mod::class, Addon::class], true);
     }
 
     /**
@@ -286,6 +312,10 @@ final class CommentPolicy
             return false;
         }
 
+        if ($comment->isHiddenFromPublic() && ! $this->seesHidden($user, $comment)) {
+            return false;
+        }
+
         // The user must not be the author of the comment.
         if ($user->id === $comment->user_id) {
             return false;
@@ -347,34 +377,21 @@ final class CommentPolicy
             return true;
         }
 
-        // For mod comments, check if the user is an author or the owner
+        // Mod and addon comment menus hold the pin, soft-delete and ban items
         if ($comment->commentable_type === Mod::class) {
             /** @var Mod $mod */
             $mod = $comment->commentable;
 
-            // Check if the user is the mod owner
-            if ($mod->owner_id === $user->id) {
-                return true;
-            }
-
-            // Check if the user is one of the mod authors
-            if ($mod->additionalAuthors->contains($user)) {
+            if ($mod->collaboratorCan($user, CollaboratorPermission::PinComments) || $mod->collaboratorCan($user, CollaboratorPermission::ModerateComments) || $mod->collaboratorCan($user, CollaboratorPermission::BanFromComments)) {
                 return true;
             }
         }
 
-        // For addon comments, check if the user is an author or the owner
         if ($comment->commentable_type === Addon::class) {
             /** @var Addon $addon */
             $addon = $comment->commentable;
 
-            // Check if the user is the addon owner
-            if ($addon->owner_id === $user->id) {
-                return true;
-            }
-
-            // Check if the user is one of the addon authors
-            if ($addon->additionalAuthors->contains($user)) {
+            if ($addon->collaboratorCan($user, CollaboratorPermission::PinComments) || $addon->collaboratorCan($user, CollaboratorPermission::ModerateComments) || $addon->collaboratorCan($user, CollaboratorPermission::BanFromComments)) {
                 return true;
             }
         }
@@ -400,7 +417,7 @@ final class CommentPolicy
             }
         }
 
-        if ($this->managesIssueComment($user, $comment)) {
+        if ($this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads, CollaboratorPermission::BanFromIssues)) {
             return true;
         }
 
@@ -422,7 +439,7 @@ final class CommentPolicy
     }
 
     /**
-     * Determine whether the mod owner/author or profile owner can soft-delete the comment.
+     * Determine whether the mod/addon team, list owner or profile owner can soft-delete the comment.
      */
     public function modOwnerSoftDelete(User $user, Comment $comment): bool
     {
@@ -441,68 +458,24 @@ final class CommentPolicy
             return false;
         }
 
-        // For mod comments, check if the user is an author or the owner
-        if ($comment->commentable_type === Mod::class) {
-            /** @var Mod $mod */
-            $mod = $comment->commentable;
+        /** @var Commentable<Mod|ModList|Addon|User|ModIssue>|null $commentable */
+        $commentable = $comment->commentable;
 
-            // Check if the user is the mod owner
-            if ($mod->owner_id === $user->id) {
-                return true;
-            }
-
-            // Check if the user is one of the mod authors
-            if ($mod->additionalAuthors->contains($user)) {
-                return true;
-            }
-        }
-
-        // For addon comments, check if the user is an author or the owner
-        if ($comment->commentable_type === Addon::class) {
-            /** @var Addon $addon */
-            $addon = $comment->commentable;
-
-            // Check if the user is the addon owner
-            if ($addon->owner_id === $user->id) {
-                return true;
-            }
-
-            // Check if the user is one of the addon authors
-            if ($addon->additionalAuthors->contains($user)) {
-                return true;
-            }
-        }
-
-        // For user profile comments, check if the user owns the profile
-        if ($comment->commentable_type === User::class) {
-            /** @var User $profileUser */
-            $profileUser = $comment->commentable;
-
-            // Check if the user owns the profile being commented on
-            if ($profileUser->id === $user->id) {
-                return true;
-            }
-        }
-
-        // For list comments, check if the user owns the list
-        if ($comment->commentable_type === ModList::class) {
-            /** @var ModList $modList */
-            $modList = $comment->commentable;
-
-            if ($modList->owner_id === $user->id) {
-                return true;
-            }
-        }
-
-        if ($this->managesIssueComment($user, $comment)) {
-            return true;
-        }
-
-        return false;
+        return $this->moderatesCommentsOn($user, $commentable);
     }
 
     /**
-     * Determine whether the mod owner/author or profile owner can restore the comment.
+     * Determine whether the user sees deleted comments, and the replies hidden below them, on the commentable.
+     *
+     * @param  Commentable<Mod|ModList|Addon|User|ModIssue>  $commentable
+     */
+    public function viewDeleted(?User $user, Commentable $commentable): bool
+    {
+        return $user instanceof User && ($user->isModOrAdmin() || $this->moderatesCommentsOn($user, $commentable));
+    }
+
+    /**
+     * Determine whether the mod/addon team, list owner or profile owner can restore the comment.
      */
     public function modOwnerRestore(User $user, Comment $comment): bool
     {
@@ -525,34 +498,20 @@ final class CommentPolicy
             return false;
         }
 
-        // For mod comments, check if the user is an author or the owner
         if ($comment->commentable_type === Mod::class) {
             /** @var Mod $mod */
             $mod = $comment->commentable;
 
-            // Check if the user is the mod owner
-            if ($mod->owner_id === $user->id) {
-                return true;
-            }
-
-            // Check if the user is one of the mod authors
-            if ($mod->additionalAuthors->contains($user)) {
+            if ($mod->collaboratorCan($user, CollaboratorPermission::ModerateComments)) {
                 return true;
             }
         }
 
-        // For addon comments, check if the user is an author or the owner
         if ($comment->commentable_type === Addon::class) {
             /** @var Addon $addon */
             $addon = $comment->commentable;
 
-            // Check if the user is the addon owner
-            if ($addon->owner_id === $user->id) {
-                return true;
-            }
-
-            // Check if the user is one of the addon authors
-            if ($addon->additionalAuthors->contains($user)) {
+            if ($addon->collaboratorCan($user, CollaboratorPermission::ModerateComments)) {
                 return true;
             }
         }
@@ -578,7 +537,7 @@ final class CommentPolicy
             }
         }
 
-        if ($this->managesIssueComment($user, $comment)) {
+        if ($this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads)) {
             return true;
         }
 
@@ -717,18 +676,11 @@ final class CommentPolicy
             return false;
         }
 
-        // For mod comments, check if the user is an author or the owner
         if ($comment->commentable_type === Mod::class) {
             /** @var Mod $mod */
             $mod = $comment->commentable;
 
-            // Check if the user is the mod owner
-            if ($mod->owner_id === $user->id) {
-                return true;
-            }
-
-            // Check if the user is one of the mod authors
-            if ($mod->additionalAuthors->contains($user)) {
+            if ($mod->collaboratorCan($user, CollaboratorPermission::PinComments)) {
                 return true;
             }
         }
@@ -737,7 +689,7 @@ final class CommentPolicy
             /** @var Addon $addon */
             $addon = $comment->commentable;
 
-            if ($addon->owner_id === $user->id || $addon->additionalAuthors->contains($user)) {
+            if ($addon->collaboratorCan($user, CollaboratorPermission::PinComments)) {
                 return true;
             }
         }
@@ -752,7 +704,7 @@ final class CommentPolicy
             }
         }
 
-        if ($this->managesIssueComment($user, $comment)) {
+        if ($this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads)) {
             return true;
         }
 
@@ -760,7 +712,7 @@ final class CommentPolicy
     }
 
     /**
-     * Determine whether the user should see the pin action in the comment actions (for mod/addon authors and owners).
+     * Determine whether the user should see the pin action in the comment actions (for the content's team).
      */
     public function showOwnerPinAction(User $user, Comment $comment): bool
     {
@@ -774,18 +726,11 @@ final class CommentPolicy
             return false;
         }
 
-        // For mod comments, check if the user is an author or the owner
         if ($comment->commentable_type === Mod::class) {
             /** @var Mod $mod */
             $mod = $comment->commentable;
 
-            // Check if the user is the mod owner
-            if ($mod->owner_id === $user->id) {
-                return true;
-            }
-
-            // Check if the user is one of the mod authors
-            if ($mod->additionalAuthors->contains($user)) {
+            if ($mod->collaboratorCan($user, CollaboratorPermission::PinComments)) {
                 return true;
             }
         }
@@ -794,7 +739,7 @@ final class CommentPolicy
             /** @var Addon $addon */
             $addon = $comment->commentable;
 
-            if ($addon->owner_id === $user->id || $addon->additionalAuthors->contains($user)) {
+            if ($addon->collaboratorCan($user, CollaboratorPermission::PinComments)) {
                 return true;
             }
         }
@@ -809,7 +754,7 @@ final class CommentPolicy
             }
         }
 
-        if ($this->managesIssueComment($user, $comment)) {
+        if ($this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads)) {
             return true;
         }
 
@@ -836,6 +781,21 @@ final class CommentPolicy
     }
 
     /**
+     * Whether the user can bar this comment's author from commenting on the mod or addon the comment sits under.
+     */
+    public function banFromCommenting(User $user, Comment $comment): bool
+    {
+        $subject = $comment->commentable;
+
+        if (! $subject instanceof Mod && ! $subject instanceof Addon) {
+            return false;
+        }
+
+        return Gate::forUser($user)->allows('ban', [CommentBan::class, $subject, $comment->user])
+            && ! $subject->isCommentBanned($comment->user);
+    }
+
+    /**
      * Determine whether the user can report a comment.
      */
     public function report(User $user, Model $reportable): bool
@@ -850,6 +810,10 @@ final class CommentPolicy
             return false;
         }
 
+        if ($reportable instanceof Comment && $reportable->isHiddenFromPublic() && ! $this->seesHidden($user, $reportable)) {
+            return false;
+        }
+
         // Check if the reportable model has the required method.
         if (! method_exists($reportable, 'hasBeenReportedBy')) {
             return false;
@@ -860,7 +824,8 @@ final class CommentPolicy
     }
 
     /**
-     * Managers and staff get past a lock or issues being switched off. Nobody comments on a deleted issue.
+     * The mod's team and staff get past a lock, issues being switched off and an issue ban. Nobody comments on a
+     * deleted issue.
      */
     private function canCommentOnIssue(User $user, ModIssue $issue): bool
     {
@@ -885,7 +850,54 @@ final class CommentPolicy
         return $issue->canReceiveComments();
     }
 
-    private function managesIssueComment(User $user, Comment $comment): bool
+    /**
+     * Bans never bind staff or the team, even a ban issued before the user joined. The ban is checked first as it is
+     * the cheap, usually false, test.
+     */
+    private function isCommentBannedOn(User $user, Mod|Addon $subject): bool
+    {
+        return $subject->isCommentBanned($user) && ! $user->isModOrAdmin() && ! $subject->isCollaborator($user);
+    }
+
+    /**
+     * Whether the user moderates comments on the commentable as its team or owner. Staff are left to the caller.
+     *
+     * @param  Commentable<Mod|ModList|Addon|User|ModIssue>|null  $commentable
+     */
+    private function moderatesCommentsOn(User $user, ?Commentable $commentable): bool
+    {
+        return match (true) {
+            $commentable instanceof Mod, $commentable instanceof Addon => $commentable->collaboratorCan($user, CollaboratorPermission::ModerateComments),
+            $commentable instanceof ModIssue => $commentable->mod->collaboratorCan($user, CollaboratorPermission::ModerateIssueThreads),
+            $commentable instanceof User => $commentable->id === $user->id,
+            $commentable instanceof ModList => $commentable->owner_id === $user->id,
+            default => false,
+        };
+    }
+
+    /**
+     * Whether the user sees a comment that is deleted or sits below a deleted comment.
+     */
+    private function seesHidden(?User $user, Comment $comment): bool
+    {
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        if ($user->isModOrAdmin()) {
+            return true;
+        }
+
+        /** @var Commentable<Mod|ModList|Addon|User|ModIssue>|null $commentable */
+        $commentable = $comment->commentable;
+
+        return $this->moderatesCommentsOn($user, $commentable);
+    }
+
+    /**
+     * Whether the user holds any of the given boxes on the mod an issue comment sits under.
+     */
+    private function holdsOnIssue(User $user, Comment $comment, CollaboratorPermission ...$permissions): bool
     {
         if ($comment->commentable_type !== ModIssue::class) {
             return false;
@@ -893,7 +905,8 @@ final class CommentPolicy
 
         $issue = $comment->commentable;
 
-        return $issue instanceof ModIssue && $issue->mod->isAuthorOrOwner($user);
+        return $issue instanceof ModIssue
+            && array_any($permissions, fn (CollaboratorPermission $permission): bool => $issue->mod->collaboratorCan($user, $permission));
     }
 
     /**

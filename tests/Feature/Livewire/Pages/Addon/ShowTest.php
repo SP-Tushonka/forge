@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\AddonVersion;
+use App\Models\CollaboratorInvitation;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
@@ -138,7 +140,7 @@ describe('ribbon', function (): void {
             ->for($owner, 'owner')
             ->create(['published_at' => null]);
 
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author);
 
         $response = $this->actingAs($author)
             ->get(route('addon.show', [$addon->id, $addon->slug]));
@@ -457,11 +459,11 @@ describe('warnings', function (): void {
         $addon = Addon::factory()
             ->for($mod)
             ->for($owner, 'owner')
-            ->hasAttached($this->user, [], 'additionalAuthors')
             ->create([
                 'disabled' => false,
                 'published_at' => null,
             ]);
+        $addon->addCollaborator($this->user);
 
         AddonVersion::factory()
             ->for($addon)
@@ -532,6 +534,43 @@ describe('rendering', function (): void {
             ->assertSee('Detached Addon');
     });
 
+    it('lists accepted collaborators under "Collaborators" on the show page and never pending invitees', function (): void {
+        $mod = createVisibleModForAddonShow();
+        $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();
+        $member = User::factory()->create(['name' => 'AcceptedMemberName']);
+        $invitee = User::factory()->create(['name' => 'PendingInviteeName']);
+        $addon->addCollaborator($member, [CollaboratorPermission::PinComments]);
+        CollaboratorInvitation::factory()->for($addon, 'authorable')->for($invitee, 'user')->create();
+
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSee('Collaborators')
+            ->assertSee('AcceptedMemberName')
+            ->assertDontSee('PendingInviteeName')
+            ->assertDontSee('Additional Authors');
+    });
+
+    it('lists maintainers and collaborators under their own headings', function (): void {
+        $mod = createVisibleModForAddonShow();
+        $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();
+        $addon->addCollaborator(User::factory()->create(['name' => 'MaintainerMira']), [CollaboratorPermission::ManageVersions]);
+        $addon->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
+
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSeeInOrder(['data-test="maintainers"', 'MaintainerMira', 'data-test="collaborators"', 'CollaboratorLua'], false);
+    });
+
+    it('leaves out a heading with nobody under it', function (): void {
+        $mod = createVisibleModForAddonShow();
+        $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();
+        $addon->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
+
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSee('data-test="collaborators"', false)
+            ->assertDontSee('data-test="maintainers"', false);
+    });
 });
 
 describe('mod addons tab', function (): void {

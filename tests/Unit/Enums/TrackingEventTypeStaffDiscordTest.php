@@ -12,5 +12,5 @@ it('posts every moderation action except comments and alt investigations', funct
     $actual = array_filter(TrackingEventType::cases(), fn (TrackingEventType $type): bool => $type->postsToStaffDiscord());
 
     expect(array_values($actual))->toEqualCanonicalizing(array_values($expected))
-        ->and($actual)->toHaveCount(46);
+        ->and($actual)->toHaveCount(52);
 });

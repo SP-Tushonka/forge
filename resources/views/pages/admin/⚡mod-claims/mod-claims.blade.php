@@ -3,7 +3,7 @@
         <h2 class="text-xl font-semibold leading-tight text-gray-100">{{ __('Mod Claims') }}</h2>
     </x-slot:header>
 
-    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto px-4 py-6 sm:px-6 sm:pt-0 lg:px-8">
         <div class="mb-6 flex items-center justify-between gap-4">
             <p class="text-sm text-gray-400">
                 {{ __('Claims escalated for manual review. Confirm the token appears in claim.txt at the root of the linked repository before approving.') }}

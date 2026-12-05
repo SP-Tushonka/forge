@@ -38,7 +38,7 @@
     </h2>
 </x-slot>
 
-<div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+<div class="max-w-page mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
     {{-- Not in the header slot: layout slots render outside the component root, where wire:model never binds. --}}
     <x-mod-stats.controls
         :range="$this->range"
@@ -114,7 +114,7 @@
         @endif
     </section>
 
-    <div class="grid gap-6 lg:grid-cols-2">
+    <div class="grid gap-4 lg:grid-cols-2">
         <section class="rounded-lg bg-gray-900 p-4 shadow-xl">
             <flux:heading class="mb-3">{{ __('Top countries (downloads)') }}</flux:heading>
 

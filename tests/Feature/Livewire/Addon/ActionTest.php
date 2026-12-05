@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
+use App\Enums\TrackingEventType;
 use App\Models\Addon;
 use App\Models\License;
 use App\Models\Mod;
@@ -257,7 +259,7 @@ describe('publishing', function (): void {
         $author = User::factory()->create();
         $mod = Mod::factory()->create();
         $addon = Addon::factory()->create(['mod_id' => $mod->id, 'owner_id' => $owner->id, 'published_at' => null]);
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author);
 
         $publishDate = Date::now()->format('Y-m-d');
         $publishTime = Date::now()->format('H:i');
@@ -302,7 +304,7 @@ describe('upload new version menu item', function (): void {
         $author = User::factory()->withMfa()->create();
         $mod = Mod::factory()->create();
         $addon = Addon::factory()->create(['mod_id' => $mod->id, 'owner_id' => $owner->id]);
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author);
 
         Livewire::actingAs($author)
             ->test('addon.action', getAddonActionProps($addon))
@@ -362,7 +364,7 @@ describe('upload new version menu item', function (): void {
         $modAuthor = User::factory()->moderator()->withMfa()->create();
         $mod = Mod::factory()->create();
         $addon = Addon::factory()->create(['mod_id' => $mod->id, 'owner_id' => $owner->id]);
-        $addon->additionalAuthors()->attach($modAuthor);
+        $addon->addCollaborator($modAuthor);
 
         Livewire::actingAs($modAuthor)
             ->test('addon.action', getAddonActionProps($addon))
@@ -476,6 +478,52 @@ describe('mandatory moderation reason', function (): void {
         expect($addon->fresh()->disabled)->toBeTrue();
     });
 
+    it('requires a reason from staff who detach from a parent mod they do not manage', function (): void {
+        $moderator = User::factory()->moderator()->create();
+        $addon = Addon::factory()->create(['mod_id' => Mod::factory()->create()->id]);
+
+        $component = Livewire::actingAs($moderator)
+            ->test('addon.action', getAddonActionProps($addon))
+            ->call('detach')
+            ->assertHasErrors(['moderationReason' => 'required']);
+
+        expect($addon->fresh()->detached_at)->toBeNull();
+
+        $component->set('moderationReason', 'Wrong parent mod')
+            ->call('detach')
+            ->assertHasNoErrors();
+
+        $event = TrackingEvent::query()->where('event_name', TrackingEventType::ADDON_DETACH->value)->sole();
+
+        expect($addon->fresh()->detached_at)->not->toBeNull()
+            ->and($event->is_moderation_action)->toBeTrue()
+            ->and($event->reason)->toBe('Wrong parent mod');
+    });
+
+    it('treats staff on the team who are not the owner as moderating', function (): void {
+        $moderator = User::factory()->moderator()->create();
+        $addon = Addon::factory()->create(['mod_id' => Mod::factory()->create()->id, 'disabled' => false]);
+        $addon->addCollaborator($moderator, CollaboratorPermission::applicableTo($addon));
+
+        $component = Livewire::actingAs($moderator)
+            ->test('addon.action', getAddonActionProps($addon))
+            ->call('disable')
+            ->assertHasErrors(['moderationReason' => 'required']);
+
+        expect($addon->fresh()->disabled)->toBeFalse();
+
+        $component->set('moderationReason', 'Malware report')
+            ->set('moderationUserMessage', 'Your addon is disabled while we check a report.')
+            ->call('disable')
+            ->assertHasNoErrors();
+
+        $event = TrackingEvent::query()->where('event_name', TrackingEventType::ADDON_DISABLE->value)->sole();
+
+        expect($addon->fresh()->disabled)->toBeTrue()
+            ->and($event->is_moderation_action)->toBeTrue()
+            ->and($event->reason)->toBe('Malware report');
+    });
+
     it('rejects a staff delete without a reason', function (): void {
         $mod = Mod::factory()->create();
         $addon = Addon::factory()->create(['mod_id' => $mod->id]);
@@ -511,5 +559,72 @@ describe('moderation history link', function (): void {
             ->test('addon.action', getAddonActionProps($addon))
             ->call('loadMenu')
             ->assertDontSee('Moderation History');
+    });
+});
+
+/**
+ * A publicly visible parent mod and addon, so the addon page renders for parent-mod members who are not on the addon.
+ *
+ * @return array{Mod, Addon}
+ */
+function publiclyVisibleAddonForActionTest(): array
+{
+    $sptVersion = SptVersion::query()->firstOrCreate(
+        ['version' => '3.9.0'],
+        SptVersion::factory()->make(['version' => '3.9.0'])->toArray(),
+    );
+
+    $mod = Mod::factory()->create(['disabled' => false, 'published_at' => now()->subDay()]);
+    $modVersion = ModVersion::factory()->create([
+        'mod_id' => $mod->id,
+        'disabled' => false,
+        'published_at' => now()->subDay(),
+        'spt_version_constraint' => '>=3.0.0',
+    ]);
+    $modVersion->sptVersions()->sync($sptVersion->id);
+
+    $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create([
+        'name' => 'Linked Addon',
+        'disabled' => false,
+    ]);
+
+    return [$mod, $addon];
+}
+
+describe('parent mod team', function (): void {
+    it('shows Detach to a parent-mod manager who is not on the addon', function (): void {
+        [$mod, $addon] = publiclyVisibleAddonForActionTest();
+        $manager = User::factory()->create();
+        $mod->addCollaborator($manager, [CollaboratorPermission::ManageAddons]);
+
+        $this->actingAs($manager)
+            ->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSee('Linked Addon')
+            ->assertSeeLivewire('addon.action');
+
+        Livewire::actingAs($manager)
+            ->test('addon.action', getAddonActionProps($addon))
+            ->call('loadMenu')
+            ->assertSee('Parent Mod Actions')
+            ->assertDontSee('Edit Addon')
+            ->call('detach')
+            ->assertHasNoErrors();
+
+        expect($addon->fresh()->detached_at)->not->toBeNull()
+            ->and(TrackingEvent::query()->where('visitable_id', $addon->id)->where('is_moderation_action', true)->exists())->toBeFalse();
+    });
+
+    it('does not offer Detach to a member of the parent mod without Manage addons', function (): void {
+        [$mod, $addon] = publiclyVisibleAddonForActionTest();
+        $member = User::factory()->create();
+        $mod->addCollaborator($member, [CollaboratorPermission::EditDetails]);
+
+        $this->actingAs($member)
+            ->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSee('Linked Addon')
+            ->assertSeeLivewire('ribbon.addon')
+            ->assertDontSeeLivewire('addon.action');
     });
 });
