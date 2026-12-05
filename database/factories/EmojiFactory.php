@@ -20,8 +20,9 @@ final class EmojiFactory extends Factory
         $shortcode = 'test_'.$this->faker->unique()->word();
 
         // Drawn from the emoticon block (U+1F600-1F64F): every codepoint there is a single-codepoint emoji that
-        // Twemoji ships, and taking a unique one keeps the emojis.codepoints unique index satisfied.
-        $codepoint = 0x1F600 + $this->faker->unique()->numberBetween(0, 0x4F);
+        // Twemoji ships, and taking a unique one keeps the emojis.codepoints unique index satisfied. The draw starts
+        // at U+1F603 because the create_emojis_table migration seeds `joy` as U+1F602.
+        $codepoint = 0x1F603 + $this->faker->unique()->numberBetween(0, 0x4C);
 
         return [
             'shortcode' => $shortcode,
