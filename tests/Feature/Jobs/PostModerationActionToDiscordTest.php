@@ -2,12 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Enums\ReportNoteKind;
+use App\Enums\ReportReason;
+use App\Enums\ReportStatus;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Jobs\PostModerationActionToDiscord;
 use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\Mod;
+use App\Models\Report;
+use App\Models\ReportNote;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
@@ -138,4 +143,73 @@ it('does nothing without a webhook', function (): void {
     $job->handle();
 
     Http::assertNothingSent();
+});
+
+/**
+ * @param  array<string, mixed>  $attributes
+ */
+function closedReport(Mod $mod, ReportStatus $status = ReportStatus::RESOLVED, array $attributes = []): Report
+{
+    return Report::factory()->create([
+        'reportable_type' => Mod::class,
+        'reportable_id' => $mod->id,
+        'reason' => ReportReason::SPAM,
+        'status' => $status,
+        ...$attributes,
+    ]);
+}
+
+function closingNote(Report $report): ReportNote
+{
+    return $report->notes()->create(['user_id' => auth()->id(), 'kind' => ReportNoteKind::from($report->status->value), 'body' => 'Looked fine']);
+}
+
+it('builds a closed report embed', function (ReportStatus $status, string $title, int $color): void {
+    $mod = Mod::factory()->create(['name' => 'Cool Mod']);
+    $report = closedReport($mod, $status);
+
+    $job = PostModerationActionToDiscord::forReportClosure($report, closingNote($report));
+    $embed = $job->payload['embeds'][0];
+    $fields = embedFields($job);
+
+    expect($embed['title'])->toBe(sprintf($title, $report->id))
+        ->and($embed['color'])->toBe($color)
+        ->and($embed['description'])->toContain(route('report-centre'))
+        ->and($fields->keys()->all())->toBe(['Target', 'Report reason', 'Moderator', 'Note'])
+        ->and($fields['Target'])->toContain('Cool Mod')->toContain($mod->getTrackingUrl())
+        ->and($fields['Report reason'])->toBe(ReportReason::SPAM->label())
+        ->and($fields['Moderator'])->toBe('StaffMember')
+        ->and($fields['Note'])->toBe('Looked fine')
+        ->and($job->payload['allowed_mentions'])->toBe(['parse' => []]);
+})->with([
+    [ReportStatus::RESOLVED, 'Report #%d resolved', 0x2ECC71],
+    [ReportStatus::DISMISSED, 'Report #%d dismissed', 0x95A5A6],
+]);
+
+it('leaves out the target of a closed report whose content is gone', function (): void {
+    $mod = Mod::factory()->create();
+    $report = closedReport($mod);
+    $mod->delete();
+    $report = $report->fresh();
+
+    $job = PostModerationActionToDiscord::forReportClosure($report, closingNote($report));
+
+    expect(embedFields($job)->keys()->all())->toBe(['Report reason', 'Moderator', 'Note']);
+});
+
+it('never names the reporter in a closed report embed', function (): void {
+    $reporter = User::factory()->create(['name' => 'SecretReporter']);
+    $report = closedReport(Mod::factory()->create(), attributes: ['reporter_id' => $reporter->id]);
+
+    $job = PostModerationActionToDiscord::forReportClosure($report, closingNote($report));
+
+    expect(json_encode($job->payload))->not->toContain('SecretReporter');
+});
+
+it('escapes markdown in a closed report target', function (): void {
+    $report = closedReport(Mod::factory()->create(['name' => 'x](https://evil.test) [y']));
+
+    $target = embedFields(PostModerationActionToDiscord::forReportClosure($report, closingNote($report)))['Target'];
+
+    expect($target)->toStartWith('[x\]\(https://evil.test\) \[y](');
 });

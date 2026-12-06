@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ReportNoteKind;
 use App\Enums\ReportStatus;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
@@ -11,6 +12,7 @@ use App\Models\Mod;
 use App\Models\ModList;
 use App\Models\Report;
 use App\Models\ReportAction;
+use App\Models\ReportNote;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Notifications\ReportSubmittedNotification;
@@ -26,6 +28,7 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Pagination\LengthAwarePaginator as BaseLengthAwarePaginator;
 use Illuminate\Support\Collection as SupportCollection;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Session;
@@ -77,6 +80,17 @@ new #[Layout('layouts::base')] class extends Component
     /** The tracking event ID to link */
     public int $selectedTrackingEventId = 0;
 
+    /** The report the note modal is writing to */
+    public int $noteReportId = 0;
+
+    /** update, resolved or dismissed */
+    public string $noteKind = '';
+
+    /** Deliberately no #[Validate]: executeAction() validates every attribute rule through getRules(). */
+    public string $noteBody = '';
+
+    public bool $showNoteModal = false;
+
     /**
      * Handle the component's mounting process.
      */
@@ -93,7 +107,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function reports(): BaseLengthAwarePaginator
     {
-        return Report::with(['reporter', 'reportable', 'assignee', 'actions.trackingEvent', 'actions.moderator'])
+        return Report::with(['reporter', 'reportable', 'assignee', 'actions.trackingEvent', 'actions.moderator', 'notes.user'])
             ->when($this->filterUnresolved, fn (Builder $query) => $query->where('status', ReportStatus::PENDING))
             ->when($this->filterReportId !== '', fn (Builder $query) => $query->where('id', (int) $this->filterReportId))
             ->when($this->filterReporterUsername !== '', fn (Builder $query) => $query->whereHas('reporter', fn (Builder $q) => $q->whereLike('name', '%'.$this->filterReporterUsername.'%')))
@@ -320,40 +334,73 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Mark the specified report as resolved.
+     * Open the modal for adding an update to, resolving or dismissing a report.
      */
-    public function markAsResolved(int $reportId): void
+    public function openNoteModal(int $reportId, string $kind): void
     {
-        $report = Report::query()->findOrFail($reportId);
-        $this->authorize('update', $report);
+        $this->noteReportId = $reportId;
+        $this->noteKind = $kind;
+        $this->noteBody = '';
+        $this->showNoteModal = true;
+    }
 
-        $report->update(['status' => ReportStatus::RESOLVED]);
+    /**
+     * Save the note modal: an update on an open report, or the note that closes it.
+     */
+    public function saveNote(): void
+    {
+        $this->validate([
+            'noteBody' => 'required|string|max:1000',
+            'noteKind' => 'required|in:update,resolved,dismissed',
+        ]);
 
+        $report = Report::query()->findOrFail($this->noteReportId);
+
+        if ($report->status !== ReportStatus::PENDING) {
+            $this->warnClosedMeanwhile();
+
+            return;
+        }
+
+        if ($this->noteKind === ReportNoteKind::UPDATE->value) {
+            $this->authorize('addUpdate', $report);
+
+            $report->notes()->create(['user_id' => auth()->id(), 'kind' => ReportNoteKind::UPDATE, 'body' => $this->noteBody]);
+            Flux::toast(text: 'Update added.');
+        } else {
+            $this->authorize('update', $report);
+
+            $status = ReportStatus::from($this->noteKind);
+
+            if (! resolve(ReportActionService::class)->closeReport($report, $status, $this->noteBody) instanceof ReportNote) {
+                $this->warnClosedMeanwhile();
+
+                return;
+            }
+
+            Flux::toast(text: sprintf('Report %s.', $status->value));
+        }
+
+        $this->closeNoteModal();
         $this->dispatch('$refresh');
     }
 
     /**
-     * Mark the specified report as dismissed.
-     */
-    public function markAsDismissed(int $reportId): void
-    {
-        $report = Report::query()->findOrFail($reportId);
-        $this->authorize('update', $report);
-
-        $report->update(['status' => ReportStatus::DISMISSED]);
-
-        $this->dispatch('$refresh');
-    }
-
-    /**
-     * Mark the specified report as unresolved (back to pending).
+     * Mark the specified report as unresolved (back to pending), recording the reopen on its timeline.
      */
     public function markAsUnresolved(int $reportId): void
     {
         $report = Report::query()->findOrFail($reportId);
         $this->authorize('unresolve', $report);
 
-        $report->update(['status' => ReportStatus::PENDING]);
+        if ($report->status === ReportStatus::PENDING) {
+            return;
+        }
+
+        DB::transaction(function () use ($report): void {
+            $report->update(['status' => ReportStatus::PENDING]);
+            $report->notes()->create(['user_id' => auth()->id(), 'kind' => ReportNoteKind::REOPENED]);
+        });
 
         $this->dispatch('$refresh');
     }
@@ -611,6 +658,18 @@ new #[Layout('layouts::base')] class extends Component
         $service = resolve(ReportActionService::class);
 
         return $service->takeAction(report: $report, eventType: TrackingEventType::COMMENT_RESTORE, trackable: $comment, actionCallback: fn () => $comment->update(['deleted_at' => null, 'deleted_by' => null, 'staff_moderated_at' => now()]), resolveReport: $this->resolveAfterAction, reason: $this->actionNote ?: null);
+    }
+
+    private function closeNoteModal(): void
+    {
+        $this->showNoteModal = false;
+        $this->reset(['noteReportId', 'noteKind', 'noteBody']);
+    }
+
+    private function warnClosedMeanwhile(): void
+    {
+        Flux::toast(text: 'This report was closed in the meantime.', variant: 'warning');
+        $this->closeNoteModal();
     }
 
     /**

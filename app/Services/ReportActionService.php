@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\ReportNoteKind;
 use App\Enums\ReportStatus;
 use App\Enums\TrackingEventType;
+use App\Jobs\PostModerationActionToDiscord;
 use App\Models\Report;
 use App\Models\ReportAction;
+use App\Models\ReportNote;
 use App\Models\TrackingEvent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Service for managing moderation actions taken on reports.
@@ -62,12 +67,53 @@ final readonly class ReportActionService
                 'moderator_id' => Auth::id(),
             ]);
 
-            // Optionally mark the report as resolved
             if ($resolveReport) {
-                $report->update(['status' => ReportStatus::RESOLVED]);
+                $this->closeReport($report, ReportStatus::RESOLVED, (string) $reason);
             }
 
             return $reportAction;
+        });
+    }
+
+    /**
+     * Close a report, recording the moderator's note on its timeline. The only way a report is closed.
+     *
+     * Returns null, writing and posting nothing, when the report is no longer pending: someone else closed it first.
+     */
+    public function closeReport(Report $report, ReportStatus $status, string $note): ?ReportNote
+    {
+        // loadMissing, never load: content deleted by the resolving action only survives in the loaded model.
+        $report->loadMissing('reportable');
+
+        return DB::transaction(function () use ($report, $status, $note): ?ReportNote {
+            // Conditional on still being pending, so two closes racing each other can't both land.
+            $closed = Report::query()->whereKey($report->id)->where('status', ReportStatus::PENDING)->update(['status' => $status]);
+
+            if ($closed === 0) {
+                return null;
+            }
+
+            $report->status = $status;
+            $report->syncOriginalAttribute('status');
+
+            $closingNote = $report->notes()->create([
+                'user_id' => Auth::id(),
+                'kind' => ReportNoteKind::from($status->value),
+                'body' => $note,
+            ]);
+
+            if (filled(config('discord-alerts.webhook_urls.moderation'))) {
+                try {
+                    dispatch(PostModerationActionToDiscord::forReportClosure($report, $closingNote))->afterCommit();
+                } catch (Throwable $throwable) {
+                    Log::error('Failed to queue report closure Discord notice', [
+                        'report_id' => $report->id,
+                        'error' => $throwable->getMessage(),
+                    ]);
+                }
+            }
+
+            return $closingNote;
         });
     }
 

@@ -24,50 +24,44 @@
 @endphp
 
 @if ($top !== null)
-    <div
-        class="relative flex items-center gap-1"
-        x-data="{ open: false }"
-        x-on:mouseenter="open = true"
-        x-on:mouseleave="open = false"
-        {{-- role="img" makes the aria-label authoritative for the whole figure; on a bare div the label would not be
-             reliably announced. --}}
-        role="img"
-        aria-label="{{ Number::format($total) }} {{ __(Str::plural('Reaction', $total)) }}: {{ $breakdown }}"
-        data-test="reaction-summary-{{ $reactableId }}"
-    >
-        <span class="pt-0.5">{{ Number::format($total) }}</span>
-
-        <img
-            src="{{ $top->image_url }}"
-            alt="{{ $top->alt_text }}"
-            class="size-5"
-            loading="lazy"
-        />
-
-        {{-- Breakdown on hover. aria-hidden because the same information is on the wrapper's aria-label, which is
-             what keyboard and screen-reader users get. --}}
+    {{-- A top-layer popover, so the overflow-hidden cards cannot clip it. Flux marks the panel aria-hidden: the same
+         information is on the trigger's aria-label. --}}
+    <flux:tooltip>
         <div
-            x-show="open"
-            x-cloak
-            x-transition.opacity.duration.100ms
-            aria-hidden="true"
-            class="absolute bottom-full right-0 z-30 mb-1 w-max rounded-lg border border-gray-700 bg-gray-900 px-2 py-1.5 shadow-lg shadow-gray-950"
+            class="flex items-center gap-1"
+            {{-- role="img" makes the aria-label authoritative for the whole figure; on a bare div the label would not
+                 be reliably announced. --}}
+            role="img"
+            aria-label="{{ Number::format($total) }} {{ __(Str::plural('Reaction', $total)) }}: {{ $breakdown }}"
+            data-test="reaction-summary-{{ $reactableId }}"
+        >
+            <span class="pt-0.5">{{ Number::format($total) }}</span>
+
+            <img
+                src="{{ $top->image_url }}"
+                alt="{{ $top->alt_text }}"
+                class="size-5"
+                loading="lazy"
+            />
+        </div>
+
+        {{-- No display utility on the content itself: it would override the UA's hidden-popover display:none. --}}
+        <flux:tooltip.content
+            class="space-y-1 text-left"
             data-test="reaction-breakdown-{{ $reactableId }}"
         >
-            <div class="flex flex-col gap-1">
-                @foreach ($used as $item)
-                    <div class="flex items-center gap-1.5 text-xs text-gray-300">
-                        <img
-                            src="{{ $item->image_url }}"
-                            alt="{{ $item->alt_text }}"
-                            class="size-4"
-                            loading="lazy"
-                        />
-                        <span class="tabular-nums">{{ Number::format($counts[$item->id]) }}</span>
-                        <span class="text-gray-400">{{ $item->label }}</span>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-    </div>
+            @foreach ($used as $item)
+                <div class="flex items-center gap-1.5">
+                    <img
+                        src="{{ $item->image_url }}"
+                        alt="{{ $item->alt_text }}"
+                        class="size-4"
+                        loading="lazy"
+                    />
+                    <span class="tabular-nums">{{ Number::format($counts[$item->id]) }}</span>
+                    <span class="text-zinc-400">{{ $item->label }}</span>
+                </div>
+            @endforeach
+        </flux:tooltip.content>
+    </flux:tooltip>
 @endif

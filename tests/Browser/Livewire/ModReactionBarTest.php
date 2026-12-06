@@ -159,30 +159,34 @@ describe('Mod reaction bar', function (): void {
         expect(Reaction::query()->count())->toBe(1);
     });
 
-    it('reveals the per-emoji breakdown when the card summary is hovered', function (): void {
+    it('reveals the per-emoji breakdown, unclipped, when the card summary is hovered', function (): void {
         $viewer = User::factory()->create();
 
-        $mod = Mod::factory()->create([
+        // Short names keep the title and byline to one line each on the compact mobile card, so the stats row sits
+        // high, and the five-row panel (every whitelisted emoji) is taller than the room above it. That is where the
+        // card's overflow-hidden used to cut the panel off.
+        $mod = Mod::factory()->recycle(User::factory()->create(['name' => 'Al']))->create([
+            'name' => 'Qux',
             'disabled' => false,
             'published_at' => now()->subHour(),
         ]);
         ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '1.0.0']);
 
-        foreach (['fire', 'fire', 'heart'] as $shortcode) {
+        foreach (Emoji::query()->enabled()->get() as $emoji) {
             $mod->reactions()->create([
                 'user_id' => User::factory()->create()->id,
-                'emoji_id' => Emoji::query()->where('shortcode', $shortcode)->sole()->id,
+                'emoji_id' => $emoji->id,
             ]);
         }
 
         $this->actingAs($viewer);
 
         $page = visit(route('mods'))
-            ->on()->desktop()
+            ->on()->mobile()
             ->waitForText($mod->name);
 
-        // x-show keeps the panel in the DOM but hidden, so presence proves nothing - assertMissing is the
-        // visibility check here, and it has to flip to visible on hover.
+        // The closed popover stays in the DOM, so presence proves nothing - assertMissing is the visibility check
+        // here, and it has to flip to visible on hover.
         $page->assertPresent('@reaction-breakdown-'.$mod->id)
             ->assertMissing('@reaction-breakdown-'.$mod->id)
             ->hover('@reaction-summary-'.$mod->id)
@@ -190,5 +194,15 @@ describe('Mod reaction bar', function (): void {
             ->assertSeeIn('[data-test="reaction-breakdown-'.$mod->id.'"]', 'Fire')
             ->assertSeeIn('[data-test="reaction-breakdown-'.$mod->id.'"]', 'Heart')
             ->assertNoJavaScriptErrors();
+
+        // assertVisible passes for a clipped panel too, so hit-test its top edge: clipped, that point is the page.
+        expect($page->script(<<<JS
+            (() => {
+                const panel = document.querySelector('[data-test="reaction-breakdown-{$mod->id}"]');
+                const box = panel.getBoundingClientRect();
+
+                return panel.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 2));
+            })()
+        JS))->toBeTrue();
     });
 });
