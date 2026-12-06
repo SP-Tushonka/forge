@@ -159,20 +159,6 @@
 
                                             {{-- Report details --}}
                                             <div class="space-y-2 lg:mb-3">
-
-                                                @if ($report->context)
-                                                    <div class="flex items-start space-x-2">
-                                                        <flux:icon.chat-bubble-left-ellipsis
-                                                            class="mt-0.5 size-4 flex-shrink-0 text-blue-500"
-                                                        />
-                                                        <div>
-                                                            <span class="text-sm font-medium text-white">Reason:</span>
-                                                            <p class="text-sm text-gray-400">
-                                                                {{ $report->context }}</p>
-                                                        </div>
-                                                    </div>
-                                                @endif
-
                                                 @if ($report->context)
                                                     <div class="flex items-start space-x-2">
                                                         <flux:icon.information-circle
@@ -186,6 +172,26 @@
                                                         </div>
                                                     </div>
                                                 @endif
+
+                                                @foreach ($report->notes as $note)
+                                                    <div class="flex items-start space-x-2">
+                                                        <flux:icon
+                                                            :name="$note->kind->icon()"
+                                                            class="{{ $note->kind->iconColor() }} mt-0.5 size-4 flex-shrink-0"
+                                                        />
+                                                        <div>
+                                                            <span class="text-sm font-medium text-white">
+                                                                {{ $note->kind->heading($note->user?->name ?? 'a deleted account') }}
+                                                                <span class="font-normal text-gray-500">·
+                                                                    {{ $note->created_at?->diffForHumans() }}</span>{{ $note->kind->closesReport() ? ':' : '' }}
+                                                            </span>
+                                                            @if ($note->body !== null)
+                                                                <p class="text-sm text-gray-400">{!! nl2br(e($note->body)) !!}
+                                                                </p>
+                                                            @endif
+                                                        </div>
+                                                    </div>
+                                                @endforeach
                                             </div>
 
                                             {{-- Quick Actions Section - Only visible to the moderator who picked up the report --}}
@@ -462,7 +468,8 @@
                                                                         {{ $action->trackingEvent->event_display_name }}
                                                                     </span>
                                                                     <span class="text-gray-400">
-                                                                        by {{ $action->moderator?->name ?? 'a deleted account' }}
+                                                                        by
+                                                                        {{ $action->moderator?->name ?? 'a deleted account' }}
                                                                     </span>
                                                                     <span class="text-gray-500">
                                                                         {{ $action->created_at->diffForHumans() }}
@@ -527,9 +534,19 @@
                                                                 <span>Release</span>
                                                             </button>
 
+                                                            @can('addUpdate', $report)
+                                                                <button
+                                                                    wire:click="openNoteModal({{ $report->id }}, 'update')"
+                                                                    class="inline-flex items-center space-x-1 text-xs text-blue-400 transition-colors duration-150 hover:text-blue-300"
+                                                                >
+                                                                    <flux:icon.pencil-square class="size-4" />
+                                                                    <span>Add update</span>
+                                                                </button>
+                                                            @endcan
+
                                                             {{-- Resolve/Dismiss only visible when picked up --}}
                                                             <button
-                                                                wire:click="markAsResolved({{ $report->id }})"
+                                                                wire:click="openNoteModal({{ $report->id }}, 'resolved')"
                                                                 class="inline-flex items-center space-x-1 text-xs text-green-400 transition-colors duration-150 hover:text-green-300"
                                                             >
                                                                 <flux:icon.check class="size-4" />
@@ -537,7 +554,7 @@
                                                             </button>
 
                                                             <button
-                                                                wire:click="markAsDismissed({{ $report->id }})"
+                                                                wire:click="openNoteModal({{ $report->id }}, 'dismissed')"
                                                                 class="inline-flex items-center space-x-1 text-xs text-gray-400 transition-colors duration-150 hover:text-gray-300"
                                                             >
                                                                 <flux:icon.x-mark class="size-4" />
@@ -713,9 +730,19 @@
                                                                 <span>Release</span>
                                                             </button>
 
+                                                            @can('addUpdate', $report)
+                                                                <button
+                                                                    wire:click="openNoteModal({{ $report->id }}, 'update')"
+                                                                    class="inline-flex items-center space-x-1 text-xs text-blue-400 transition-colors duration-150 hover:text-blue-300"
+                                                                >
+                                                                    <flux:icon.pencil-square class="size-4" />
+                                                                    <span>Add update</span>
+                                                                </button>
+                                                            @endcan
+
                                                             {{-- Resolve/Dismiss only visible when picked up --}}
                                                             <button
-                                                                wire:click="markAsResolved({{ $report->id }})"
+                                                                wire:click="openNoteModal({{ $report->id }}, 'resolved')"
                                                                 class="inline-flex items-center space-x-1 text-xs text-green-400 transition-colors duration-150 hover:text-green-300"
                                                             >
                                                                 <flux:icon.check class="size-4" />
@@ -723,7 +750,7 @@
                                                             </button>
 
                                                             <button
-                                                                wire:click="markAsDismissed({{ $report->id }})"
+                                                                wire:click="openNoteModal({{ $report->id }}, 'dismissed')"
                                                                 class="inline-flex items-center space-x-1 text-xs text-gray-400 transition-colors duration-150 hover:text-gray-300"
                                                             >
                                                                 <flux:icon.x-mark class="size-4" />
@@ -1144,6 +1171,70 @@
                         </div>
                     </div>
                 </div>
+            </flux:modal>
+
+            {{-- Note Modal: add update, resolve or dismiss --}}
+            <flux:modal
+                wire:model="showNoteModal"
+                class="max-w-lg"
+            >
+                @if ($noteKind !== '')
+                    @php
+                        $closeHint = __('Staff only: shown on this report and posted to the staff Discord channel.');
+                        [$noteTitle, $noteLabel, $notePlaceholder, $noteHint, $noteConfirm] = match ($noteKind) {
+                            'update' => [
+                                __('Add update to report'),
+                                __('Update'),
+                                __('What is being done about this report?'),
+                                __('Staff only.'),
+                                __('Add update'),
+                            ],
+                            'resolved' => [
+                                __('Resolve report'),
+                                __('Resolution note'),
+                                __('Why is this report being resolved?'),
+                                $closeHint,
+                                __('Resolve'),
+                            ],
+                            default => [
+                                __('Dismiss report'),
+                                __('Resolution note'),
+                                __('Why is this report being dismissed?'),
+                                $closeHint,
+                                __('Dismiss'),
+                            ],
+                        };
+                    @endphp
+
+                    <flux:heading size="lg">{{ $noteTitle }} #{{ $noteReportId }}</flux:heading>
+
+                    <div class="mt-4">
+                        <flux:textarea
+                            wire:model="noteBody"
+                            label="{{ $noteLabel }}"
+                            badge="Required"
+                            placeholder="{{ $notePlaceholder }}"
+                            rows="4"
+                        />
+                        <p class="mt-1 text-xs text-gray-400">{{ $noteHint }}</p>
+                    </div>
+
+                    <div class="mt-6 flex justify-end gap-3">
+                        <flux:button
+                            variant="ghost"
+                            wire:click="$set('showNoteModal', false)"
+                        >
+                            {{ __('Cancel') }}
+                        </flux:button>
+                        <flux:button
+                            wire:click="saveNote"
+                            x-bind:disabled="!$wire.noteBody.trim()"
+                            variant="{{ $noteKind === 'dismissed' ? 'filled' : 'primary' }}"
+                        >
+                            {{ $noteConfirm }}
+                        </flux:button>
+                    </div>
+                @endif
             </flux:modal>
 
             {{-- Link Existing Action Modal --}}

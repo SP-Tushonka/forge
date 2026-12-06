@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Contracts\Trackable;
+use App\Enums\ReportNoteKind;
 use App\Enums\TrackingEventType;
 use App\Models\AddonVersion;
 use App\Models\ModList;
+use App\Models\Report;
+use App\Models\ReportNote;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -43,7 +46,7 @@ final class PostModerationActionToDiscord implements ShouldQueue
         $type = TrackingEventType::from((string) $event->event_name);
 
         $fields = array_values(array_filter([
-            self::field('Target', self::target($type, $trackable)),
+            self::field('Target', self::target($trackable, linked: ! str_ends_with($type->value, '_delete'))),
             self::field('User', self::affectedUser($event)),
             self::field('Moderator', self::escape($event->user?->name ?? 'System')),
             self::field('Reason', $event->reason),
@@ -64,6 +67,35 @@ final class PostModerationActionToDiscord implements ShouldQueue
                 },
                 'fields' => $fields,
                 'timestamp' => ($event->created_at ?? now())->toIso8601String(),
+            ]],
+        ]);
+    }
+
+    /**
+     * Announce a resolved or dismissed report. Built in the request for the same reason as forEvent: the resolving
+     * action may have deleted the reported content.
+     */
+    public static function forReportClosure(Report $report, ReportNote $note): self
+    {
+        /** @var Model|null $reportable */
+        $reportable = $report->reportable;
+
+        $fields = array_values(array_filter([
+            self::field('Target', self::target($reportable, linked: true)),
+            self::field('Report reason', $report->reason->label()),
+            self::field('Moderator', self::escape($note->user?->name ?? 'System')),
+            self::field('Note', $note->body),
+        ]));
+
+        return new self([
+            'username' => 'ForgeBot',
+            'allowed_mentions' => ['parse' => []],
+            'embeds' => [[
+                'title' => sprintf('Report #%d %s', $report->id, $note->kind->value),
+                'description' => sprintf('[Report Centre](%s)', route('report-centre')),
+                'color' => $note->kind === ReportNoteKind::RESOLVED ? 0x2ECC71 : 0x95A5A6,
+                'fields' => $fields,
+                'timestamp' => ($note->created_at ?? now())->toIso8601String(),
             ]],
         ]);
     }
@@ -114,7 +146,7 @@ final class PostModerationActionToDiscord implements ShouldQueue
         return addcslashes($text, '\\[]()*_~`|>');
     }
 
-    private static function target(TrackingEventType $type, ?Model $trackable): ?string
+    private static function target(?Model $trackable, bool $linked): ?string
     {
         [$title, $url] = match (true) {
             $trackable instanceof Trackable => [$trackable->getTrackingTitle(), $trackable->getTrackingUrl()],
@@ -130,7 +162,7 @@ final class PostModerationActionToDiscord implements ShouldQueue
             return null;
         }
 
-        if ($url === null || str_ends_with($type->value, '_delete')) {
+        if ($url === null || ! $linked) {
             return self::escape($title);
         }
 

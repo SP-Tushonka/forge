@@ -32,6 +32,7 @@ use Override;
  * @property User $reporter
  * @property User|null $assignee
  * @property-read Collection<int, ReportAction> $actions
+ * @property-read Collection<int, ReportNote> $notes
  * @property-read Collection<int, TrackingEvent> $trackingEvents
  */
 final class Report extends Model
@@ -77,6 +78,16 @@ final class Report extends Model
     public function actions(): HasMany
     {
         return $this->hasMany(ReportAction::class);
+    }
+
+    /**
+     * Get the report's timeline entries, oldest first.
+     *
+     * @return HasMany<ReportNote, $this>
+     */
+    public function notes(): HasMany
+    {
+        return $this->hasMany(ReportNote::class)->orderBy('id');
     }
 
     /**
