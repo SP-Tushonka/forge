@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\ReportStatus;
 use App\Models\Report;
 use App\Models\User;
 
@@ -102,6 +103,20 @@ final class ReportPolicy
         }
 
         return $user->isAdmin();
+    }
+
+    /**
+     * Determine whether the user can add a progress update. Only the moderator holding an open report can.
+     */
+    public function addUpdate(User $user, Report $report): bool
+    {
+        if (! $user->hasVerifiedEmail()) {
+            return false;
+        }
+
+        return $user->isModOrAdmin()
+            && $report->assignee_id === $user->id
+            && $report->status === ReportStatus::PENDING;
     }
 
     /**

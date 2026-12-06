@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ReportStatus;
 use App\Models\Report;
 use App\Models\User;
 use App\Policies\ReportPolicy;
@@ -168,5 +169,32 @@ describe('unresolve Policy Method', function (): void {
 
     it('returns false for regular users', function (): void {
         expect($this->policy->unresolve($this->user, $this->report))->toBeFalse();
+    });
+});
+
+describe('addUpdate Policy Method', function (): void {
+    beforeEach(function (): void {
+        $this->report->update(['status' => ReportStatus::PENDING, 'assignee_id' => $this->moderator->id]);
+    });
+
+    it('returns true for the moderator holding a pending report', function (): void {
+        expect($this->policy->addUpdate($this->moderator, $this->report))->toBeTrue();
+    });
+
+    it('returns false for staff not holding the report', function (): void {
+        expect($this->policy->addUpdate($this->admin, $this->report))->toBeFalse();
+    });
+
+    it('returns false once the report is closed', function (): void {
+        $this->report->update(['status' => ReportStatus::RESOLVED]);
+
+        expect($this->policy->addUpdate($this->moderator, $this->report))->toBeFalse();
+    });
+
+    it('returns false for an unverified assignee', function (): void {
+        $unverifiedModerator = User::factory()->moderator()->unverified()->create();
+        $this->report->update(['assignee_id' => $unverifiedModerator->id]);
+
+        expect($this->policy->addUpdate($unverifiedModerator, $this->report))->toBeFalse();
     });
 });

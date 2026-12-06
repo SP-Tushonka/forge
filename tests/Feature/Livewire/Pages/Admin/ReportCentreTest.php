@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ReportNoteKind;
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Enums\TrackingEventType;
@@ -12,6 +13,8 @@ use App\Models\ModList;
 use App\Models\Report;
 use App\Models\TrackingEvent;
 use App\Models\User;
+use App\Services\ReportActionService;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -142,44 +145,6 @@ it('displays comment content preview correctly', function (): void {
         ->assertSee('Comment Author')
         ->assertSee('Comment') // Content type label
         ->assertSee('This is a long comment that contains HTML tags');
-});
-
-it('can mark reports as resolved', function (): void {
-    $reporter = User::factory()->create();
-    $mod = Mod::factory()->create();
-
-    $report = Report::factory()->create([
-        'reporter_id' => $reporter->id,
-        'reportable_type' => Mod::class,
-        'reportable_id' => $mod->id,
-        'status' => ReportStatus::PENDING,
-    ]);
-
-    $this->actingAs($this->adminUser);
-
-    Livewire::test('pages::admin.report-centre')
-        ->call('markAsResolved', $report->id);
-
-    expect($report->fresh()->status)->toBe(ReportStatus::RESOLVED);
-});
-
-it('can mark reports as dismissed', function (): void {
-    $reporter = User::factory()->create();
-    $mod = Mod::factory()->create();
-
-    $report = Report::factory()->create([
-        'reporter_id' => $reporter->id,
-        'reportable_type' => Mod::class,
-        'reportable_id' => $mod->id,
-        'status' => ReportStatus::PENDING,
-    ]);
-
-    $this->actingAs($this->adminUser);
-
-    Livewire::test('pages::admin.report-centre')
-        ->call('markAsDismissed', $report->id);
-
-    expect($report->fresh()->status)->toBe(ReportStatus::DISMISSED);
 });
 
 it('can unresolve a resolved report as admin', function (): void {
@@ -543,8 +508,7 @@ describe('Mod List reports', function (): void {
 
         $this->actingAs($this->adminUser);
 
-        Livewire::test('pages::admin.report-centre')
-            ->call('markAsResolved', $report->id);
+        submitReportNote($report, 'resolved', 'Spam list, removed it.');
 
         expect($report->fresh()->status)->toBe(ReportStatus::RESOLVED);
     });
@@ -655,7 +619,9 @@ describe('Mod List reports', function (): void {
         Livewire::test('pages::admin.report-centre')
             ->assertSuccessful()
             ->assertSee('Content has been deleted')
-            ->call('markAsResolved', $report->id);
+            ->call('openNoteModal', $report->id, 'resolved')
+            ->set('noteBody', 'List removed.')
+            ->call('saveNote');
 
         expect($report->fresh()->status)->toBe(ReportStatus::RESOLVED);
     });
@@ -737,3 +703,175 @@ it('requires a reason for every report action', function (string $action): void 
         ->and($owner->fresh()->isBanned())->toBeFalse()
         ->and($report->actions()->count())->toBe(0);
 })->with(['ban_user', 'disable_mod']);
+
+function submitReportNote(Report $report, string $kind, string $body): Testable
+{
+    return Livewire::test('pages::admin.report-centre')
+        ->call('openNoteModal', $report->id, $kind)
+        ->set('noteBody', $body)
+        ->call('saveNote');
+}
+
+describe('case timeline', function (): void {
+    beforeEach(function (): void {
+        $this->report = Report::factory()->create([
+            'reportable_type' => Mod::class,
+            'reportable_id' => Mod::factory()->create()->id,
+            'status' => ReportStatus::PENDING,
+            'assignee_id' => $this->adminUser->id,
+            'context' => 'Context-xyz',
+        ]);
+
+        $this->actingAs($this->adminUser);
+    });
+
+    it('adds an update as the moderator holding the report', function (): void {
+        submitReportNote($this->report, 'update', 'Contacted the owner.')
+            ->assertHasNoErrors()
+            ->assertSet('showNoteModal', false);
+
+        $note = $this->report->notes()->sole();
+
+        expect($note->kind)->toBe(ReportNoteKind::UPDATE)
+            ->and($note->user_id)->toBe($this->adminUser->id)
+            ->and($note->body)->toBe('Contacted the owner.')
+            ->and($this->report->fresh()->status)->toBe(ReportStatus::PENDING);
+    });
+
+    it('refuses an update from staff not holding the report', function (): void {
+        $this->actingAs(User::factory()->moderator()->create());
+
+        submitReportNote($this->report, 'update', 'Not mine.')->assertForbidden();
+
+        expect($this->report->notes()->count())->toBe(0);
+    });
+
+    it('closes a report with a note', function (ReportStatus $status): void {
+        submitReportNote($this->report, $status->value, 'Checked.')->assertHasNoErrors();
+
+        $note = $this->report->notes()->sole();
+
+        expect($this->report->fresh()->status)->toBe($status)
+            ->and($note->kind)->toBe(ReportNoteKind::from($status->value))
+            ->and($note->body)->toBe('Checked.');
+    })->with([ReportStatus::RESOLVED, ReportStatus::DISMISSED]);
+
+    it('refuses an empty note', function (string $kind, string $body): void {
+        submitReportNote($this->report, $kind, $body)->assertHasErrors(['noteBody' => 'required']);
+
+        expect($this->report->notes()->count())->toBe(0)
+            ->and($this->report->fresh()->status)->toBe(ReportStatus::PENDING);
+    })->with(['update', 'resolved', 'dismissed'])->with(['', "  \n "]);
+
+    it('refuses a note over 1000 characters', function (): void {
+        submitReportNote($this->report, 'resolved', str_repeat('a', 1001))->assertHasErrors(['noteBody' => 'max']);
+
+        expect($this->report->fresh()->status)->toBe(ReportStatus::PENDING);
+    });
+
+    it('refuses any other kind', function (string $kind): void {
+        submitReportNote($this->report, $kind, 'Sneaky.')->assertHasErrors(['noteKind']);
+
+        expect($this->report->notes()->count())->toBe(0)
+            ->and($this->report->fresh()->status)->toBe(ReportStatus::PENDING);
+    })->with(['pending', 'reopened', 'nonsense']);
+
+    it('leaves alone a report someone else closed meanwhile', function (string $kind): void {
+        $component = Livewire::test('pages::admin.report-centre')
+            ->call('openNoteModal', $this->report->id, $kind)
+            ->set('noteBody', 'Mine');
+
+        $this->actingAs(User::factory()->moderator()->create());
+        resolve(ReportActionService::class)->closeReport($this->report, ReportStatus::DISMISSED, 'Theirs');
+        $this->actingAs($this->adminUser);
+
+        $component->call('saveNote')->assertSet('showNoteModal', false);
+
+        expect($this->report->notes()->pluck('body')->all())->toBe(['Theirs'])
+            ->and($this->report->fresh()->status)->toBe(ReportStatus::DISMISSED);
+    })->with(['update', 'resolved']);
+
+    it('records the action reason when resolving after an action', function (): void {
+        Livewire::test('pages::admin.report-centre')
+            ->call('openActionModal', $this->report->id, 'disable_mod')
+            ->set('actionNote', 'Malware found')
+            ->set('actionUserMessage', 'Your mod was disabled.')
+            ->set('resolveAfterAction', true)
+            ->call('executeAction')
+            ->assertHasNoErrors();
+
+        $note = $this->report->notes()->sole();
+
+        expect($note->kind)->toBe(ReportNoteKind::RESOLVED)
+            ->and($note->body)->toBe('Malware found')
+            ->and($note->user_id)->toBe($this->adminUser->id);
+    });
+
+    it('adds a single reopened entry on reopen', function (): void {
+        resolve(ReportActionService::class)->closeReport($this->report, ReportStatus::RESOLVED, 'Done');
+
+        Livewire::test('pages::admin.report-centre')
+            ->set('filterUnresolved', false)
+            ->call('markAsUnresolved', $this->report->id)
+            ->call('markAsUnresolved', $this->report->id);
+
+        $notes = $this->report->notes()->get();
+
+        expect($notes->pluck('kind')->all())->toBe([ReportNoteKind::RESOLVED, ReportNoteKind::REOPENED])
+            ->and($notes->last()->body)->toBeNull()
+            ->and($notes->last()->user_id)->toBe($this->adminUser->id)
+            ->and($this->report->fresh()->status)->toBe(ReportStatus::PENDING);
+    });
+
+    it('keeps every entry across reopen and re-close', function (): void {
+        submitReportNote($this->report, 'update', 'First step');
+        submitReportNote($this->report, 'resolved', 'Done');
+        Livewire::test('pages::admin.report-centre')->set('filterUnresolved', false)->call('markAsUnresolved', $this->report->id);
+        submitReportNote($this->report, 'update', 'Second look');
+        submitReportNote($this->report, 'dismissed', 'Not actionable after all');
+
+        expect($this->report->notes()->pluck('kind')->all())->toBe([
+            ReportNoteKind::UPDATE, ReportNoteKind::RESOLVED, ReportNoteKind::REOPENED, ReportNoteKind::UPDATE, ReportNoteKind::DISMISSED,
+        ])->and($this->report->notes()->whereNotNull('body')->pluck('body')->all())->toBe([
+            'First step', 'Done', 'Second look', 'Not actionable after all',
+        ]);
+    });
+
+    it('draws the timeline below the additional context in order', function (): void {
+        $name = $this->adminUser->name;
+        submitReportNote($this->report, 'update', 'First step');
+        submitReportNote($this->report, 'resolved', 'Done');
+        Livewire::test('pages::admin.report-centre')->set('filterUnresolved', false)->call('markAsUnresolved', $this->report->id);
+        submitReportNote($this->report, 'update', 'Second look');
+
+        Livewire::test('pages::admin.report-centre')
+            ->assertSeeInOrder(['Context-xyz', 'First step', "Resolved by {$name}", 'Done', "Reopened by {$name}", 'Second look']);
+    });
+
+    it('names a deleted author as a deleted account', function (): void {
+        $moderator = User::factory()->moderator()->create();
+        $this->report->notes()->create(['user_id' => $moderator->id, 'kind' => ReportNoteKind::UPDATE, 'body' => 'Handing over.']);
+        $moderator->forceDelete();
+
+        Livewire::test('pages::admin.report-centre')
+            ->assertSee('a deleted account')
+            ->assertSee('Handing over.');
+    });
+
+    it('shows Add update only to the moderator holding a pending report', function (): void {
+        Livewire::test('pages::admin.report-centre')->assertSee('Add update');
+
+        $this->actingAs(User::factory()->moderator()->create());
+        Livewire::test('pages::admin.report-centre')->assertDontSee('Add update');
+
+        $this->actingAs($this->adminUser);
+        $this->report->update(['status' => ReportStatus::RESOLVED]);
+        Livewire::test('pages::admin.report-centre')->set('filterUnresolved', false)->assertDontSee('Add update');
+    });
+
+    it('shows the report context only once', function (): void {
+        $html = Livewire::test('pages::admin.report-centre')->html();
+
+        expect(mb_substr_count($html, 'Context-xyz'))->toBe(1);
+    });
+});
