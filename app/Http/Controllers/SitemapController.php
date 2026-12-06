@@ -198,7 +198,7 @@ final class SitemapController extends Controller
     }
 
     /**
-     * Query for the users who should have an indexable profile: the owners and additional authors of publicly visible
+     * Query for the users who should have an indexable profile: the owners and collaborators of publicly visible
      * mods and addons, excluding banned users (whose profiles redirect away).
      *
      * @return Builder<User>
@@ -224,7 +224,7 @@ final class SitemapController extends Controller
     }
 
     /**
-     * Collect the distinct user IDs who own or co-author at least one publicly visible mod or addon.
+     * Collect the distinct user IDs who own or collaborate on at least one publicly visible mod or addon.
      *
      * @return Collection<int, mixed>
      */
@@ -235,12 +235,12 @@ final class SitemapController extends Controller
 
         $ownerIds = $publicMods->pluck('owner_id')->merge($publicAddons->pluck('owner_id'));
 
-        $modAuthorIds = DB::table('additional_authors')
+        $modAuthorIds = DB::table('collaborators')
             ->where('authorable_type', (new Mod)->getMorphClass())
             ->whereIn('authorable_id', $publicMods->pluck('id'))
             ->pluck('user_id');
 
-        $addonAuthorIds = DB::table('additional_authors')
+        $addonAuthorIds = DB::table('collaborators')
             ->where('authorable_type', (new Addon)->getMorphClass())
             ->whereIn('authorable_id', $publicAddons->pluck('id'))
             ->pluck('user_id');

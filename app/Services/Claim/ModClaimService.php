@@ -74,15 +74,21 @@ final readonly class ModClaimService
      */
     public function award(ModClaim $claim, ClaimVerificationMethod $method, ?string $verifiedUrl = null): bool
     {
-        return DB::transaction(function () use ($claim, $method, $verifiedUrl): bool {
-            $assigned = Mod::withoutGlobalScopes()
-                ->whereKey($claim->mod_id)
-                ->whereNull('owner_id')
-                ->update(['owner_id' => $claim->user_id]);
+        $awarded = DB::transaction(function () use ($claim, $method, $verifiedUrl): bool {
+            // The mod row before its team rows, the order every team write locks in, so this can't deadlock with them.
+            $mod = Mod::withoutGlobalScopes()->lockForUpdate()->find($claim->mod_id);
 
-            if ($assigned === 0) {
+            if (! $mod instanceof Mod || $mod->owner_id !== null) {
                 return false;
             }
+
+            $mod->owner_id = $claim->user_id;
+            $mod->saveQuietly();
+
+            // Nobody is both owner and member.
+            $mod->memberships()->where('user_id', $claim->user_id)->delete();
+            $mod->collaboratorInvitations()->where('user_id', $claim->user_id)->delete();
+            $mod->commentBans()->where('user_id', $claim->user_id)->delete();
 
             $claim->update([
                 'status' => ModClaimStatus::Verified,
@@ -99,6 +105,12 @@ final readonly class ModClaimService
 
             return true;
         });
+
+        if ($awarded) {
+            Mod::forgetCollaboratorCaches($claim->user_id);
+        }
+
+        return $awarded;
     }
 
     /**

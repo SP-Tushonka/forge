@@ -134,7 +134,7 @@ describe('detachment authorization', function (): void {
         $modAuthor = User::factory()->create(['email_verified_at' => now()]);
         $addonOwner = User::factory()->create();
         $mod = Mod::factory()->for($modOwner, 'owner')->create();
-        $mod->additionalAuthors()->attach($modAuthor);
+        $mod->addCollaborator($modAuthor);
         $addon = Addon::factory()->for($mod)->for($addonOwner, 'owner')->create();
 
         $this->actingAs($modAuthor);
@@ -392,16 +392,16 @@ describe('detachment edge cases', function (): void {
         $mod = Mod::factory()->create();
         $addon = Addon::factory()->for($mod)->create();
         $authors = User::factory()->count(2)->create();
-        $addon->additionalAuthors()->attach($authors);
+        $authors->each(fn (User $author) => $addon->addCollaborator($author));
 
-        expect($addon->additionalAuthors)->toHaveCount(2);
+        expect($addon->collaborators)->toHaveCount(2);
 
         $addon->detached_at = now();
         $addon->save();
 
         $addon->refresh();
 
-        expect($addon->additionalAuthors)->toHaveCount(2);
+        expect($addon->collaborators)->toHaveCount(2);
     });
 
     it('records who detached the addon', function (): void {
@@ -454,7 +454,7 @@ describe('attachment authorization', function (): void {
         $modOwner = User::factory()->create();
         $modAuthor = User::factory()->create(['email_verified_at' => now()]);
         $mod = Mod::factory()->for($modOwner, 'owner')->create();
-        $mod->additionalAuthors()->attach($modAuthor);
+        $mod->addCollaborator($modAuthor);
         $addon = Addon::factory()->for($mod)->detached()->create();
 
         $this->actingAs($modAuthor);
@@ -691,7 +691,7 @@ describe('parent mod visibility', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $addon = Addon::factory()->create(['mod_id' => $mod->id, 'owner_id' => $owner->id]);
-        $addon->additionalAuthors()->attach($this->user->id);
+        $addon->addCollaborator($this->user);
         AddonVersion::factory()->create(['addon_id' => $addon->id]);
 
         $response = $this->actingAs($this->user)->get(route('addon.show', [$addon->id, $addon->slug]));

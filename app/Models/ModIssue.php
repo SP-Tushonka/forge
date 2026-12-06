@@ -149,11 +149,11 @@ final class ModIssue extends Model implements Commentable, Reactable, Reportable
     }
 
     /**
-     * Managers (owner and co-authors) and staff.
+     * Staff and the mod's team: the owner and every member, whatever boxes they hold.
      */
     public function canBeManagedBy(User $user): bool
     {
-        return $user->isModOrAdmin() || $this->mod->isAuthorOrOwner($user);
+        return $user->isModOrAdmin() || $this->mod->isCollaborator($user);
     }
 
     public function url(): string

@@ -60,11 +60,12 @@ final class AuditCustomLicensedModsJob implements ShouldBeUnique, ShouldQueue
         /** @var list<string> $urls */
         $urls = $mod->sourceCodeLinks->pluck('url')->values()->all();
 
-        if ($customLicense->passesUnthrottled($urls)) {
+        if (! $customLicense->isMissing($urls)) {
             return;
         }
 
         $mod->published_at = null;
+        $mod->license_unpublished_at = now();
         $mod->save();
 
         $owner = $mod->owner;

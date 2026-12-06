@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\User;
@@ -79,12 +80,13 @@ describe('view', function (): void {
         expect($this->policy->view($owner, $mod))->toBeTrue();
     });
 
-    it('returns true for unpublished mods for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('shows an unpublished mod to every member, whatever their boxes, but not to a pending invitee', function (): void {
         $mod = Mod::factory()->unpublished()->create();
-        $mod->additionalAuthors()->attach($author);
 
-        expect($this->policy->view($author, $mod))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::PinComments), 'view', $mod))->toBe([
+            'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 
     it('returns true for unpublished mods for moderators', function (): void {
@@ -138,12 +140,13 @@ describe('update', function (): void {
         expect($this->policy->update($this->user, $mod))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with EditDetails update the mod', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
 
-        expect($this->policy->update($author, $mod))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::EditDetails), 'update', $mod))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -173,10 +176,10 @@ describe('delete', function (): void {
         expect($this->policy->delete($this->user, $mod))->toBeTrue();
     });
 
-    it('returns false for an additional author', function (): void {
+    it('returns false for a member holding every box', function (): void {
         $author = User::factory()->create();
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author, CollaboratorPermission::applicableTo($mod));
 
         expect($this->policy->delete($author, $mod))->toBeFalse();
     });
@@ -271,12 +274,13 @@ describe('unpublish', function (): void {
         expect($this->policy->unpublish($this->user, $mod))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with EditDetails unpublish the mod', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
 
-        expect($this->policy->unpublish($author, $mod))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::EditDetails), 'unpublish', $mod))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -300,12 +304,13 @@ describe('publish', function (): void {
         expect($this->policy->publish($this->user, $mod))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('lets a member with EditDetails publish the mod', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
 
-        expect($this->policy->publish($author, $mod))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::EditDetails), 'publish', $mod))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -376,12 +381,13 @@ describe('viewActions', function (): void {
         expect($this->policy->viewActions($this->user, $mod))->toBeTrue();
     });
 
-    it('returns true for an additional author', function (): void {
-        $author = User::factory()->create();
+    it('shows the menu to every member, whatever their boxes, but not to a pending invitee', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
 
-        expect($this->policy->viewActions($author, $mod))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ViewStats), 'viewActions', $mod))->toBe([
+            'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
     });
 
     it('returns false for a regular user who is not the owner or author', function (): void {
@@ -410,10 +416,10 @@ describe('report', function (): void {
         expect($this->policy->report($this->user, $mod))->toBeFalse();
     });
 
-    it('returns false for an additional author', function (): void {
+    it('returns false for a member holding a single unrelated box', function (): void {
         $author = User::factory()->create();
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author, [CollaboratorPermission::PinComments]);
 
         expect($this->policy->report($author, $mod))->toBeFalse();
     });
@@ -440,10 +446,10 @@ describe('endorse', function (): void {
             ->and($result->message())->toBe('You cannot endorse your own mod.');
     });
 
-    it('denies an additional author', function (): void {
+    it('denies a member holding a single unrelated box', function (): void {
         $author = User::factory()->create(['created_at' => now()->subDays(8)]);
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author, [CollaboratorPermission::PinComments]);
 
         $result = $this->policy->endorse($author, $mod);
 
@@ -480,12 +486,31 @@ describe('ignore', function (): void {
         expect($this->user->can('ignore', $mod))->toBeTrue();
     });
 
-    it('denies the owner and additional authors', function (): void {
+    it('denies the owner and members', function (): void {
         $mod = Mod::factory()->create();
         $author = User::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author, [CollaboratorPermission::PinComments]);
 
         expect($mod->owner->can('ignore', $mod))->toBeFalse()
             ->and($author->can('ignore', $mod))->toBeFalse();
     });
+});
+
+describe('own mod', function (): void {
+    it('treats every member, but not a pending invitee, as the mod\'s own team', function (string $ability, bool $staff): void {
+        $mod = modWithIssues();
+        $roles = collaboratorRoles($mod, CollaboratorPermission::PinComments);
+        $this->travel(8)->days();
+
+        expect(rolesAllowed($roles, $ability, $mod))->toBe([
+            'owner' => false, 'holder' => false, 'member' => false, 'invitee' => true,
+            'stranger' => true, 'moderator' => $staff, 'admin' => $staff,
+        ]);
+    })->with([
+        'endorse' => ['endorse', true],
+        'react' => ['react', true],
+        'subscribe' => ['subscribe', true],
+        'ignore' => ['ignore', true],
+        'report' => ['report', false],
+    ]);
 });

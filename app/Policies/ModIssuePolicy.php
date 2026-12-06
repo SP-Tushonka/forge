@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Mod;
 use App\Models\ModIssue;
 use App\Models\User;
@@ -14,8 +15,8 @@ use Illuminate\Support\Facades\Gate;
 final class ModIssuePolicy
 {
     /**
-     * Managers and staff keep the tab after issues are switched off, so existing issues stay reachable to the people
-     * who can act on them.
+     * The mod's team and staff keep the tab after issues are switched off, so existing issues stay reachable to the
+     * people who can act on them.
      */
     public function viewAny(?User $user, Mod $mod): bool
     {
@@ -27,7 +28,7 @@ final class ModIssuePolicy
             return true;
         }
 
-        return $user instanceof User && $this->manages($user, $mod);
+        return $user instanceof User && $this->isStaffOrMember($user, $mod);
     }
 
     public function view(?User $user, ModIssue $issue): bool
@@ -40,11 +41,12 @@ final class ModIssuePolicy
             return true;
         }
 
-        return $user instanceof User && $this->manages($user, $issue->mod);
+        return $user instanceof User && $this->isStaffOrHolds($user, $issue->mod, CollaboratorPermission::DeleteIssues);
     }
 
     /**
-     * Managers may log issues before release and after switching issues off. The rate limit lives in the create page.
+     * The mod's team may log issues before release and after switching issues off. The rate limit lives in the create
+     * page.
      */
     public function create(User $user, Mod $mod): Response
     {
@@ -56,7 +58,7 @@ final class ModIssuePolicy
             return Response::deny(__('You cannot open issues on this mod.'));
         }
 
-        if ($this->manages($user, $mod)) {
+        if ($this->isStaffOrMember($user, $mod)) {
             return Response::allow();
         }
 
@@ -76,8 +78,8 @@ final class ModIssuePolicy
     }
 
     /**
-     * Rewriting the text belongs to whoever wrote it. Mod authors and owners moderate issues - status, lock, delete -
-     * but do not put words in a reporter's mouth, so this ability deliberately skips manages().
+     * Rewriting the text belongs to whoever wrote it. The mod's team moderates issues - status, lock, delete - but
+     * does not put words in a reporter's mouth, so this ability deliberately grants the team nothing.
      */
     public function update(User $user, ModIssue $issue): bool
     {
@@ -95,15 +97,20 @@ final class ModIssuePolicy
     }
 
     /**
-     * Status, type, fixed version, duplicate and lock.
+     * Status, type, fixed version and duplicate.
      */
     public function manage(User $user, ModIssue $issue): bool
     {
-        return $user->hasVerifiedEmail() && ! $issue->trashed() && $this->manages($user, $issue->mod);
+        return $user->hasVerifiedEmail() && ! $issue->trashed() && $this->isStaffOrHolds($user, $issue->mod, CollaboratorPermission::TriageIssues);
+    }
+
+    public function lock(User $user, ModIssue $issue): bool
+    {
+        return $user->hasVerifiedEmail() && ! $issue->trashed() && $this->isStaffOrHolds($user, $issue->mod, CollaboratorPermission::LockIssues);
     }
 
     /**
-     * A banned reporter can still close their own issue: closing only ever reduces the managers' workload.
+     * A banned reporter can still close their own issue: closing only ever reduces the team's workload.
      */
     public function close(User $user, ModIssue $issue): bool
     {
@@ -111,7 +118,7 @@ final class ModIssuePolicy
     }
 
     /**
-     * A reporter cannot overturn a manager's decision to close. They can only undo their own.
+     * A reporter cannot overturn the team's decision to close. They can only undo their own.
      */
     public function reopen(User $user, ModIssue $issue): bool
     {
@@ -119,7 +126,7 @@ final class ModIssuePolicy
             return false;
         }
 
-        if ($this->manages($user, $issue->mod)) {
+        if ($this->isStaffOrHolds($user, $issue->mod, CollaboratorPermission::TriageIssues)) {
             return true;
         }
 
@@ -130,11 +137,11 @@ final class ModIssuePolicy
 
     public function delete(User $user, ModIssue $issue): bool
     {
-        return $user->hasVerifiedEmail() && ! $issue->trashed() && $this->manages($user, $issue->mod);
+        return $user->hasVerifiedEmail() && ! $issue->trashed() && $this->isStaffOrHolds($user, $issue->mod, CollaboratorPermission::DeleteIssues);
     }
 
     /**
-     * A manager may only undo their own deletion, so the mod's authors cannot reverse a staff removal.
+     * A team member may only undo their own deletion, so the mod's team cannot reverse a staff removal.
      */
     public function restore(User $user, ModIssue $issue): bool
     {
@@ -146,21 +153,21 @@ final class ModIssuePolicy
             return true;
         }
 
-        return $issue->deleted_by === $user->id && $issue->mod->isAuthorOrOwner($user);
+        return $issue->deleted_by === $user->id && $issue->mod->collaboratorCan($user, CollaboratorPermission::DeleteIssues);
     }
 
     public function ban(User $user, Mod $mod, User $target): bool
     {
-        if (! $this->manages($user, $mod) || $user->id === $target->id) {
+        if (! $this->isStaffOrHolds($user, $mod, CollaboratorPermission::BanFromIssues) || $user->id === $target->id) {
             return false;
         }
 
-        return ! $target->isModOrAdmin() && ! $mod->isAuthorOrOwner($target);
+        return ! $target->isModOrAdmin() && ! $mod->isCollaborator($target);
     }
 
     public function manageBans(User $user, Mod $mod): bool
     {
-        return $this->manages($user, $mod);
+        return $this->isStaffOrHolds($user, $mod, CollaboratorPermission::BanFromIssues);
     }
 
     public function react(User $user, ModIssue $issue): Response
@@ -197,8 +204,13 @@ final class ModIssuePolicy
         return ! $reportable->hasBeenReportedBy($user->id);
     }
 
-    private function manages(User $user, Mod $mod): bool
+    private function isStaffOrMember(User $user, Mod $mod): bool
     {
-        return $user->isModOrAdmin() || $mod->isAuthorOrOwner($user);
+        return $user->isModOrAdmin() || $mod->isCollaborator($user);
+    }
+
+    private function isStaffOrHolds(User $user, Mod $mod, CollaboratorPermission $permission): bool
+    {
+        return $user->isModOrAdmin() || $mod->collaboratorCan($user, $permission);
     }
 }

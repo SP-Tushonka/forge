@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Staff\ClearModOwnership;
+use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
 use App\Exceptions\StaffActionException;
 use App\Models\Message;
@@ -49,7 +50,7 @@ it('messages the previous owner in their Moderator chat instead of notifying the
         ->and($message->content)->toBe("**Mod ownership removed:** {$mod->name}\n\nMessage");
 });
 
-it('keeps the previous owner as an additional author when asked', function (): void {
+it('keeps the previous owner as a member without manage collaborators', function (): void {
     Notification::fake();
 
     $staff = User::factory()->admin()->create();
@@ -58,7 +59,22 @@ it('keeps the previous owner as an additional author when asked', function (): v
 
     resolve(ClearModOwnership::class)->execute($staff, $mod, true, 'Cleared', 'Message');
 
-    expect($mod->fresh()->additionalAuthors->pluck('id')->all())->toContain($owner->id);
+    $permissions = $mod->fresh()->membershipFor($owner)?->permissions();
+
+    expect($permissions)->toHaveCount(12)
+        ->and($permissions)->not->toContain(CollaboratorPermission::ManageCollaborators);
+});
+
+it('does not keep the previous owner as a member when not asked', function (): void {
+    Notification::fake();
+
+    $staff = User::factory()->admin()->create();
+    $owner = User::factory()->create();
+    $mod = Mod::factory()->recycle($owner)->create();
+
+    resolve(ClearModOwnership::class)->execute($staff, $mod, false, 'Cleared', 'Message');
+
+    expect($mod->fresh()->isCollaborator($owner))->toBeFalse();
 });
 
 it('refuses when the mod is already unowned', function (): void {

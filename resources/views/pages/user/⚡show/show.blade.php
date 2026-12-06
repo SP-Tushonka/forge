@@ -17,7 +17,11 @@
 @endif
 
 <div>
-    <div class="mb-6 bg-gray-800 text-gray-100 sm:-mt-12">
+    {{-- The negative margin cancels the layout's sm:py-6 so the cover meets the navigation bar. --}}
+    <div
+        class="mb-6 bg-gray-800 text-gray-100 sm:-mt-6"
+        data-test="profile-cover"
+    >
         <div>
             @if ($user->cover_photo_url)
                 <img
@@ -35,7 +39,7 @@
                 ></div>
             @endif
         </div>
-        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-start gap-4 md:-mt-12 md:items-end md:gap-5">
                 <div class="-mt-12 flex-shrink-0 md:mt-0">
                     <img
@@ -123,8 +127,8 @@
         </div>
     </div>
 
-    <div class="mx-auto max-w-7xl px-2 sm:px-4 lg:px-8">
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-4">
+    <div class="max-w-page mx-auto px-2 sm:px-4 lg:px-8">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-4">
             {{-- Left Column --}}
             <div
                 x-data="{ selectedTab: window.location.hash ? (window.location.hash.includes('-comment-') ? window.location.hash.substring(1).split('-comment-')[0] : window.location.hash.substring(1)) : 'wall' }"
@@ -136,7 +140,7 @@
                         if (lazyEl && expr) window.Alpine.evaluate(lazyEl, expr);
                     });
                 }"
-                class="flex flex-col gap-6 lg:col-span-3"
+                class="flex flex-col gap-4 lg:col-span-3"
             >
                 {{-- Ban Information (Visible to Admins/Moderators Only - Small Screens) --}}
                 @if ($activeBan && auth()->check() && auth()->user()->isModOrAdmin())
@@ -323,7 +327,7 @@
             </div>
 
             {{-- Right Column --}}
-            <div class="justify-top col-span-1 flex flex-col items-center gap-6">
+            <div class="justify-top col-span-1 flex flex-col items-center gap-4">
                 {{-- Ban Information (Visible to Admins/Moderators Only - Large Screens) --}}
                 @if ($activeBan && auth()->check() && auth()->user()->isModOrAdmin())
                     <div class="hidden w-full lg:block">

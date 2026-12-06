@@ -168,7 +168,7 @@ final class ModQueryBuilder extends AbstractQueryBuilder
             ->where('mods.disabled', false)
             ->with([
                 'owner',
-                'additionalAuthors',
+                'collaborators',
                 // Resolve the mod-level fika_compatibility flag in one batched query for the whole page rather than an
                 // EXISTS query per mod. Only the keys are needed because the flag is an existence check.
                 'fikaCompatibleVersions' => function (Relation $relation): void {

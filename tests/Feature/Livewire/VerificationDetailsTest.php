@@ -224,7 +224,7 @@ describe('verification details', function (): void {
     it('shows the failed result to an additional author', function (): void {
         $author = User::factory()->create();
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($author);
+        $mod->addCollaborator($author);
         $version = ModVersion::factory()->recycle($mod)->create();
         VerificationResult::factory()->forModVersion($version)->failed()->create();
 

@@ -24,7 +24,7 @@ trait ModeratesMod
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $mod->staffModeration($user, null);
 
         // Captured before the delete: the co-author links may not survive it
         $chats = resolve(ModeratorChatService::class);

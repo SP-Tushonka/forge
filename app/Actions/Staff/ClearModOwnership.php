@@ -40,13 +40,21 @@ final class ClearModOwnership
         $previousOwner = $mod->owner;
 
         DB::transaction(function () use ($mod, $previousOwner, $keepPreviousAsAuthor): void {
+            // The mod row before its team rows, the order every team write locks in, so this can't deadlock with them.
+            Mod::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($mod->id);
+
             $mod->owner_id = null;
             $mod->save();
 
             if ($keepPreviousAsAuthor && $previousOwner instanceof User) {
-                $mod->additionalAuthors()->syncWithoutDetaching([$previousOwner->id]);
+                $mod->addCollaborator($previousOwner);
             }
         });
+
+        // After commit: a request during the transaction could have cached the old ids again.
+        if ($previousOwner instanceof User) {
+            Mod::forgetCollaboratorCaches($previousOwner->id);
+        }
 
         $event = Track::eventSync(
             TrackingEventType::MOD_OWNERSHIP_CLEARED,

@@ -11,7 +11,6 @@ use App\Jobs\GenerateThumbnailVariants;
 use App\Models\Mod;
 use App\Models\SourceCodeLink;
 use App\Models\SptVersion;
-use App\Rules\NoBlockRelationship;
 use App\Services\ThumbnailService;
 use App\Support\VersionMatcher;
 use Carbon\CarbonImmutable;
@@ -60,9 +59,6 @@ trait EditsMod
 
     /** @var array<string, string> */
     public array $commentVersionColors = [];
-
-    /** @var array<int> */
-    public array $authorIds = [];
 
     public bool $disableProfileBindingNotice = false;
 
@@ -157,10 +153,6 @@ trait EditsMod
         $this->listsDisabled = (bool) $mod->lists_disabled;
         $this->issuesEnabled = (bool) $mod->issues_enabled;
         $this->allowedIssueTypes = array_map(fn (ModIssueType $type): string => $type->value, $mod->enabledIssueTypes());
-
-        /** @var array<int> $authorIds */
-        $authorIds = $mod->additionalAuthors->pluck('id')->toArray();
-        $this->authorIds = $authorIds;
     }
 
     /**
@@ -196,8 +188,6 @@ trait EditsMod
             'commentsDisabled' => 'boolean',
             'commentVersionColors' => 'required|array:'.implode(',', array_keys(VersionChange::defaultTagColors())),
             'commentVersionColors.*' => ['required', Rule::enum(VersionTagColor::class)],
-            'authorIds' => 'array|max:10',
-            'authorIds.*' => [Rule::exists('users', 'id')->whereNull('system_key'), 'distinct', new NoBlockRelationship($mod->owner, $this->existingAuthorIds($mod))],
             'disableProfileBindingNotice' => 'boolean',
             'cheatNotice' => 'boolean',
             'addonsDisabled' => 'boolean',
@@ -225,17 +215,6 @@ trait EditsMod
             'sourceCodeLinks.*.label.max' => 'The label must not exceed 50 characters.',
             'allowedIssueTypes.required' => 'Keep at least one issue type enabled, or switch the issue tracker off.',
         ];
-    }
-
-    /**
-     * Get the IDs of the currently attached additional authors.
-     *
-     * @return list<int>
-     */
-    protected function existingAuthorIds(Mod $mod): array
-    {
-        /** @var list<int> */
-        return $mod->additionalAuthors()->pluck('users.id')->all();
     }
 
     /**
@@ -300,7 +279,7 @@ trait EditsMod
     }
 
     /**
-     * Write every field, the thumbnail, the source code links and the authors.
+     * Write every field, the thumbnail and the source code links.
      */
     protected function applyModFields(Mod $mod, string $timezone): Mod
     {
@@ -366,9 +345,6 @@ trait EditsMod
                 ]);
             }
         }
-
-        // Update authors (sync will add/remove as needed)
-        $mod->additionalAuthors()->sync($this->authorIds);
 
         return $mod;
     }

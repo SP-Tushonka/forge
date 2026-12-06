@@ -14,7 +14,7 @@
 </x-slot>
 
 <div>
-    <div class="mx-auto max-w-7xl py-10 sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto py-6 sm:px-6 sm:pt-0 lg:px-8">
         <div class="md:grid md:grid-cols-3 md:gap-6">
             <div class="flex justify-between md:col-span-1">
                 <div class="px-4 sm:px-0">
@@ -228,17 +228,30 @@
                                 <flux:error name="category" />
                             </flux:field>
 
-                            {{-- Author selection --}}
-                            <div class="col-span-6">
-                                <livewire:form.user-select
-                                    :selected-users="$authorIds"
-                                    :max-users="10"
-                                    :exclude-users="[$mod->owner_id]"
-                                    label="Additional Authors"
-                                    description="Add other users as co-authors of this mod. The owner cannot be removed and doesn't need to be added here."
-                                    placeholder="Search for users by name or email..."
-                                />
-                            </div>
+                            <flux:field class="col-span-6">
+                                <flux:label>{{ __('Collaborators') }}</flux:label>
+                                <flux:description>{{ __('Invite people to work on this mod and choose what each of them can do.') }}</flux:description>
+                                <div>
+                                    <flux:button
+                                        size="sm"
+                                        icon="user-group"
+                                        href="{{ route('mod.collaborators', ['modId' => $mod->id, 'slug' => $mod->slug]) }}"
+                                        data-test="manage-collaborators-link"
+                                    >{{ __('Manage collaborators') }}</flux:button>
+                                </div>
+                                @if (Gate::allows('manageBans', [App\Models\ModIssue::class, $mod]) ||
+                                        Gate::allows('manage', [App\Models\CommentBan::class, $mod]))
+                                    <flux:text
+                                        size="sm"
+                                        class="mt-2"
+                                    >
+                                        <flux:link
+                                            href="{{ route('mod.collaborators', ['modId' => $mod->id, 'slug' => $mod->slug]) }}#bans"
+                                            data-test="bans-link"
+                                        >{{ __('Bans are on the Collaborators page.') }}</flux:link>
+                                    </flux:text>
+                                @endif
+                            </flux:field>
 
                             <flux:field class="col-span-6">
                                 <flux:label>{{ __('Source Code Links') }}</flux:label>
@@ -411,7 +424,7 @@
                                         value="true"
                                         wire:model.live="issuesEnabled"
                                         label="Enable Issues"
-                                        description="Adds an Issues tab where users can report bugs and request features. You and your co-authors can triage, close and lock issues. Turning this off hides existing issues from everyone except you, your co-authors and staff."
+                                        description="Adds an Issues tab where users can report bugs and request features. You and collaborators with Triage issues can triage and close issues. Turning this off hides existing issues from everyone except you, your collaborators and staff."
                                     />
                                 </flux:checkbox.group>
 
@@ -497,20 +510,6 @@
                         >{{ __('Update Mod') }}</flux:button>
                     </div>
                 </form>
-            </div>
-        </div>
-
-        <div class="mt-10 md:grid md:grid-cols-3 md:gap-6">
-            <div class="px-4 sm:px-0 md:col-span-1">
-                <h3 class="text-lg font-medium text-gray-100">{{ __('Issue Bans') }}</h3>
-                <p class="my-2 text-sm text-gray-400">
-                    {{ __('Members barred from opening or commenting on this mod\'s issues.') }}</p>
-            </div>
-            <div class="mt-5 md:col-span-2 md:mt-0">
-                <livewire:mod.issue-bans
-                    wire:key="mod-issue-bans-{{ $mod->id }}"
-                    :mod-id="$mod->id"
-                />
             </div>
         </div>
     </div>

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\ModIssueStatus;
 use App\Models\ModIssue;
 use App\Models\ModIssueBan;
@@ -16,7 +17,7 @@ beforeEach(function (): void {
     $this->mod = modWithIssues();
     $this->owner = $this->mod->owner;
     $this->author = User::factory()->create();
-    $this->mod->additionalAuthors()->attach($this->author);
+    $this->mod->addCollaborator($this->author);
     $this->reporter = User::factory()->create();
     $this->user = User::factory()->create();
     $this->moderator = User::factory()->moderator()->create();
@@ -36,6 +37,15 @@ describe('viewAny', function (): void {
             ->and($this->policy->viewAny($this->author, $this->mod))->toBeTrue()
             ->and($this->policy->viewAny($this->moderator, $this->mod))->toBeTrue();
     });
+
+    it('keeps the tab for every member, whatever their boxes, once issues are off, but not for a pending invitee', function (): void {
+        $mod = modWithIssues(['issues_enabled' => false]);
+
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::PinComments), 'viewAny', [ModIssue::class, $mod]))->toBe([
+            'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
+    });
 });
 
 describe('view', function (): void {
@@ -46,6 +56,17 @@ describe('view', function (): void {
             ->and($this->policy->view($this->reporter, $this->issue))->toBeFalse()
             ->and($this->policy->view($this->owner, $this->issue))->toBeTrue()
             ->and($this->policy->view($this->moderator, $this->issue))->toBeTrue();
+    });
+
+    it('lets a member with DeleteIssues see a deleted issue', function (): void {
+        $mod = modWithIssues();
+        $issue = ModIssue::factory()->for($mod)->create();
+        $issue->delete();
+
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::DeleteIssues), 'view', $issue))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 });
 
@@ -84,6 +105,15 @@ describe('create', function (): void {
         expect($this->policy->create($this->author, $this->mod)->allowed())->toBeTrue()
             ->and($this->policy->create($this->user, $this->mod)->allowed())->toBeFalse();
     });
+
+    it('lets every member, whatever their boxes, file issues once they are off, but not a pending invitee', function (): void {
+        $mod = modWithIssues(['issues_enabled' => false]);
+
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::PinComments), 'create', [ModIssue::class, $mod]))->toBe([
+            'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
+    });
 });
 
 describe('update', function (): void {
@@ -108,6 +138,41 @@ describe('update', function (): void {
     });
 });
 
+describe('manage and lock', function (): void {
+    it('lets a member with TriageIssues triage but not lock', function (): void {
+        $mod = modWithIssues();
+        $issue = ModIssue::factory()->for($mod)->create();
+        $roles = collaboratorRoles($mod, CollaboratorPermission::TriageIssues);
+
+        expect(rolesAllowed($roles, 'manage', $issue))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ])->and($this->policy->lock($roles['holder'], $issue))->toBeFalse();
+    });
+
+    it('lets a member with LockIssues lock but not triage', function (): void {
+        $mod = modWithIssues();
+        $issue = ModIssue::factory()->for($mod)->create();
+        $roles = collaboratorRoles($mod, CollaboratorPermission::LockIssues);
+
+        expect(rolesAllowed($roles, 'lock', $issue))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ])->and($this->policy->manage($roles['holder'], $issue))->toBeFalse();
+    });
+
+    it('refuses to lock a deleted issue or for an unverified member', function (): void {
+        $unverified = User::factory()->unverified()->create();
+        $this->mod->addCollaborator($unverified, [CollaboratorPermission::LockIssues]);
+
+        expect($this->policy->lock($unverified, $this->issue))->toBeFalse();
+
+        $this->issue->delete();
+
+        expect($this->policy->lock($this->owner, $this->issue))->toBeFalse();
+    });
+});
+
 describe('close and reopen', function (): void {
     it('lets the reporter close their own open issue', function (): void {
         expect($this->policy->close($this->reporter, $this->issue))->toBeTrue()
@@ -123,6 +188,16 @@ describe('close and reopen', function (): void {
 
         expect($this->policy->reopen($this->reporter, $this->issue))->toBeFalse()
             ->and($this->policy->reopen($this->owner, $this->issue))->toBeTrue();
+    });
+
+    it('lets a member with TriageIssues reopen an issue someone else closed', function (): void {
+        $mod = modWithIssues();
+        $issue = ModIssue::factory()->for($mod)->create(['status' => ModIssueStatus::Closed, 'closed_at' => now(), 'closed_by' => $this->moderator->id]);
+
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::TriageIssues), 'reopen', $issue))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 });
 
@@ -141,6 +216,33 @@ describe('delete and restore', function (): void {
 
         expect($this->policy->restore($this->author, $this->issue))->toBeTrue();
     });
+
+    it('lets a member with DeleteIssues delete an issue', function (): void {
+        $mod = modWithIssues();
+        $issue = ModIssue::factory()->for($mod)->create();
+
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::DeleteIssues), 'delete', $issue))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
+    });
+
+    it('lets a member with DeleteIssues restore their own deletion', function (): void {
+        $mod = modWithIssues();
+        $issue = ModIssue::factory()->for($mod)->create();
+        $issue->delete();
+
+        $restorable = array_map(function (User $user) use ($issue): bool {
+            $issue->deleted_by = $user->id;
+
+            return $this->policy->restore($user, $issue);
+        }, collaboratorRoles($mod, CollaboratorPermission::DeleteIssues));
+
+        expect($restorable)->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
+    });
 });
 
 describe('ban', function (): void {
@@ -150,6 +252,26 @@ describe('ban', function (): void {
             ->and($this->policy->ban($this->author, $this->mod, $this->moderator))->toBeFalse()
             ->and($this->policy->ban($this->author, $this->mod, $this->author))->toBeFalse()
             ->and($this->policy->ban($this->user, $this->mod, $this->reporter))->toBeFalse();
+    });
+
+    it('lets a member with BanFromIssues ban and see the ban list', function (string $ability): void {
+        $mod = modWithIssues();
+        $arguments = $ability === 'ban' ? [ModIssue::class, $mod, User::factory()->create()] : [ModIssue::class, $mod];
+
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::BanFromIssues), $ability, $arguments))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
+    })->with(['ban', 'manageBans']);
+
+    it('protects every member, whatever their boxes, from an issue ban, but not a pending invitee', function (): void {
+        $mod = modWithIssues();
+        $roles = collaboratorRoles($mod, CollaboratorPermission::PinComments);
+
+        expect(array_map(fn (User $target): bool => $this->policy->ban($roles['owner'], $mod, $target), $roles))->toBe([
+            'owner' => false, 'holder' => false, 'member' => false, 'invitee' => true,
+            'stranger' => true, 'moderator' => false, 'admin' => false,
+        ]);
     });
 });
 

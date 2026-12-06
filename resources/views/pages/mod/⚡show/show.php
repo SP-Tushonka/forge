@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\EmojiSurface;
 use App\Enums\ListPopularityTier;
+use App\Enums\TrackingEventType;
+use App\Facades\Track;
 use App\Models\Mod;
 use App\Models\ModIssue;
 use App\Models\ModVersion;
+use App\Services\License\CustomLicenseVerificationService;
 use App\Support\IgnoredContent;
 use App\Support\LastDownloads;
 use App\Support\ModStats\DownstreamModsQuery;
@@ -14,6 +17,7 @@ use App\Traits\Livewire\HandlesIgnoredContent;
 use App\Traits\Livewire\HandlesReactions;
 use App\Traits\Livewire\ModeratesAddon;
 use App\Traits\Livewire\ModeratesMod;
+use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -95,12 +99,12 @@ new #[Layout('layouts::base')] class extends Component
             return false;
         }
 
-        // Only show warnings to privileged users (owners, authors, mods, admins)
+        // Only show warnings to privileged users (the owner, collaborators, mods, admins)
         if ($user->isModOrAdmin()) {
             return true;
         }
 
-        return $this->mod->isAuthorOrOwner($user);
+        return $this->mod->isCollaborator($user);
     }
 
     /**
@@ -137,7 +141,7 @@ new #[Layout('layouts::base')] class extends Component
 
             if (! $this->hasPublicVersions()) {
                 $user = auth()->user();
-                $isPrivilegedUser = $user && ($this->mod->isAuthorOrOwner($user) || $user->isModOrAdmin());
+                $isPrivilegedUser = $user && ($this->mod->isCollaborator($user) || $user->isModOrAdmin());
 
                 if ($isPrivilegedUser) {
                     $warnings['no_valid_spt_versions'] = 'This mod has no valid published SPT versions. Users will be unable to view this mod until a version with valid SPT compatibility is published and enabled.';
@@ -145,7 +149,9 @@ new #[Layout('layouts::base')] class extends Component
             }
         }
 
-        if (! $this->mod->published_at) {
+        if ($this->mod->awaitingLicenseRecheck()) {
+            $warnings['license_unpublished'] = 'This mod was unpublished because its LICENSE.md could not be verified. Make sure every linked repository has a non-empty LICENSE.md at its root on the main or master branch, then press Verify license & republish.';
+        } elseif (! $this->mod->published_at) {
             $warnings['unpublished'] = 'This mod is unpublished. Users will be unable to view this mod until it is published.';
         }
 
@@ -154,6 +160,35 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         return $warnings;
+    }
+
+    /**
+     * The owner's way back after the nightly audit unpublished their mod: the same throttled check as the forms.
+     */
+    public function verifyLicenseAndRepublish(CustomLicenseVerificationService $customLicense): void
+    {
+        if (! $this->mod->awaitingLicenseRecheck()) {
+            return;
+        }
+
+        $this->authorize('publish', $this->mod);
+
+        $user = auth()->user();
+
+        if ($user === null || ! $customLicense->permitsPublishing($this->mod, $user)) {
+            Flux::toast(heading: 'License not verified', text: CustomLicenseVerificationService::FAILURE_MESSAGE, variant: 'danger');
+
+            return;
+        }
+
+        $this->mod->published_at = now();
+        $this->mod->save();
+
+        Track::eventSync(TrackingEventType::MOD_PUBLISH, $this->mod);
+
+        Flux::toast(heading: 'Mod Published', text: 'Your license was verified and the mod is published again.', variant: 'success');
+
+        $this->dispatch('mod-updated.'.$this->mod->id, published: true);
     }
 
     /**
@@ -184,7 +219,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         $user = auth()->user();
 
-        return $this->mod->comments()->visibleToUser($user)->count();
+        return $this->mod->comments()->visibleToUser($user, $this->mod->seesDeletedComments($user))->count();
     }
 
     /**
@@ -270,6 +305,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         $displayVersion = $this->getDisplayVersion();
         $lastDownload = LastDownloads::forMod($this->mod->id);
+        $warningMessages = $this->getWarningMessages();
 
         return [
             'mod' => $this->mod,
@@ -277,7 +313,9 @@ new #[Layout('layouts::base')] class extends Component
             'lastDownload' => $lastDownload,
             'updateAvailable' => LastDownloads::updateAvailable($lastDownload, $displayVersion),
             'shouldShowWarnings' => $this->shouldShowWarnings(),
-            'warningMessages' => $this->getWarningMessages(),
+            'warningMessages' => $warningMessages,
+            'canRecheckLicense' => $this->mod->awaitingLicenseRecheck() && Gate::allows('publish', $this->mod),
+            'canCreateVersion' => isset($warningMessages['no_versions']) && Gate::allows('create', [ModVersion::class, $this->mod]),
             'requiresProfileBindingNotice' => $this->requiresProfileBindingNotice(),
             'requiresCheatNotice' => $this->requiresCheatNotice(),
             'versionCount' => $this->getVersionCount(),
@@ -404,7 +442,7 @@ new #[Layout('layouts::base')] class extends Component
     protected function getMod(int $modId): Mod
     {
         return Mod::query()
-            ->with(['sourceCodeLinks', 'category', 'owner', 'additionalAuthors', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestLegacyVersion'])
+            ->with(['sourceCodeLinks', 'category', 'owner', 'collaborators', 'memberships.grants', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestLegacyVersion'])
             ->findOrFail($modId);
     }
 

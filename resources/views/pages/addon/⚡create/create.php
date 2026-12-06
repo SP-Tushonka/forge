@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Actions\Collaborators\InviteCollaborator;
+use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
+use App\Exceptions\CollaboratorActionException;
 use App\Facades\Track;
 use App\Jobs\GenerateThumbnailVariants;
 use App\Models\Addon;
 use App\Models\License;
 use App\Models\Mod;
+use App\Models\User;
 use App\Rules\NoBlockRelationship;
 use Flux\Flux;
 use GrahamCampbell\Markdown\Facades\Markdown;
@@ -94,7 +98,7 @@ new #[Layout('layouts::base')] class extends Component
     public bool $subscribeToComments = true;
 
     /**
-     * The selected author user IDs.
+     * The users to invite as maintainers once the addon exists.
      *
      * @var array<int>
      */
@@ -201,11 +205,6 @@ new #[Layout('layouts::base')] class extends Component
             dispatch(new GenerateThumbnailVariants($addon));
         }
 
-        // Add authors
-        if ($this->authorIds !== []) {
-            $addon->additionalAuthors()->attach($this->authorIds);
-        }
-
         // Add source code links
         foreach ($this->sourceCodeLinks as $link) {
             if (! empty($link['url'])) {
@@ -223,6 +222,10 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         Track::event(TrackingEventType::ADDON_CREATE, $addon);
+
+        if ($currentUser !== null) {
+            $this->inviteAuthors($addon, $currentUser);
+        }
 
         Flux::toast(heading: 'Addon Created', text: 'Your addon has been successfully created.', variant: 'success');
 
@@ -316,5 +319,25 @@ new #[Layout('layouts::base')] class extends Component
             'sourceCodeLinks.*.url.starts_with' => 'The URL must start with https:// or http://',
             'sourceCodeLinks.*.label.max' => 'The label must not exceed 50 characters.',
         ];
+    }
+
+    /**
+     * The addon already exists by now, so a refused invite is reported instead of undoing the save.
+     */
+    private function inviteAuthors(Addon $addon, User $owner): void
+    {
+        $refusals = [];
+
+        foreach (User::query()->whereIn('id', $this->authorIds)->get() as $invitee) {
+            try {
+                resolve(InviteCollaborator::class)->execute($addon, $invitee, $owner, CollaboratorPermission::maintainerPreset($addon));
+            } catch (CollaboratorActionException $exception) {
+                $refusals[] = $exception->getMessage();
+            }
+        }
+
+        if ($refusals !== []) {
+            Flux::toast(heading: __('Some invites were not sent'), text: implode(' ', $refusals), variant: 'warning');
+        }
     }
 };

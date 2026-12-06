@@ -5,8 +5,8 @@
         </h2>
     </x-slot>
 
-    <div class="px-6 lg:px-8">
-        <div class="mt-6 flex flex-col gap-4 lg:flex-row lg:items-start">
+    <div class="max-w-page mx-auto px-6 lg:px-8">
+        <div class="mt-6 flex flex-col gap-4 sm:mt-0 lg:flex-row lg:items-start">
             <div
                 id="moderator-chats-list"
                 class="w-full overflow-hidden rounded-lg border border-gray-700 bg-gray-900 shadow-sm lg:w-80"
@@ -49,7 +49,7 @@
                                 <div class="flex items-center justify-between gap-2">
                                     <span
                                         class="truncate text-sm font-medium text-gray-100">{{ $chatUser?->name }}</span>
-                                    @if (!$chat->isClosed() && $chat->lastMessage && $chat->lastMessage->user_id !== $this->moderatorId)
+                                    @if ($chat->isWaitingOnStaff($this->moderatorId))
                                         <flux:badge
                                             color="amber"
                                             size="sm"
@@ -107,13 +107,23 @@
                                 />
                             </a>
                         </div>
-                        <flux:button
-                            size="sm"
-                            variant="ghost"
-                            icon="shield-check"
-                            href="{{ route('moderation-history', ['type' => 'user', 'id' => $chatUser?->id]) }}"
-                            wire:navigate
-                        >{{ __('Moderation History') }}</flux:button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            @if ($this->selected->isWaitingOnStaff($this->moderatorId))
+                                <flux:button
+                                    size="sm"
+                                    variant="ghost"
+                                    icon="check"
+                                    wire:click="markViewed({{ $this->selected->last_message_id }})"
+                                >{{ __('Mark as viewed') }}</flux:button>
+                            @endif
+                            <flux:button
+                                size="sm"
+                                variant="ghost"
+                                icon="shield-check"
+                                href="{{ route('moderation-history', ['type' => 'user', 'id' => $chatUser?->id]) }}"
+                                wire:navigate
+                            >{{ __('Moderation History') }}</flux:button>
+                        </div>
                     </div>
 
                     <div

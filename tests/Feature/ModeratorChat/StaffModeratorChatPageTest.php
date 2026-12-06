@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\TrackingEventType;
+use App\Events\ConversationUpdated;
 use App\Events\MessageRead;
+use App\Events\MessageSent;
 use App\Events\UserStartedTyping;
 use App\Events\UserStoppedTyping;
 use App\Models\Conversation;
@@ -251,6 +253,105 @@ it("the page links to the user's profile and Moderation History", function (): v
         ->assertSee($user->name)
         ->assertSeeHtml($user->profile_url)
         ->assertSeeHtml(route('moderation-history', ['type' => 'user', 'id' => $user->id]));
+});
+
+it('marking a chat viewed clears Waiting for every staff member', function (): void {
+    $staff = User::factory()->moderator()->create();
+    $otherStaff = User::factory()->moderator()->create();
+    $user = User::factory()->create();
+    $chat = staffPageChat($user, User::factory()->moderator()->create());
+    $reply = $chat->messages()->create(['user_id' => $user->id, 'content' => 'ok']);
+    $waitingMarker = 'data-test="waiting-'.$chat->hash_id.'"';
+
+    Livewire::actingAs($staff)
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
+        ->assertSee('Mark as viewed')
+        ->assertSeeHtml($waitingMarker)
+        ->call('markViewed', $reply->id)
+        ->assertDispatched('moderator-chat-waiting-changed')
+        ->assertNotDispatched('toast-show')
+        ->assertDontSee('Mark as viewed')
+        ->assertDontSeeHtml($waitingMarker);
+
+    expect($chat->fresh()->waiting_dismissed_message_id)->toBe($reply->id);
+
+    Livewire::actingAs($otherStaff)
+        ->test('pages::admin.moderator-chat')
+        ->assertSee($user->name)
+        ->assertDontSeeHtml($waitingMarker);
+
+    expect(Livewire::actingAs($otherStaff)->test('navigation-moderator-chat')->get('waitingCount'))->toBe(0);
+});
+
+it('Mark as viewed shows only while a chat is waiting', function (): void {
+    $staff = User::factory()->moderator()->create();
+    $actor = User::factory()->moderator()->create();
+    $answered = staffPageChat(User::factory()->create(), $actor);
+    $closedUser = User::factory()->create();
+    $closed = staffPageChat($closedUser, $actor);
+    $closed->messages()->create(['user_id' => $closedUser->id, 'content' => 'ok']);
+    $closed->update(['last_message_at' => now()->subDays(7)]);
+
+    Livewire::actingAs($staff)
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $answered->hash_id])
+        ->assertDontSee('Mark as viewed');
+
+    Livewire::actingAs($staff)
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $closed->hash_id])
+        ->assertDontSee('Mark as viewed');
+});
+
+it('a stale Mark as viewed dismisses nothing', function (): void {
+    $staff = User::factory()->moderator()->create();
+    $user = User::factory()->create();
+    $chat = staffPageChat($user, User::factory()->moderator()->create());
+    $first = $chat->messages()->create(['user_id' => $user->id, 'content' => 'ok']);
+    $chat->messages()->create(['user_id' => $user->id, 'content' => 'Wait, one more thing.']);
+
+    Livewire::actingAs($staff)
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
+        ->call('markViewed', $first->id)
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => str_contains((string) ($params['slots']['text'] ?? ''), 'A new message arrived'))
+        ->assertNotDispatched('moderator-chat-waiting-changed')
+        ->assertSee('Mark as viewed')
+        ->assertSeeHtml('data-test="waiting-'.$chat->hash_id.'"');
+
+    expect($chat->fresh()->waiting_dismissed_message_id)->toBeNull();
+});
+
+it('a closed chat cannot be marked viewed', function (): void {
+    $staff = User::factory()->moderator()->create();
+    $user = User::factory()->create();
+    $chat = staffPageChat($user, User::factory()->moderator()->create());
+    $reply = $chat->messages()->create(['user_id' => $user->id, 'content' => 'ok']);
+    $chat->update(['last_message_at' => now()->subDays(7)]);
+
+    Livewire::actingAs($staff)
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
+        ->call('markViewed', $reply->id);
+
+    expect($chat->fresh()->waiting_dismissed_message_id)->toBeNull();
+});
+
+it('marking viewed sends nothing to the user', function (): void {
+    $staff = User::factory()->moderator()->create();
+    $user = User::factory()->create();
+    $chat = staffPageChat($user, User::factory()->moderator()->create());
+    $reply = $chat->messages()->create(['user_id' => $user->id, 'content' => 'ok']);
+    $lastMessageAt = $chat->fresh()->last_message_at;
+    $messageCount = $chat->messages()->count();
+
+    $component = Livewire::actingAs($staff)
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id]);
+
+    // Opening the chat sends a read receipt, so fake only once it is open.
+    Event::fake([MessageSent::class, MessageRead::class, ConversationUpdated::class, UserStartedTyping::class, UserStoppedTyping::class]);
+
+    $component->call('markViewed', $reply->id);
+
+    Event::assertNothingDispatched();
+    expect($chat->messages()->count())->toBe($messageCount)
+        ->and($chat->fresh()->last_message_at->equalTo($lastMessageAt))->toBeTrue();
 });
 
 it('rendering the page as staff does not create the Moderator user', function (): void {

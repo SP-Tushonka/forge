@@ -60,7 +60,7 @@ describe('ModSubscribeButton eligibility', function () use ($subscribed, $toastT
 
     it('refuses an additional author', function () use ($subscribed, $toastText): void {
         $author = User::factory()->create();
-        $this->mod->additionalAuthors()->attach($author);
+        $this->mod->addCollaborator($author);
 
         Livewire::actingAs($author)
             ->test('mod-subscribe-button', ['modId' => $this->mod->id])
@@ -84,7 +84,7 @@ describe('ModSubscribeButton eligibility', function () use ($subscribed, $toastT
 
     it('lets an author who already has a subscription row unsubscribe', function () use ($subscribed): void {
         $author = User::factory()->create();
-        $this->mod->additionalAuthors()->attach($author);
+        $this->mod->addCollaborator($author);
         ModSubscription::factory()->for($author)->for($this->mod)->create();
 
         Livewire::actingAs($author)

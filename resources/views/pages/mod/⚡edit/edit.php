@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Livewire\Concerns\RendersMarkdownPreview;
@@ -14,7 +15,6 @@ use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Spatie\Honeypot\Http\Livewire\Concerns\HoneypotData;
@@ -45,23 +45,12 @@ new #[Layout('layouts::base')] class extends Component
         $this->honeypotData = new HoneypotData();
 
         $this->mod = Mod::query()
-            ->with(['sourceCodeLinks', 'additionalAuthors'])
+            ->with(['sourceCodeLinks', 'memberships.grants'])
             ->findOrFail($modId);
 
         $this->authorize('update', $this->mod);
 
         $this->setModFields($this->mod);
-    }
-
-    /**
-     * Update the author IDs from the child component.
-     *
-     * @param  array<int>  $ids
-     */
-    #[On('updateAuthorIds')]
-    public function updateAuthorIds(array $ids): void
-    {
-        $this->authorIds = $ids;
     }
 
     /**
@@ -141,7 +130,7 @@ new #[Layout('layouts::base')] class extends Component
             $currentUser = auth()->user();
 
             if ($currentUser === null || ! $customLicense->passes($this->sourceCodeUrls(), $currentUser)) {
-                $this->addError('license', 'There was an error verifying your LICENSE.md file');
+                $this->addError('license', CustomLicenseVerificationService::FAILURE_MESSAGE);
 
                 return;
             }
@@ -153,7 +142,7 @@ new #[Layout('layouts::base')] class extends Component
         // the moderation log. This page has no reason field, so staff edits made here record a
         // null reason; the Staff Tools mod tool is the path that captures one.
         $actor = auth()->user();
-        $isModerationAction = $actor && ! $this->mod->isAuthorOrOwner($actor) && $actor->isModOrAdmin();
+        $isModerationAction = $actor && $this->mod->staffModeration($actor, CollaboratorPermission::EditDetails);
 
         Track::eventSync(
             TrackingEventType::MOD_EDIT,
@@ -202,4 +191,3 @@ new #[Layout('layouts::base')] class extends Component
         return $this->modMessages();
     }
 };
-

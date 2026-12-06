@@ -98,24 +98,28 @@ new #[Layout('layouts::base')] #[Title('Moderation History - The Forge')] class 
             return;
         }
 
+        $memberBans = [
+            TrackingEventType::ISSUE_BAN->value,
+            TrackingEventType::ISSUE_UNBAN->value,
+            TrackingEventType::COMMENTING_BAN->value,
+            TrackingEventType::COMMENTING_UNBAN->value,
+        ];
+
         $this->orWhereVisitable($query, User::class, [$this->id]);
         $query->orWhere(fn (Builder $q) => $q
-            ->whereIn('event_name', [TrackingEventType::ISSUE_BAN->value, TrackingEventType::ISSUE_UNBAN->value])
+            ->whereIn('event_name', $memberBans)
             ->whereJsonContains('event_data->banned_user_id', $this->id));
         $query->orWhere(fn (Builder $q) => $q
             ->whereIn('event_name', [TrackingEventType::IP_BAN->value, TrackingEventType::IP_UNBAN->value])
             ->whereJsonContains('event_data->user_id', $this->id));
 
+        // Issue and comment bans name the mod or addon but are against the banned user, who is matched above.
         if (! in_array('mods', $this->hidden, true)) {
-            // Issue bans name the mod but are against the banned user, who is matched above.
-            $this->orWhereContent($query, Mod::class, ModVersion::class, 'mod_id', $this->ownedOrCoOwned(Mod::class), [
-                TrackingEventType::ISSUE_BAN->value,
-                TrackingEventType::ISSUE_UNBAN->value,
-            ]);
+            $this->orWhereContent($query, Mod::class, ModVersion::class, 'mod_id', $this->ownedOrCoOwned(Mod::class), $memberBans);
         }
 
         if (! in_array('addons', $this->hidden, true)) {
-            $this->orWhereContent($query, Addon::class, AddonVersion::class, 'addon_id', $this->ownedOrCoOwned(Addon::class));
+            $this->orWhereContent($query, Addon::class, AddonVersion::class, 'addon_id', $this->ownedOrCoOwned(Addon::class), $memberBans);
         }
 
         if (! in_array('comments', $this->hidden, true)) {
@@ -164,7 +168,7 @@ new #[Layout('layouts::base')] #[Title('Moderation History - The Forge')] class 
      */
     private function ownedOrCoOwned(string $model): Builder
     {
-        $coOwned = DB::table('additional_authors')
+        $coOwned = DB::table('collaborators')
             ->select('authorable_id')
             ->where('authorable_type', $model)
             ->where('user_id', $this->id);

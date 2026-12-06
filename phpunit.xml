@@ -31,6 +31,7 @@
         <env name="BROADCAST_CONNECTION" value="log"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_DATABASE" value="testing"/>
+        <env name="DISCORD_MODERATION_WEBHOOK" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="PULSE_ENABLED" value="false"/>

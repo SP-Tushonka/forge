@@ -34,7 +34,7 @@
                                     >{{ $ignore->ignoredUser->name }}</a>
                                 </flux:heading>
                                 <flux:text size="sm">
-                                    {{ $ignore->include_coauthored ? __('Owned and co-authored') : __('Owned only') }}
+                                    {{ $ignore->include_coauthored ? __('Owned and collaborated on') : __('Owned only') }}
                                     &middot; {{ __('Ignored') }} {{ $ignore->created_at->diffForHumans() }}
                                 </flux:text>
                             </div>

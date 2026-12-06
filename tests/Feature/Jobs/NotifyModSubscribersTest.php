@@ -161,7 +161,7 @@ it('names only the highest version when several go public together', function ()
 
 it('does not notify the owner or authors', function (): void {
     $author = User::factory()->create();
-    $this->mod->additionalAuthors()->attach($author);
+    $this->mod->addCollaborator($author);
     ModSubscription::factory()->for($author)->for($this->mod)->create();
     ModSubscription::factory()->for($this->mod->owner)->for($this->mod)->create();
     releaseVersion($this->mod);

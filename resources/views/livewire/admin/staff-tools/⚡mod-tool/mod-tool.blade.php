@@ -118,23 +118,14 @@
                 @endforeach
             </flux:select>
 
-            {{-- Keyed on the mod so switching targets remounts the picker; selectedUsers is a
-                 mount-time prop, not reactive, and would otherwise keep the previous mod's authors. --}}
-            <livewire:form.user-select
-                :key="'mod-tool-authors-' . $mod->id"
-                :selected-users="$authorIds"
-                :max-users="10"
-                :exclude-users="$mod->owner_id !== null ? [$mod->owner_id] : []"
-                :show-user-id="true"
-                label="Additional Authors"
-                description="Co-authors of this mod. The owner is not listed here and cannot be removed."
-                placeholder="Search for users by name or email..."
-            />
-
-            <flux:error name="authorIds" />
-            @foreach ($authorIds as $index => $authorId)
-                <flux:error name="authorIds.{{ $index }}" />
-            @endforeach
+            <div>
+                <flux:button
+                    size="sm"
+                    icon="user-group"
+                    href="{{ route('mod.collaborators', ['modId' => $mod->id, 'slug' => $mod->slug]) }}"
+                    data-test="manage-collaborators-link"
+                >{{ __('Manage collaborators') }}</flux:button>
+            </div>
 
             <div class="flex flex-col gap-2">
                 <flux:checkbox wire:model="containsAds" :label="__('Contains ads')" />
@@ -231,7 +222,7 @@
 
             <flux:checkbox
                 wire:model="keepPreviousAsAuthor"
-                :label="__('Keep the previous owner as an additional author')"
+                :label="__('Keep previous owner as a collaborator')"
             />
 
             <flux:callout variant="warning">

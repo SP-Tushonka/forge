@@ -41,7 +41,7 @@
 <div id="comments">
     @if (
         $this->addon->comments_disabled &&
-            (auth()->user()?->isModOrAdmin() || $this->addon->isAuthorOrOwner(auth()->user())))
+            (auth()->user()?->isModOrAdmin() || $this->addon->isCollaborator(auth()->user())))
         <div class="mb-6">
             <flux:callout
                 icon="exclamation-triangle"
@@ -49,7 +49,14 @@
                 inline="inline"
             >
                 <flux:callout.text>
-                    {{ __('Comments have been disabled for this addon and are not visible to normal users. As :role, you can still view and manage all comments.', ['role' => auth()->user()?->isModOrAdmin() ? 'a staff member or moderator' : 'the addon owner or author']) }}
+                    {{ __('Comments have been disabled for this addon and are not visible to normal users.') }}
+                    @if (auth()->user()?->isModOrAdmin())
+                        {{ __('As a staff member or moderator, you can still view and manage all comments.') }}
+                    @elseif ($this->addon->owner_id === auth()->id())
+                        {{ __('As the addon owner, you can still view and manage all comments.') }}
+                    @else
+                        {{ __('As a collaborator you can still view them; moderating them needs the comment permissions.') }}
+                    @endif
                 </flux:callout.text>
             </flux:callout>
         </div>

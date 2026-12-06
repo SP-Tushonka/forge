@@ -40,7 +40,7 @@ final class AddonSeeder extends Seeder
         $this->seedSourceCodeLinks($addonIds);
         $addonVersionIds = $this->seedAddonVersions($addonIds);
         $this->seedVirusTotalLinks($addonVersionIds);
-        $this->attachAdditionalAuthors($addonIds, $userIds);
+        $this->addCollaborators($addonIds, $userIds);
         $this->calculateAddonDownloads();
     }
 
@@ -174,37 +174,27 @@ final class AddonSeeder extends Seeder
     }
 
     /**
-     * Bulk-attach 1-2 additional authors to roughly 30% of the addons.
+     * Add 1-2 co-authors to roughly 30% of the addons, never the addon's owner.
      *
      * @param  list<int>  $addonIds
      * @param  list<int>  $userIds
      */
-    private function attachAdditionalAuthors(array $addonIds, array $userIds): void
+    private function addCollaborators(array $addonIds, array $userIds): void
     {
-        if ($userIds === []) {
-            return;
-        }
+        $users = User::query()->whereIn('id', $userIds)->get(['id']);
 
-        $now = Date::now();
+        foreach (Addon::query()->withoutGlobalScopes()->whereIn('id', $addonIds)->get(['id', 'owner_id']) as $addon) {
+            $candidates = $users->where('id', '!=', $addon->owner_id)->values()->all();
+            $count = min(random_int(1, 2), count($candidates));
 
-        $rows = [];
-        foreach ($addonIds as $addonId) {
-            if (random_int(0, 9) >= 3) {
+            if (random_int(0, 9) >= 3 || $count === 0) {
                 continue;
             }
 
-            foreach ($this->randomElements($userIds, random_int(1, 2)) as $userId) {
-                $rows[] = [
-                    'authorable_type' => Addon::class,
-                    'authorable_id' => $addonId,
-                    'user_id' => $userId,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
+            foreach ($this->randomElements($candidates, $count) as $user) {
+                $addon->addCollaborator($user);
             }
         }
-
-        $this->bulkInsert('additional_authors', $rows);
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Notifications\CustomLicenseUnpublishedNotification;
 use App\Services\License\CustomLicenseVerificationService;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -74,6 +75,160 @@ describe('failing mods', function (): void {
 
         expect($mod->fresh()->published_at)->toBeNull();
         Notification::assertNothingSent();
+    });
+
+    it('stamps when it unpublished the mod', function (): void {
+        $this->freezeSecond();
+        Notification::fake();
+        Http::fake(['raw.githubusercontent.com/*' => Http::response('', 404)]);
+
+        $mod = auditedMod([
+            'license_id' => $this->customLicense->id,
+            'published_at' => now()->subDay(),
+        ]);
+
+        runLicenseAudit();
+
+        expect($mod->fresh()->license_unpublished_at?->toDateTimeString())->toBe(now()->toDateTimeString());
+    });
+
+    it('unpublishes when the licence file is blank', function (): void {
+        Notification::fake();
+        Http::fake(['raw.githubusercontent.com/*' => fn (): PromiseInterface => Http::response("  \n\t ", 200)]);
+
+        $owner = User::factory()->create();
+        $mod = auditedMod([
+            'owner_id' => $owner->id,
+            'license_id' => $this->customLicense->id,
+            'published_at' => now()->subDay(),
+        ]);
+
+        runLicenseAudit();
+
+        expect($mod->fresh()->published_at)->toBeNull();
+        Notification::assertSentTo($owner, CustomLicenseUnpublishedNotification::class);
+    });
+
+    it('unpublishes when GitLab sends a deleted or private project to its sign-in page', function (): void {
+        Notification::fake();
+        Http::fake(['gitlab.com/*' => Http::response('', 302, ['Location' => 'https://gitlab.com/users/sign_in'])]);
+
+        $mod = auditedMod([
+            'license_id' => $this->customLicense->id,
+            'published_at' => now()->subDay(),
+        ], ['https://gitlab.com/owner/repo']);
+
+        runLicenseAudit();
+
+        expect($mod->fresh()->published_at)->toBeNull();
+    });
+
+    it('unpublishes when one repository is gone even though another could not be checked', function (): void {
+        Notification::fake();
+        Http::fake([
+            'raw.githubusercontent.com/owner/unreachable/*' => Http::response('', 503),
+            'raw.githubusercontent.com/owner/gone/*' => Http::response('', 404),
+        ]);
+
+        $mod = auditedMod([
+            'license_id' => $this->customLicense->id,
+            'published_at' => now()->subDay(),
+        ], ['https://github.com/owner/unreachable', 'https://github.com/owner/gone']);
+
+        runLicenseAudit();
+
+        expect($mod->fresh()->published_at)->toBeNull();
+    });
+});
+
+describe('repositories that could not be checked', function (): void {
+    it('keeps the mod published and unnotified when the host answers :dataset', function (int $status): void {
+        Notification::fake();
+        Http::fake(['raw.githubusercontent.com/*' => Http::response('', $status)]);
+
+        $owner = User::factory()->create();
+        $mod = auditedMod([
+            'owner_id' => $owner->id,
+            'license_id' => $this->customLicense->id,
+            'published_at' => now()->subDay(),
+        ]);
+
+        runLicenseAudit();
+
+        expect($mod->fresh()->published_at)->not->toBeNull()
+            ->and($mod->fresh()->license_unpublished_at)->toBeNull();
+        Notification::assertNothingSent();
+    })->with([
+        'rate limited' => 429,
+        'with a server error' => 500,
+        'unavailable' => 503,
+        'forbidden' => 403,
+        'with a redirect' => 301,
+    ]);
+
+    it('keeps the mod published when the connection fails', function (): void {
+        Notification::fake();
+        Http::fake(['raw.githubusercontent.com/*' => Http::failedConnection()]);
+
+        $mod = auditedMod([
+            'license_id' => $this->customLicense->id,
+            'published_at' => now()->subDay(),
+        ]);
+
+        runLicenseAudit();
+
+        expect($mod->fresh()->published_at)->not->toBeNull();
+        Notification::assertNothingSent();
+    });
+
+    it('keeps the mod published when one branch errors and the other is missing', function (): void {
+        Notification::fake();
+        Http::fake([
+            'raw.githubusercontent.com/owner/repo/main/*' => Http::response('', 500),
+            'raw.githubusercontent.com/owner/repo/master/*' => Http::response('', 404),
+        ]);
+
+        $mod = auditedMod([
+            'license_id' => $this->customLicense->id,
+            'published_at' => now()->subDay(),
+        ]);
+
+        runLicenseAudit();
+
+        expect($mod->fresh()->published_at)->not->toBeNull();
+    });
+
+    it('keeps the mod published when the check runs out of time', function (): void {
+        Notification::fake();
+        Http::fake();
+        config()->set('custom-license.total_timeout', 0);
+
+        $mod = auditedMod([
+            'license_id' => $this->customLicense->id,
+            'published_at' => now()->subDay(),
+        ]);
+
+        runLicenseAudit();
+
+        expect($mod->fresh()->published_at)->not->toBeNull();
+        Notification::assertNothingSent();
+    });
+
+    it('logs a warning, which production keeps, naming the file it could not fetch', function (): void {
+        Notification::fake();
+        Log::spy();
+        Http::fake(['raw.githubusercontent.com/*' => Http::response('', 503)]);
+
+        auditedMod([
+            'license_id' => $this->customLicense->id,
+            'published_at' => now()->subDay(),
+        ]);
+
+        runLicenseAudit();
+
+        Log::shouldHaveReceived('warning')->withArgs(
+            fn (string $message, array $context): bool => $context === ['url' => 'https://raw.githubusercontent.com/owner/repo/main/LICENSE.md', 'status' => 503],
+        );
     });
 });
 

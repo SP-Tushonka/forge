@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Mod;
 use App\Models\User;
 use App\Policies\ModPolicy;
@@ -18,11 +19,11 @@ it('lets the owner view stats', function (): void {
     expect($this->policy->viewStats($this->owner, $this->mod))->toBeTrue();
 });
 
-it('lets a co-author view stats', function (): void {
-    $author = User::factory()->create();
-    $this->mod->additionalAuthors()->attach($author);
-
-    expect($this->policy->viewStats($author, $this->mod))->toBeTrue();
+it('lets a member with ViewStats view stats', function (): void {
+    expect(rolesAllowed(collaboratorRoles($this->mod, CollaboratorPermission::ViewStats), 'viewStats', $this->mod))->toBe([
+        'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+        'stranger' => false, 'moderator' => false, 'admin' => true,
+    ]);
 });
 
 it('lets staff administrators view any mod\'s stats', function (): void {

@@ -13,14 +13,14 @@
 </x-slot>
 
 <div>
-    <div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto sm:px-6 lg:px-8">
         <div
             wire:poll.30s="$refresh"
             class="overflow-hidden bg-gray-900 shadow-xl sm:rounded-lg"
         >
             <div class="p-6">
                 <div class="mb-6 border-b border-gray-700 pb-4">
-                    <div class="flex items-start justify-between">
+                    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                             <h3
                                 id="spam-review"
@@ -30,7 +30,7 @@
                                 {{ __('Review comments flagged as spam and confirm, approve, or delete them.') }}
                             </p>
                         </div>
-                        <div class="flex flex-shrink-0 items-center gap-4">
+                        <div class="flex flex-shrink-0 flex-wrap items-center gap-4">
                             @if ($this->pendingSpamCount > 0)
                                 <flux:badge
                                     color="yellow"

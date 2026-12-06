@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\Mod;
+use App\Services\License\CustomLicenseVerificationService;
 use App\Services\ModeratorChatService;
 use App\Traits\Livewire\ModerationActionMenu;
 use Flux\Flux;
@@ -106,21 +108,21 @@ new class extends Component
     {
         return Mod::query()
             ->withoutGlobalScopes()
-            ->select(['id', 'name', 'slug', 'description', 'featured', 'disabled', 'published_at', 'owner_id'])
-            ->with(['owner:id,name', 'additionalAuthors:id'])
+            ->select(['id', 'name', 'slug', 'description', 'featured', 'disabled', 'published_at', 'license_unpublished_at', 'owner_id', 'license_id'])
+            ->with(['owner:id,name', 'memberships.grants'])
             ->findOrFail($this->modId);
     }
 
     /**
-     * Determine if the moderation reason field should be shown.
-     * Only show for mod/admin users who are NOT an owner or additional author.
+     * Shared by every modal here, so it follows the widest case: deleting, which is moderation for staff who aren't the
+     * owner. Staff on the team may see the field for an action that isn't logged as moderation.
      */
     #[Computed]
     public function showModerationReason(): bool
     {
         $user = Auth::user();
 
-        return $user && $user->isModOrAdmin() && ! $this->mod->isAuthorOrOwner($user);
+        return $user && $this->mod->staffModeration($user, null);
     }
 
     /**
@@ -201,11 +203,11 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $mod->staffModeration($user, null);
 
         $event = Track::eventSync(TrackingEventType::MOD_DISABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($this->showModerationUserMessage) {
+        if ($isModerationAction && $this->showModerationUserMessage) {
             resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $this->moderationUserMessage);
         }
 
@@ -238,11 +240,11 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $mod->staffModeration($user, null);
 
         $event = Track::eventSync(TrackingEventType::MOD_ENABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($this->showModerationUserMessage) {
+        if ($isModerationAction && $this->showModerationUserMessage) {
             resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $this->moderationUserMessage);
         }
 
@@ -262,7 +264,7 @@ new class extends Component
     /**
      * Publishes the mod with a specified date.
      */
-    public function publish(): void
+    public function publish(CustomLicenseVerificationService $customLicense): void
     {
         $dateTimeString = $this->publishedAtDate ? $this->publishedAtDate.' '.($this->publishedAtTime ?? '00:00') : null;
         $publishedDate = $dateTimeString ? Date::parse($dateTimeString) : now();
@@ -270,12 +272,23 @@ new class extends Component
 
         $this->authorize('publish', $mod);
 
+        $user = Auth::user();
+        $mod->loadMissing(['license', 'sourceCodeLinks']);
+
+        if ($user === null || ! $customLicense->permitsPublishing($mod, $user)) {
+            Flux::toast(heading: 'License not verified', text: CustomLicenseVerificationService::FAILURE_MESSAGE, variant: 'danger');
+
+            $this->moderationReason = '';
+            $this->moderationUserMessage = '';
+
+            return;
+        }
+
         $mod->published_at = $publishedDate;
         $mod->save();
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && ! $mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $mod->staffModeration($user, CollaboratorPermission::EditDetails);
 
         Track::eventSync(TrackingEventType::MOD_PUBLISH, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
@@ -306,7 +319,7 @@ new class extends Component
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();
-        $isModerationAction = $user && ! $mod->isAuthorOrOwner($user) && $user->isModOrAdmin();
+        $isModerationAction = $user && $mod->staffModeration($user, CollaboratorPermission::EditDetails);
 
         Track::eventSync(TrackingEventType::MOD_UNPUBLISH, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 

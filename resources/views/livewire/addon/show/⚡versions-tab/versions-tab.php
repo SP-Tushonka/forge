@@ -50,6 +50,8 @@ new #[Lazy] class extends Component
         return $this->addon
             ->versions()
             ->with(['compatibleModVersions'])
+            // Each card's permission checks read the team's boxes, for signed-in viewers only.
+            ->when(auth()->check(), fn (Builder $query): Builder => $query->with('addon.memberships.grants'))
             ->unless(
                 auth()
                     ->user()

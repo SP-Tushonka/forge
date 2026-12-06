@@ -10,6 +10,12 @@ describe('login page', function (): void {
 
         $response->assertStatus(200);
     });
+
+    it('labels the divider above the Discord button', function (string $url): void {
+        config(['services.discord.client_id' => 'id', 'services.discord.client_secret' => 'secret']);
+
+        $this->get($url)->assertOk()->assertSee('Or continue with');
+    })->with(['login' => '/login', 'register' => '/register']);
 });
 
 describe('authentication', function (): void {

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\Mod;
 use App\Models\ModVersion;
@@ -21,14 +22,13 @@ describe('view', function (): void {
         expect($owner->can('view', $addon))->toBeTrue();
     });
 
-    it('allows author to view unpublished addon', function (): void {
-        $author = User::factory()->create();
+    it('shows an unpublished addon to every member, whatever their boxes, but not to a pending invitee', function (): void {
         $addon = Addon::factory()->create(['published_at' => null]);
-        $addon->additionalAuthors()->attach($author);
 
-        $this->actingAs($author);
-
-        expect($author->can('view', $addon))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::PinComments), 'view', $addon))->toBe([
+            'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 
     it('allows moderator to view unpublished addon', function (): void {
@@ -145,14 +145,13 @@ describe('update', function (): void {
         expect($owner->can('update', $addon))->toBeTrue();
     });
 
-    it('allows author to update addon', function (): void {
-        $author = User::factory()->create(['email_verified_at' => now()]);
+    it('lets a member with EditDetails update the addon', function (): void {
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
 
-        $this->actingAs($author);
-
-        expect($author->can('update', $addon))->toBeTrue();
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::EditDetails), 'update', $addon))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
     });
 
     it('allows admin to update addon', function (): void {
@@ -202,10 +201,10 @@ describe('delete', function (): void {
         expect($admin->can('delete', $addon))->toBeTrue();
     });
 
-    it('prevents author (non-owner) from deleting addon', function (): void {
+    it('prevents a member holding every box from deleting addon', function (): void {
         $author = User::factory()->create();
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author, CollaboratorPermission::applicableTo($addon));
 
         $this->actingAs($author);
 
@@ -232,15 +231,14 @@ describe('publish', function (): void {
         expect($owner->can('publish', $addon))->toBeTrue();
     });
 
-    it('allows author with verified email to publish', function (): void {
-        $author = User::factory()->create(['email_verified_at' => now()]);
+    it('lets a member with EditDetails publish and unpublish the addon', function (string $ability): void {
         $addon = Addon::factory()->create(['published_at' => null]);
-        $addon->additionalAuthors()->attach($author);
 
-        $this->actingAs($author);
-
-        expect($author->can('publish', $addon))->toBeTrue();
-    });
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::EditDetails), $ability, $addon))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
+    })->with(['publish', 'unpublish']);
 
     it('prevents user without verified email from publishing', function (): void {
         $owner = User::factory()->create(['email_verified_at' => null]);
@@ -339,15 +337,22 @@ describe('detach', function (): void {
         expect($modOwner->can('detach', $addon))->toBeTrue();
     });
 
-    it('allows mod author to detach addon', function (): void {
-        $modAuthor = User::factory()->create(['email_verified_at' => now()]);
+    it('lets a member with ManageAddons on the parent mod detach the addon', function (): void {
         $mod = Mod::factory()->create();
-        $mod->additionalAuthors()->attach($modAuthor);
         $addon = Addon::factory()->for($mod)->create();
 
-        $this->actingAs($modAuthor);
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageAddons), 'detach', $addon))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
+    });
 
-        expect($modAuthor->can('detach', $addon))->toBeTrue();
+    it('does not let an addon member who is not on the parent mod detach the addon', function (): void {
+        $addon = Addon::factory()->create();
+        $addonMember = User::factory()->create();
+        $addon->addCollaborator($addonMember, CollaboratorPermission::applicableTo($addon));
+
+        expect($addonMember->can('detach', $addon))->toBeFalse();
     });
 
     it('allows admin to detach addon', function (): void {
@@ -390,6 +395,29 @@ describe('detach', function (): void {
     });
 });
 
+describe('attach', function (): void {
+    it('lets a member with ManageAddons on the parent mod attach the addon', function (): void {
+        $mod = Mod::factory()->create();
+        $addon = Addon::factory()->for($mod)->detached()->create();
+
+        expect(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageAddons), 'attach', $addon))->toBe([
+            'owner' => true, 'holder' => true, 'member' => false, 'invitee' => false,
+            'stranger' => false, 'moderator' => true, 'admin' => true,
+        ]);
+    });
+});
+
+describe('viewActions', function (): void {
+    it('shows the menu to every member, whatever their boxes, but not to a pending invitee', function (): void {
+        $addon = Addon::factory()->create();
+
+        expect(rolesAllowed(collaboratorRoles($addon, CollaboratorPermission::PinComments), 'viewActions', $addon))->toBe([
+            'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+            'stranger' => false, 'moderator' => false, 'admin' => false,
+        ]);
+    });
+});
+
 describe('report', function (): void {
     it('allows a verified user who is not the owner or author to report an addon', function (): void {
         $user = User::factory()->create();
@@ -405,10 +433,10 @@ describe('report', function (): void {
         expect($owner->can('report', $addon))->toBeFalse();
     });
 
-    it('prevents an additional author from reporting the addon', function (): void {
+    it('prevents a member holding a single unrelated box from reporting the addon', function (): void {
         $author = User::factory()->create();
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author, [CollaboratorPermission::PinComments]);
 
         expect($author->can('report', $addon))->toBeFalse();
     });
@@ -450,10 +478,10 @@ describe('endorse', function (): void {
             ->and($result->message())->toBe('You cannot endorse your own addon.');
     });
 
-    it('denies an additional author', function (): void {
+    it('denies a member holding a single unrelated box', function (): void {
         $author = User::factory()->create(['created_at' => now()->subDays(8)]);
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author, [CollaboratorPermission::PinComments]);
 
         $result = (new AddonPolicy)->endorse($author, $addon);
 
@@ -537,14 +565,31 @@ describe('react', function (): void {
             ->and($result->message())->toBe('You cannot react to your own addon.');
     });
 
-    it('denies an additional author', function (): void {
+    it('denies a member holding a single unrelated box', function (): void {
         $author = User::factory()->create();
         $addon = Addon::factory()->create();
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author, [CollaboratorPermission::PinComments]);
 
         $result = (new AddonPolicy)->react($author, $addon);
 
         expect($result->denied())->toBeTrue()
             ->and($result->message())->toBe('You cannot react to your own addon.');
     });
+});
+
+describe('own addon', function (): void {
+    it('treats every member, but not a pending invitee, as the addon\'s own team', function (string $ability, bool $staff): void {
+        $addon = viewableAddon();
+        $roles = collaboratorRoles($addon, CollaboratorPermission::PinComments);
+        $this->travel(8)->days();
+
+        expect(rolesAllowed($roles, $ability, $addon))->toBe([
+            'owner' => false, 'holder' => false, 'member' => false, 'invitee' => true,
+            'stranger' => true, 'moderator' => $staff, 'admin' => $staff,
+        ]);
+    })->with([
+        'endorse' => ['endorse', true],
+        'react' => ['react', true],
+        'report' => ['report', false],
+    ]);
 });

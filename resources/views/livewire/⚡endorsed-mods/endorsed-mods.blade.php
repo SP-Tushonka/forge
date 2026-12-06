@@ -40,7 +40,7 @@
             </flux:callout.text>
         </flux:callout>
     @else
-        <div class="my-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div class="my-8 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
             @foreach ($mods as $mod)
                 <div wire:key="homepage-endorsed-{{ $mod->id }}">
                     <x-mod.card

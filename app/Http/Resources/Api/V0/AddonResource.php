@@ -135,7 +135,7 @@ final class AddonResource extends JsonResource
 
         // Handle relationships - owner and additional_authors are always included
         $data['owner'] = $this->resource->owner ? new UserResource($this->resource->owner) : null;
-        $data['additional_authors'] = UserResource::collection($this->resource->additionalAuthors);
+        $data['additional_authors'] = UserResource::collection($this->resource->collaborators);
 
         // Other relationships are only included when loaded
         $data['mod'] = new ModResource($this->whenLoaded('mod'));

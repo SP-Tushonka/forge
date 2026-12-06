@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\AddonVersion;
+use App\Models\CollaboratorInvitation;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
@@ -138,7 +140,7 @@ describe('ribbon', function (): void {
             ->for($owner, 'owner')
             ->create(['published_at' => null]);
 
-        $addon->additionalAuthors()->attach($author);
+        $addon->addCollaborator($author);
 
         $response = $this->actingAs($author)
             ->get(route('addon.show', [$addon->id, $addon->slug]));
@@ -457,11 +459,11 @@ describe('warnings', function (): void {
         $addon = Addon::factory()
             ->for($mod)
             ->for($owner, 'owner')
-            ->hasAttached($this->user, [], 'additionalAuthors')
             ->create([
                 'disabled' => false,
                 'published_at' => null,
             ]);
+        $addon->addCollaborator($this->user);
 
         AddonVersion::factory()
             ->for($addon)
@@ -532,6 +534,43 @@ describe('rendering', function (): void {
             ->assertSee('Detached Addon');
     });
 
+    it('lists accepted collaborators under "Collaborators" on the show page and never pending invitees', function (): void {
+        $mod = createVisibleModForAddonShow();
+        $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();
+        $member = User::factory()->create(['name' => 'AcceptedMemberName']);
+        $invitee = User::factory()->create(['name' => 'PendingInviteeName']);
+        $addon->addCollaborator($member, [CollaboratorPermission::PinComments]);
+        CollaboratorInvitation::factory()->for($addon, 'authorable')->for($invitee, 'user')->create();
+
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSee('Collaborators')
+            ->assertSee('AcceptedMemberName')
+            ->assertDontSee('PendingInviteeName')
+            ->assertDontSee('Additional Authors');
+    });
+
+    it('lists maintainers and collaborators under their own headings', function (): void {
+        $mod = createVisibleModForAddonShow();
+        $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();
+        $addon->addCollaborator(User::factory()->create(['name' => 'MaintainerMira']), [CollaboratorPermission::ManageVersions]);
+        $addon->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
+
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSeeInOrder(['data-test="maintainers"', 'MaintainerMira', 'data-test="collaborators"', 'CollaboratorLua'], false);
+    });
+
+    it('leaves out a heading with nobody under it', function (): void {
+        $mod = createVisibleModForAddonShow();
+        $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();
+        $addon->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
+
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertOk()
+            ->assertSee('data-test="collaborators"', false)
+            ->assertDontSee('data-test="maintainers"', false);
+    });
 });
 
 describe('mod addons tab', function (): void {
@@ -638,5 +677,50 @@ describe('endorsements', function (): void {
         $this->addon->update(['disabled' => true]);
 
         $component->call('$refresh')->assertForbidden();
+    });
+});
+
+function unpublishedAddonFor(User $owner, Mod $mod, bool $withVersion): Addon
+{
+    $addon = Addon::factory()->for($mod)->for($owner, 'owner')->create(['disabled' => false, 'published_at' => null]);
+
+    if ($withVersion) {
+        AddonVersion::factory()->for($addon)->create(['disabled' => false, 'published_at' => now()->subDay()]);
+    }
+
+    return $addon;
+}
+
+// Blaze once hoisted the warning's named actions slot out of its @if, so every warning showed the button.
+describe('the Create Version button in the visibility warning', function (): void {
+    beforeEach(function (): void {
+        $this->versionOwner = User::factory()->withMfa()->create();
+        $this->parentMod = Mod::factory()->create(['disabled' => false, 'published_at' => now()->subDay()]);
+    });
+
+    // "Create Addon Version" in the page header doesn't contain "Create Version", so the text is unambiguous.
+    it('shows only on an addon without versions', function (): void {
+        $withVersion = unpublishedAddonFor($this->versionOwner, $this->parentMod, withVersion: true);
+        $withoutVersion = unpublishedAddonFor($this->versionOwner, $this->parentMod, withVersion: false);
+
+        $this->actingAs($this->versionOwner)
+            ->get(route('addon.show', [$withVersion->id, $withVersion->slug]))
+            ->assertSee('Visibility Warning')
+            ->assertDontSee('Create Version');
+
+        $this->actingAs($this->versionOwner)
+            ->get(route('addon.show', [$withoutVersion->id, $withoutVersion->slug]))
+            ->assertSee('Create Version');
+    });
+
+    it('hides from a collaborator who cannot upload versions', function (): void {
+        $addon = unpublishedAddonFor($this->versionOwner, $this->parentMod, withVersion: false);
+        $collaborator = User::factory()->withMfa()->create();
+        $addon->addCollaborator($collaborator, [CollaboratorPermission::EditDetails]);
+
+        $this->actingAs($collaborator)
+            ->get(route('addon.show', [$addon->id, $addon->slug]))
+            ->assertSee('Visibility Warning')
+            ->assertDontSee('Create Version');
     });
 });

@@ -31,6 +31,16 @@ final readonly class ModObserver
     }
 
     /**
+     * Once a mod is published again, by whatever route, the audit's mark no longer applies.
+     */
+    public function saving(Mod $mod): void
+    {
+        if ($mod->published_at !== null) {
+            $mod->license_unpublished_at = null;
+        }
+    }
+
+    /**
      * Handle the Mod "saved" event.
      */
     public function saved(Mod $mod): void
@@ -80,6 +90,11 @@ final readonly class ModObserver
             ->where('listable_type', Mod::class)
             ->where('listable_id', $mod->id)
             ->delete();
+
+        // The team is polymorphic, so the DB cannot cascade it; grants follow their membership by FK.
+        $mod->memberships()->delete();
+        $mod->collaboratorInvitations()->delete();
+        $mod->commentBans()->delete();
 
         // The mod_issues cascade would skip ModIssue's forceDeleting hook and orphan the issues' comments.
         ModIssue::withTrashed()->where('mod_id', $mod->id)->each(function (ModIssue $issue): void {

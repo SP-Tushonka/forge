@@ -6,7 +6,7 @@
         id="footer-heading"
         class="sr-only"
     >Footer</h2>
-    <div class="lg:pt-29 mx-auto max-w-7xl px-6 pb-8 pt-14 sm:pt-20 lg:px-8">
+    <div class="lg:pt-29 max-w-page mx-auto px-6 pb-8 pt-14 sm:pt-20 lg:px-8">
         <div class="xl:grid xl:grid-cols-3 xl:gap-8">
             <div>
                 <x-application-mark />

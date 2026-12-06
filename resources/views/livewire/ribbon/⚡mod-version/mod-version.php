@@ -95,7 +95,7 @@ new class extends Component
             return true;
         }
 
-        return $mod->isAuthorOrOwner($user);
+        return $mod->isCollaborator($user);
     }
 
     /**

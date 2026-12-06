@@ -43,7 +43,7 @@
     </div>
 </x-slot>
 
-<div class="mx-auto max-w-7xl sm:px-6 lg:px-8">
+<div class="max-w-page mx-auto sm:px-6 lg:px-8">
     <div
         class="overflow-hidden rounded-none bg-gray-900 px-4 py-8 shadow-xl shadow-gray-900 sm:rounded-lg sm:px-6 lg:px-8">
         <h1 class="text-4xl font-bold tracking-tight text-gray-200">{{ __('Mods') }}</h1>
@@ -84,7 +84,7 @@
             >{{ __('Filters') }}</h2>
             <div class="relative col-start-1 row-start-1 border-b border-gray-700 py-4">
                 <div
-                    class="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-2 text-sm sm:justify-start lg:flex-nowrap lg:gap-0">
+                    class="max-w-page mx-auto flex flex-wrap items-center justify-center gap-2 text-sm sm:justify-start lg:flex-nowrap lg:gap-0">
                     {{-- Filters button --}}
                     <div class="order-1 flex flex-shrink-0 items-center self-stretch border-r border-gray-700">
                         <button
@@ -358,7 +358,7 @@
             {{-- Active filter chips --}}
             @if ($this->filterCount > 0)
                 <div class="border-b border-gray-700 py-3">
-                    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-2 text-sm">
+                    <div class="max-w-page mx-auto flex flex-wrap items-center gap-2 text-sm">
                         <span class="font-medium text-gray-400">{{ __('Active filters:') }}</span>
                         @foreach ($this->activeFilterChips as $chip)
                             <flux:badge
@@ -395,7 +395,7 @@
                 class="border-b border-gray-700 py-10"
             >
                 <div
-                    class="mx-auto grid max-w-7xl grid-cols-1 gap-x-4 gap-y-6 px-4 text-sm sm:grid-cols-2 sm:gap-y-8 sm:px-6 md:grid-cols-4 md:gap-x-6 lg:px-8">
+                    class="max-w-page mx-auto grid grid-cols-1 gap-x-4 gap-y-6 px-4 text-sm sm:grid-cols-2 sm:gap-y-8 sm:px-6 md:grid-cols-4 md:gap-x-6 lg:px-8">
                     <div
                         class="col-span-1 grid auto-rows-min grid-cols-1 gap-y-2 sm:col-span-2 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-0">
                         <!-- SPT Versions fieldset spanning both columns -->
@@ -575,7 +575,7 @@
         {{-- Loading skeleton --}}
         <div
             wire:loading.grid
-            class="my-8 hidden grid-cols-1 gap-6 lg:grid-cols-2"
+            class="my-8 hidden grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3"
         >
             @for ($i = 0; $i < min($perPage, max($perPageOptions)); $i++)
                 <div class="@container mx-auto h-full w-full max-w-2xl">
@@ -613,7 +613,10 @@
         {{-- Mod Listing --}}
         <div wire:loading.remove>
             @if ($mods->isNotEmpty())
-                <div class="my-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div
+                    class="my-8 grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3"
+                    data-test="mod-grid"
+                >
                     @foreach ($mods as $mod)
                         <div wire:key="mod-index-{{ $mod->id }}">
                             <x-mod.card

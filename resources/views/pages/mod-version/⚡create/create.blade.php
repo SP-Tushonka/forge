@@ -14,7 +14,7 @@
 </x-slot>
 
 <div>
-    <div class="mx-auto max-w-7xl py-10 sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto py-6 sm:px-6 sm:pt-0 lg:px-8">
         <div class="md:grid md:grid-cols-3 md:gap-6">
             <div class="flex justify-between md:col-span-1">
                 <div class="px-4 sm:px-0">
@@ -58,6 +58,7 @@
                                                         {{ __('This mod does not have a category set. Please select a category that best describes your mod. This helps users find your mod more easily.') }}
                                                     </p>
                                                 </div>
+                                                @if ($this->canEditMod)
                                                 <div class="flex items-start gap-3">
                                                     <div class="flex-1">
                                                         <flux:select
@@ -91,6 +92,12 @@
                                                         >{{ __('Saving...') }}</span>
                                                     </flux:button>
                                                 </div>
+                                                @else
+                                                    <p
+                                                        class="text-sm font-medium"
+                                                        data-test="category-needs-edit-details"
+                                                    >{{ __('Ask a teammate with Edit details to set the category.') }}</p>
+                                                @endif
                                                 <flux:error name="newModCategoryId" />
                                             </div>
                                         </flux:callout.text>
@@ -183,6 +190,7 @@
                                                         ) !!}
                                                     </p>
                                                 </div>
+                                                @if ($this->canEditMod)
                                                 <div
                                                     class="flex items-start gap-3"
                                                     x-data="{ count: 0, text: '' }"
@@ -219,6 +227,12 @@
                                                         >{{ __('Saving...') }}</span>
                                                     </flux:button>
                                                 </div>
+                                                @else
+                                                    <p
+                                                        class="text-sm font-medium"
+                                                        data-test="guid-needs-edit-details"
+                                                    >{{ __('Ask a teammate with Edit details to set the GUID.') }}</p>
+                                                @endif
                                                 <flux:error name="newModGuid" />
                                             </div>
                                         </flux:callout.text>

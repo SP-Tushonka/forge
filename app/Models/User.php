@@ -328,20 +328,20 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     }
 
     /**
-     * Build a query including mods the user owns or is an additional author of.
+     * Build a query including mods the user owns or is a collaborator on.
      *
      * @return Builder<Mod>
      */
     public function ownedAndAuthoredMods(): Builder
     {
         return Mod::query()
-            ->leftJoin('additional_authors', function (JoinClause $join): void {
-                $join->on('mods.id', '=', 'additional_authors.authorable_id')
-                    ->where('additional_authors.authorable_type', '=', Mod::class);
+            ->leftJoin('collaborators', function (JoinClause $join): void {
+                $join->on('mods.id', '=', 'collaborators.authorable_id')
+                    ->where('collaborators.authorable_type', '=', Mod::class);
             })
             ->where(function (Builder $query): void {
                 $query->where('mods.owner_id', $this->id)
-                    ->orWhere('additional_authors.user_id', $this->id);
+                    ->orWhere('collaborators.user_id', $this->id);
             })
             ->select('mods.*')
             ->distinct();
@@ -369,20 +369,20 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     }
 
     /**
-     * Build a query including addons the user owns or is an additional author of.
+     * Build a query including addons the user owns or is a collaborator on.
      *
      * @return Builder<Addon>
      */
     public function ownedAndAuthoredAddons(): Builder
     {
         return Addon::query()
-            ->leftJoin('additional_authors', function (JoinClause $join): void {
-                $join->on('addons.id', '=', 'additional_authors.authorable_id')
-                    ->where('additional_authors.authorable_type', '=', Addon::class);
+            ->leftJoin('collaborators', function (JoinClause $join): void {
+                $join->on('addons.id', '=', 'collaborators.authorable_id')
+                    ->where('collaborators.authorable_type', '=', Addon::class);
             })
             ->where(function (Builder $query): void {
                 $query->where('addons.owner_id', $this->id)
-                    ->orWhere('additional_authors.user_id', $this->id);
+                    ->orWhere('collaborators.user_id', $this->id);
             })
             ->whereNull('addons.detached_at')
             ->select('addons.*')
@@ -411,13 +411,13 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     }
 
     /**
-     * Get all addons authored by the user.
+     * The addons the user is a collaborator on.
      *
      * @return MorphToMany<Addon, $this>
      */
-    public function addonsAdditionalAuthored(): MorphToMany
+    public function collaboratingAddons(): MorphToMany
     {
-        return $this->morphedByMany(Addon::class, 'authorable', 'additional_authors')
+        return $this->morphedByMany(Addon::class, 'authorable', 'collaborators')
             ->withTimestamps();
     }
 
@@ -432,13 +432,13 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     }
 
     /**
-     * The relationship between a user and the mods they are an author of.
+     * The mods the user is a collaborator on.
      *
      * @return MorphToMany<Mod, $this>
      */
-    public function modsAdditionalAuthored(): MorphToMany
+    public function collaboratingMods(): MorphToMany
     {
-        return $this->morphedByMany(Mod::class, 'authorable', 'additional_authors');
+        return $this->morphedByMany(Mod::class, 'authorable', 'collaborators');
     }
 
     /**
@@ -648,8 +648,8 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
             $this->loadCount($this->searchableCounts());
         }
 
-        $modCount = ($this->mods_count ?? 0) + ($this->mods_additional_authored_count ?? 0);
-        $addonCount = ($this->addons_count ?? 0) + ($this->addons_additional_authored_count ?? 0);
+        $modCount = ($this->mods_count ?? 0) + ($this->collaborating_mods_count ?? 0);
+        $addonCount = ($this->addons_count ?? 0) + ($this->collaborating_addons_count ?? 0);
 
         return [
             'id' => (int) $this->id,
@@ -1157,9 +1157,9 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
 
         return [
             'mods' => $publishedMods,
-            'modsAdditionalAuthored' => $publishedMods,
+            'collaboratingMods' => $publishedMods,
             'addons' => $publishedAddons,
-            'addonsAdditionalAuthored' => $publishedAddons,
+            'collaboratingAddons' => $publishedAddons,
         ];
     }
 

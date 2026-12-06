@@ -20,7 +20,7 @@
     </h2>
 </x-slot>
 
-<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+<div class="max-w-page mx-auto px-4 sm:px-6 lg:px-8">
     @if ($this->hidesIgnoredContent)
         <x-ignored-content-notice :reason="$this->ignoreReason" />
     @else
@@ -31,8 +31,8 @@
         class="mb-4 inline-block text-sm text-cyan-400 hover:underline"
     >← {{ __('All issues') }}</a>
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div class="space-y-6 lg:col-span-2">
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <div class="space-y-4 lg:col-span-2">
             @if ($issue->trashed())
                 <flux:callout
                     icon="trash"
@@ -40,7 +40,7 @@
                     inline
                 >
                     <flux:callout.text>
-                        {{ __('This issue has been deleted. Only the mod authors and staff can see it.') }}
+                        {{ __('This issue has been deleted. Only staff, the mod owner and collaborators who can delete issues can see it.') }}
                     </flux:callout.text>
                 </flux:callout>
             @endif
@@ -52,7 +52,7 @@
                     inline
                 >
                     <flux:callout.text>
-                        {{ __('This issue is locked. Only the mod authors and staff can comment.') }}
+                        {{ __('This issue is locked. Only staff, the mod owner and collaborators can comment.') }}
                     </flux:callout.text>
                 </flux:callout>
             @endif
@@ -163,7 +163,7 @@
             </div>
         </div>
 
-        <aside class="space-y-6">
+        <aside class="space-y-4">
             <section
                 class="space-y-3 rounded-xl bg-gray-950 p-4 text-sm shadow-md shadow-gray-950 drop-shadow-2xl">
                 <flux:heading>{{ __('Details') }}</flux:heading>
@@ -194,7 +194,7 @@
                 </dl>
             </section>
 
-            @if (Gate::any(['manage', 'restore'], $issue))
+            @if (Gate::any(['manage', 'lock', 'delete', 'restore'], $issue) || Gate::allows('manageBans', [App\Models\ModIssue::class, $issue->mod]))
                 <livewire:mod-issue.manage-panel
                     wire:key="issue-manage-panel-{{ $issue->id }}"
                     :issue-id="$issue->id"

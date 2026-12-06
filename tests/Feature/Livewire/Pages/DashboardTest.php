@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\CollaboratorPermission;
 use App\Models\Mod;
 use App\Models\ModDailyStat;
 use App\Models\User;
@@ -37,12 +38,24 @@ it('shows an empty state to users without mods', function (): void {
 it('lists only the user\'s own and co-authored mods', function (): void {
     Mod::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Mod']);
     $coAuthored = Mod::factory()->create(['name' => 'Beta Mod']);
-    $coAuthored->additionalAuthors()->attach($this->user);
+    $coAuthored->addCollaborator($this->user);
     Mod::factory()->create(['name' => 'Gamma Mod']);
 
     $this->actingAs($this->user)->get(route('dashboard'))
         ->assertOk()
         ->assertSee('Alpha Mod')
+        ->assertSee('Beta Mod')
+        ->assertDontSee('Gamma Mod');
+});
+
+it('omits co-authored mods where the user cannot view stats', function (): void {
+    $withStats = Mod::factory()->create(['name' => 'Beta Mod']);
+    $withStats->addCollaborator($this->user, [CollaboratorPermission::ViewStats]);
+    $withoutStats = Mod::factory()->create(['name' => 'Gamma Mod']);
+    $withoutStats->addCollaborator($this->user, [CollaboratorPermission::EditDetails]);
+
+    $this->actingAs($this->user)->get(route('dashboard'))
+        ->assertOk()
         ->assertSee('Beta Mod')
         ->assertDontSee('Gamma Mod');
 });

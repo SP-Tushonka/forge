@@ -64,6 +64,8 @@ new #[Lazy] class extends Component
         return $this->mod
             ->versions()
             ->with(['latestSptVersion', 'sptVersions', 'latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestDependenciesResolved.mod.owner.role'])
+            // Each card's permission checks read the team's boxes, for signed-in viewers only.
+            ->when($user !== null, fn (Builder $query): Builder => $query->with('mod.memberships.grants'))
             ->unless($user?->can('viewAny', [ModVersion::class, $this->mod]), function (Builder $query): void {
                 // Include both modern versions (with SPT tags) and legacy versions (empty constraint)
                 $query->where(function (Builder $q): void {

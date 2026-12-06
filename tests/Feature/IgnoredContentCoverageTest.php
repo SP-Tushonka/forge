@@ -110,7 +110,7 @@ describe('query-scoped surfaces', function (): void {
 
     it("filters an ignored user's profile tabs", function (): void {
         $coauthored = ignoreCoverageMod(['name' => 'Coauthored Mod']);
-        $coauthored->additionalAuthors()->attach($this->ignoredUser);
+        $coauthored->addCollaborator($this->ignoredUser);
         ModList::factory()->public()->create(['owner_id' => $this->ignoredUser->id, 'title' => 'Ignored List']);
 
         Livewire::withoutLazyLoading()->actingAs($this->viewer)->test('user.show.mods-tab', ['userId' => $this->ignoredUser->id])

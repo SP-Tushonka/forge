@@ -1,4 +1,8 @@
-<div wire:poll.60s>
+<div
+    wire:poll.60s
+    x-data
+    x-on:moderator-chat-waiting-changed.window="$wire.$refresh()"
+>
     <div
         x-data="{ moderatorChatDropdownOpen: false }"
         x-on:keydown.esc.window="moderatorChatDropdownOpen = false"
@@ -20,6 +24,7 @@
             @if ($this->waitingCount > 0)
                 <span
                     class="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] font-bold text-white"
+                    data-test="moderator-chat-waiting-count"
                 >
                     {{ $this->waitingCount > 9 ? '9+' : $this->waitingCount }}
                 </span>
@@ -62,7 +67,7 @@
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="truncate text-sm font-medium">{{ $chatUser?->name }}</span>
-                                        @if ($chat->lastMessage && $chat->lastMessage->user_id !== $this->moderatorId)
+                                        @if ($chat->isWaitingOnStaff($this->moderatorId))
                                             <flux:badge
                                                 color="amber"
                                                 size="sm"

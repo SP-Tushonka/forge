@@ -805,7 +805,9 @@ describe('UserActivity Component', function (): void {
                 'event_name' => TrackingEventType::COMMENT_CREATE->value,
             ]);
 
-            $component = Livewire::actingAs($testUser)->test('user-activity', ['user' => $testUser]);
+            // Staff, since the owner no longer sees activity on a comment that is gone
+            $component = Livewire::actingAs(User::factory()->moderator()->create())
+                ->test('user-activity', ['user' => $testUser]);
 
             // Should not throw an error
             expect($component->get('recentActivity'))->toHaveCount(1);
@@ -1095,7 +1097,7 @@ describe('UserActivity Component', function (): void {
                 ->assertDontSee('Test comment for tracking');
         });
 
-        it('hides activity on a comment that no longer exists from other users', function (): void {
+        it('hides activity on a comment that no longer exists, from its writer too', function (): void {
             TrackingEvent::factory()->create([
                 'visitor_id' => $this->user->id,
                 'visitor_type' => User::class,
@@ -1107,22 +1109,54 @@ describe('UserActivity Component', function (): void {
 
             Livewire::test('user-activity', ['user' => $this->user])
                 ->assertDontSee('Removed within the edit window');
+
+            Livewire::actingAs($this->user)
+                ->test('user-activity', ['user' => $this->user])
+                ->assertSee('Test comment for tracking')
+                ->assertDontSee('Removed within the edit window');
         });
 
-        it('hides activity on a comment not cleared by the spam check from other users', function (SpamStatus $status): void {
+        it('hides activity on a comment not cleared by the spam check from other users but not its writer', function (SpamStatus $status): void {
             $this->comment->update(['spam_status' => $status]);
 
             Livewire::actingAs(User::factory()->create())
                 ->test('user-activity', ['user' => $this->user])
                 ->assertDontSee('Test comment for tracking');
-        })->with([SpamStatus::SPAM, SpamStatus::PENDING]);
-
-        it('still shows activity on a deleted comment to its author and to staff', function (): void {
-            $this->comment->update(['deleted_at' => now(), 'deleted_by' => $this->user->id]);
 
             Livewire::actingAs($this->user)
                 ->test('user-activity', ['user' => $this->user])
                 ->assertSee('Test comment for tracking');
+        })->with([SpamStatus::SPAM, SpamStatus::PENDING]);
+
+        it("hides a reply under a deleted comment from other people's view of the timeline", function (): void {
+            $parent = Comment::factory()->withVersion('Parent that gets deleted')->create();
+            $reply = Comment::factory()->reply($parent)->withVersion('Reply under a deleted comment')
+                ->create(['user_id' => $this->user->id]);
+            TrackingEvent::factory()->create([
+                'visitor_id' => $this->user->id,
+                'visitor_type' => User::class,
+                'visitable_type' => Comment::class,
+                'visitable_id' => $reply->id,
+                'event_name' => TrackingEventType::COMMENT_CREATE->value,
+            ]);
+            $parent->update(['deleted_at' => now()]);
+
+            Livewire::test('user-activity', ['user' => $this->user])
+                ->assertSee('Test comment for tracking')
+                ->assertDontSee('Reply under a deleted comment');
+
+            Livewire::actingAs(User::factory()->create())
+                ->test('user-activity', ['user' => $this->user])
+                ->assertSee('Test comment for tracking')
+                ->assertDontSee('Reply under a deleted comment');
+        });
+
+        it("hides the owner's own deleted comment from their own timeline", function (): void {
+            $this->comment->update(['deleted_at' => now(), 'deleted_by' => $this->user->id]);
+
+            Livewire::actingAs($this->user)
+                ->test('user-activity', ['user' => $this->user])
+                ->assertDontSee('Test comment for tracking');
 
             Livewire::actingAs(User::factory()->moderator()->create())
                 ->test('user-activity', ['user' => $this->user])

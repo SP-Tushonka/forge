@@ -19,8 +19,8 @@
         </div>
     </x-slot>
 
-    <div class="px-6 lg:px-8">
-        <div class="space-y-6">
+    <div class="max-w-page mx-auto px-6 lg:px-8">
+        <div class="space-y-4">
 
             {{-- Filters Section --}}
             <div class="rounded-lg border border-gray-700 bg-gray-900 p-6 shadow-sm">

@@ -76,6 +76,7 @@ final class CustomLicenseUnpublishedNotification extends Notification implements
             ->subject('Your mod '.$this->mod->name.' has been unpublished')
             ->greeting('Your mod has been unpublished')
             ->line(sprintf('Your mod [%s](%s) has been unpublished until you fix your license on your mod.', $this->mod->name, $this->mod->detail_url))
+            ->line('Once your LICENSE.md is in place, open your mod page and press Verify license & republish.')
             ->action('View Mod', $this->mod->detail_url);
     }
 

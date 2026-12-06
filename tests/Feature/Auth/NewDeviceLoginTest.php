@@ -123,3 +123,13 @@ it('names the device, location and IP in the email', function (): void {
         ->toContain('203.0.113.5')
         ->toContain($signedInAt->setTimezone('Europe/Berlin')->format('F j, Y \a\t g:i A T'));
 });
+
+it('falls back to the app timezone when the member has a timezone PHP no longer recognises', function (): void {
+    $user = User::factory()->create(['timezone' => 'Mars/Olympus_Mons']);
+    $signedInAt = now()->toImmutable();
+    $notification = new NewDeviceLoginNotification('Firefox on Linux', null, null, $signedInAt);
+
+    $rendered = (string) $notification->toMail($user)->render();
+
+    expect($rendered)->toContain($signedInAt->setTimezone(config('app.timezone'))->format('F j, Y \a\t g:i A T'));
+});
