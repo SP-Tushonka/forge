@@ -54,6 +54,21 @@ describe('page content', function (): void {
         $response->assertOk();
         $response->assertSee('Mods that have been updated since your last visit');
     });
+
+    it('shows the newest upload on each card, not the highest version', function (): void {
+        $user = User::factory()->create(['mods_updated_viewed_at' => null]);
+        SptVersion::factory()->create(['version' => '3.11.4']);
+
+        $mod = Mod::factory()->create(['name' => 'Backported Mod']);
+        ModVersion::factory()->recycle($mod)->create(['version' => '2.0.0', 'spt_version_constraint' => '3.11.4', 'created_at' => now()->subDays(120)]);
+        ModVersion::factory()->recycle($mod)->create(['version' => '1.5.2', 'spt_version_constraint' => '3.11.4', 'created_at' => now()->subDay()]);
+
+        $this->actingAs($user)->get(route('mods.recently-updated'))
+            ->assertOk()
+            ->assertSee('Updated 1 day ago')
+            ->assertSee('Version 1.5.2 uploaded')
+            ->assertDontSee('Updated 4 months ago');
+    });
 });
 
 describe('filtering behavior', function (): void {
