@@ -96,55 +96,50 @@ function initializeTabs(container = document) {
         // Mark navigation as initialized
         navigation.setAttribute('data-tabs-initialized', 'true');
 
-        // Insert Navigation and Add Event Listener
-
         // Insert the generated navigation links *before* the tabset element.
         tabset.parentNode.insertBefore(navigation, tabset);
-
-        // Add a single event listener to the navigation container (event delegation).
-        navigation.addEventListener('click', (event) => {
-            // Find the button that was clicked, even if a child element was the direct target.
-            const clickedLink = event.target.closest('.tab-link');
-
-            // Ignore clicks that are not on a tab link or if it's already active.
-            if (!clickedLink || clickedLink.classList.contains('active')) {
-                return;
-            }
-
-            const targetId = clickedLink.dataset.targetId;
-            if (!targetId) return; // Should not happen :)
-
-            // Update Tab States within this specific tabset.
-
-            // Deactivate all links and hide all content within this tabset
-            navigation.querySelectorAll('.tab-link').forEach((link) => {
-                link.classList.remove('active');
-                link.setAttribute('aria-selected', 'false');
-            });
-            // Only hide content within the *current* tabset associated with this navigation.
-            tabset.querySelectorAll('.tab-content').forEach((content) => {
-                content.classList.add('hidden');
-            });
-
-            // Activate the clicked link.
-            clickedLink.classList.add('active');
-            clickedLink.setAttribute('aria-selected', 'true');
-
-            // Show the target panel's content.
-            const targetPanel = tabset.querySelector(`#${targetId}`); // Find panel within the correct tabset
-            if (targetPanel) {
-                const targetContent = targetPanel.querySelector('.tab-content');
-                if (targetContent) {
-                    targetContent.classList.remove('hidden');
-                } else {
-                    console.error(`Could not find .tab-content within target panel #${targetId}`);
-                }
-            } else {
-                console.error(`Could not find target panel #${targetId} within its tabset`);
-            }
-        });
     });
 }
+
+// Delegated from the document rather than bound per tabset: back/forward after wire:navigate restores a raw HTML
+// snapshot that keeps the generated navigation and data-tabs-initialized, but drops any listener bound to them.
+document.addEventListener('click', (event) => {
+    const clickedLink = event.target.closest('.tab-navigation .tab-link');
+
+    // Ignore clicks that are not on a tab link or if it's already active.
+    if (!clickedLink || clickedLink.classList.contains('active')) {
+        return;
+    }
+
+    const targetId = clickedLink.dataset.targetId;
+    const navigation = clickedLink.closest('.tab-navigation');
+    const tabset = navigation.nextElementSibling;
+    if (!targetId || !tabset?.classList.contains('tabset')) return;
+
+    navigation.querySelectorAll('.tab-link').forEach((link) => {
+        link.classList.remove('active');
+        link.setAttribute('aria-selected', 'false');
+    });
+    // Only hide content within the tabset this navigation belongs to.
+    tabset.querySelectorAll('.tab-content').forEach((content) => {
+        content.classList.add('hidden');
+    });
+
+    clickedLink.classList.add('active');
+    clickedLink.setAttribute('aria-selected', 'true');
+
+    const targetPanel = tabset.querySelector(`#${targetId}`);
+    if (targetPanel) {
+        const targetContent = targetPanel.querySelector('.tab-content');
+        if (targetContent) {
+            targetContent.classList.remove('hidden');
+        } else {
+            console.error(`Could not find .tab-content within target panel #${targetId}`);
+        }
+    } else {
+        console.error(`Could not find target panel #${targetId} within its tabset`);
+    }
+});
 
 // Initialize tabs on DOMContentLoaded
 if (document.readyState === 'loading') {
