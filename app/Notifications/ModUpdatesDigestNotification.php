@@ -13,9 +13,9 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\URL;
 
 /**
- * Mails a subscriber at most one email per sweep listing every mod that released a new version, so a subscriber of
- * several mods doesn't get flooded when they all update together. The on-site alert stays per-mod, sent separately by
- * ModVersionReleasedNotification.
+ * Mails a subscriber at most one email per sweep listing every mod that released a new version or build, so a
+ * subscriber of several mods doesn't get flooded when they all update together. The on-site alert stays per release,
+ * sent separately by ModVersionReleasedNotification.
  */
 final class ModUpdatesDigestNotification extends Notification implements ShouldQueue
 {
@@ -23,7 +23,9 @@ final class ModUpdatesDigestNotification extends Notification implements ShouldQ
     use ThrottlesOutboundEmail;
 
     /**
-     * @param  list<array{mod_id: int, mod_name: string, mod_url: string, version: string, spt_version: string|null}>  $releases
+     * spt_versions and is_build are missing from digests queued before builds existed.
+     *
+     * @param  list<array{mod_id: int, mod_name: string, mod_url: string, version: string, spt_version: string|null, spt_versions?: list<string>, is_build?: bool}>  $releases
      */
     public function __construct(public array $releases) {}
 
@@ -57,19 +59,25 @@ final class ModUpdatesDigestNotification extends Notification implements ShouldQ
     }
 
     /**
-     * @param  array{mod_id: int, mod_name: string, mod_url: string, version: string, spt_version: string|null}  $release
+     * @param  array{mod_id: int, mod_name: string, mod_url: string, version: string, spt_version: string|null, spt_versions?: list<string>, is_build?: bool}  $release
      */
     private function singleReleaseMail(User $notifiable, array $release): NotificationMailMessage
     {
         $unsubscribeUrl = URL::signedRoute('mod.unsubscribe', ['user' => $notifiable->id, 'modId' => $release['mod_id']]);
         $modName = self::escapeMarkdown($release['mod_name']);
+        $isBuild = $release['is_build'] ?? false;
+        $sptVersion = ModVersionReleasedNotification::sptSummary($release);
 
         return (new NotificationMailMessage)
-            ->subject(sprintf('%s v%s is out', $release['mod_name'], $release['version']))
-            ->greeting('A new version is out')
-            ->line($release['spt_version'] === null
-                ? sprintf('**%s** has released version **%s**.', $modName, $release['version'])
-                : sprintf('**%s** has released version **%s**, compatible with %s.', $modName, $release['version'], $release['spt_version']))
+            ->subject($isBuild
+                ? sprintf('%s v%s is now available for %s', $release['mod_name'], $release['version'], $release['spt_version'])
+                : sprintf('%s v%s is out', $release['mod_name'], $release['version']))
+            ->greeting($isBuild ? 'A new build is out' : 'A new version is out')
+            ->line(match (true) {
+                $isBuild => sprintf('**%s** version **%s** is now available for %s.', $modName, $release['version'], $release['spt_version']),
+                $sptVersion === null => sprintf('**%s** has released version **%s**.', $modName, $release['version']),
+                default => sprintf('**%s** has released version **%s**, compatible with %s.', $modName, $release['version'], $sptVersion),
+            })
             ->action('View Mod', $release['mod_url'])
             ->footer(sprintf(
                 'You can [unsubscribe](%s) from updates for this mod, or [manage all of your email preferences](%s).',
@@ -86,13 +94,18 @@ final class ModUpdatesDigestNotification extends Notification implements ShouldQ
 
         foreach ($this->releases as $release) {
             $unsubscribeUrl = URL::signedRoute('mod.unsubscribe', ['user' => $notifiable->id, 'modId' => $release['mod_id']]);
+            $sptVersion = ModVersionReleasedNotification::sptSummary($release);
 
             $message->line(sprintf(
-                '- [%s v%s](%s)%s · [unsubscribe](%s)',
+                '- [%s v%s](%s)%s ([unsubscribe](%s))',
                 self::escapeMarkdown($release['mod_name']),
                 $release['version'],
                 $release['mod_url'],
-                $release['spt_version'] === null ? '' : ', compatible with '.$release['spt_version'],
+                match (true) {
+                    $release['is_build'] ?? false => ', now available for '.$release['spt_version'],
+                    $sptVersion === null => '',
+                    default => ', compatible with '.$sptVersion,
+                },
                 $unsubscribeUrl,
             ));
         }

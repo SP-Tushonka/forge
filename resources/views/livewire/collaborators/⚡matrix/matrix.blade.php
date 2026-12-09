@@ -165,7 +165,7 @@
                                     </flux:tooltip>
                                     <span class="text-xs leading-tight text-gray-400">
                                         @if ($column['you'])
-                                            <span class="font-medium text-cyan-400">{{ __('You') }}</span> ·
+                                            <span class="font-medium text-cyan-400">{{ __('You') }}</span>,
                                         @endif
                                         {{ $column['label'] }}
                                     </span>

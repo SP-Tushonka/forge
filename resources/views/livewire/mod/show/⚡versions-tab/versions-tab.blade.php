@@ -28,6 +28,12 @@
 @endplaceholder
 
 <div>
+    @auth
+        <livewire:mod.build-form
+            :mod-id="$this->mod->id"
+            wire:key="build-form-{{ $this->mod->id }}"
+        />
+    @endauth
     @forelse($this->versions as $version)
         @cachedCan('view', $version)
             <div wire:key="mod-show-version-{{ $this->mod->id }}-{{ $version->id }}">

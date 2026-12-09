@@ -45,7 +45,7 @@
                                     />
                                     <div class="min-w-0">
                                         <div class="truncate text-sm font-medium text-gray-100">{{ $user->name }}</div>
-                                        <div class="truncate text-xs text-gray-400">{{ $user->email }} · ID {{ $user->id }}</div>
+                                        <div class="truncate text-xs text-gray-400">{{ $user->email }}, ID {{ $user->id }}</div>
                                     </div>
                                 </button>
                             @empty
@@ -64,7 +64,7 @@
                                 target="_blank"
                                 class="text-base font-semibold text-gray-100 underline hover:text-gray-300"
                             >{{ $this->watchedUser->name }}</a>
-                            <div class="text-xs text-gray-400">{{ $this->watchedUser->email }} · ID {{ $this->watchedUser->id }}</div>
+                            <div class="text-xs text-gray-400">{{ $this->watchedUser->email }}, ID {{ $this->watchedUser->id }}</div>
                         @else
                             <div class="text-base font-semibold text-gray-100">{{ $this->watch?->watched_user_name }}</div>
                             <div class="text-xs text-gray-400">Account deleted</div>
@@ -94,7 +94,7 @@
                         >
                             @forelse ($this->groupedIndicators() as $group => $indicators)
                                 <div class="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                    {{ $group }} · {{ $indicators[0]->type->isIdentifier() ? 'identifier' : 'qualifier' }}
+                                    {{ $group }} ({{ $indicators[0]->type->isIdentifier() ? 'identifier' : 'qualifier' }})
                                 </div>
                                 @foreach ($indicators as $indicator)
                                     <flux:checkbox

@@ -8,7 +8,6 @@ use App\Facades\Track;
 use App\Models\ModVersion;
 use App\Services\ModeratorChatService;
 use App\Traits\Livewire\ModerationActionMenu;
-use App\Traits\Livewire\SubmitsVerification;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -24,7 +23,6 @@ use Livewire\Component;
 new class extends Component
 {
     use ModerationActionMenu;
-    use SubmitsVerification;
 
     /**
      * The version ID.
@@ -145,20 +143,9 @@ new class extends Component
                 'enable' => Gate::allows('enable', $this->version),
                 'publish' => Gate::allows('publish', $this->version),
                 'unpublish' => Gate::allows('unpublish', $this->version),
-                'submitVerification' => Gate::allows('submitVerification', $this->version),
                 'isModOrAdmin' => $user->isModOrAdmin(),
             ],
         );
-    }
-
-    /**
-     * Submit the version for a manual verification run.
-     */
-    public function submitVerification(): void
-    {
-        $this->submitVerificationFor($this->version);
-
-        $this->menuOpen = false;
     }
 
     /**

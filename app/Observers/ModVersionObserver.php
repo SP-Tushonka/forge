@@ -5,22 +5,42 @@ declare(strict_types=1);
 namespace App\Observers;
 
 use App\Contracts\DependencyResolver;
-use App\Enums\VerificationTrigger;
 use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
-use App\Models\VerificationResult;
+use App\Models\ModVersionBuild;
+use App\Models\VirusTotalLink;
 use App\Services\AddonVersionService;
+use App\Services\ModVersionBuildService;
 use App\Services\SptVersionService;
 use App\Support\HomepageSectionCache;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 
 final readonly class ModVersionObserver
 {
+    /**
+     * Legacy columns that still act as a single-build facade: code that writes them on the version, such as seeders and
+     * the factory, keeps working until the follow-up release drops them.
+     */
+    private const array FACADE_COLUMNS = ['link', 'content_length', 'etag', 'last_modified_header', 'spt_version_constraint'];
+
+    private const array FIRST_BUILD_COLUMNS = [
+        ...self::FACADE_COLUMNS,
+        'verification_status', 'last_verified_at', 'downloads', 'subscribers_notified_at', 'discord_notification_sent',
+        'created_at', 'updated_at',
+    ];
+
+    /**
+     * Saves a build without touching the version, whose own "saved" event follows and resolves the builds anyway.
+     */
+    private const array NO_TOUCH = ['touch' => false];
+
     public function __construct(
         private DependencyResolver $dependencyVersionService,
         private SptVersionService $sptVersionService,
         private AddonVersionService $addonVersionService,
+        private ModVersionBuildService $modVersionBuildService,
     ) {}
 
     /**
@@ -28,7 +48,11 @@ final readonly class ModVersionObserver
      */
     public function created(ModVersion $modVersion): void
     {
-        $this->dispatchVerification($modVersion);
+        // Only keys set on the model: columns left out fall back to their database defaults, as on the version.
+        $modVersion->builds()
+            ->make(Arr::only($modVersion->getAttributes(), self::FIRST_BUILD_COLUMNS))
+            ->setRelation('modVersion', $modVersion)
+            ->save(self::NO_TOUCH);
 
         HomepageSectionCache::flushModSections();
     }
@@ -38,7 +62,17 @@ final readonly class ModVersionObserver
      */
     public function updated(ModVersion $modVersion): void
     {
-        $this->handleLinkChange($modVersion);
+        $changes = Arr::only($modVersion->getChanges(), self::FACADE_COLUMNS);
+
+        if ($changes === []) {
+            return;
+        }
+
+        $builds = $modVersion->builds()->limit(2)->get();
+
+        if ($builds->count() === 1) {
+            $builds->first()->fill($changes)->save(self::NO_TOUCH);
+        }
     }
 
     /**
@@ -49,6 +83,8 @@ final readonly class ModVersionObserver
         $this->dependencyVersionService->resolve($modVersion);
 
         $this->sptVersionService->resolve($modVersion);
+        $this->modVersionBuildService->syncLegacyColumns($modVersion);
+        $this->modVersionBuildService->refreshLatestBuildAt($modVersion);
 
         $this->updateRelatedSptVersions($modVersion); // After resolving SPT versions.
         $this->updateRelatedMod($modVersion);
@@ -57,6 +93,17 @@ final readonly class ModVersionObserver
         if ($modVersion->wasChanged(['published_at', 'disabled'])) {
             HomepageSectionCache::flushModSections();
         }
+    }
+
+    /**
+     * Handle the ModVersion "deleting" event. Its builds go by foreign key cascade, without model events.
+     */
+    public function deleting(ModVersion $modVersion): void
+    {
+        VirusTotalLink::query()
+            ->where('linkable_type', ModVersionBuild::class)
+            ->whereIn('linkable_id', ModVersionBuild::query()->where('mod_version_id', $modVersion->id)->select('id'))
+            ->delete();
     }
 
     /**
@@ -71,37 +118,6 @@ final readonly class ModVersionObserver
         $this->resolveRelatedAddonVersions($modVersion);
 
         HomepageSectionCache::flushModSections();
-    }
-
-    /**
-     * Clear the denormalized verification status when the download link changes and queue a new verification run.
-     */
-    private function handleLinkChange(ModVersion $modVersion): void
-    {
-        if (! $modVersion->wasChanged('link')) {
-            return;
-        }
-
-        $modVersion->updateQuietly(['verification_status' => null, 'last_verified_at' => null]);
-
-        $this->dispatchVerification($modVersion, VerificationTrigger::LinkUpdated);
-    }
-
-    /**
-     * Dispatch a file verification for the version when automatic verification is enabled and the version has a
-     * downloadable link and is not disabled.
-     */
-    private function dispatchVerification(ModVersion $modVersion, VerificationTrigger $trigger = VerificationTrigger::Upload): void
-    {
-        if (! config()->boolean('verification.auto_enabled')) {
-            return;
-        }
-
-        if ($modVersion->link === '' || $modVersion->disabled) {
-            return;
-        }
-
-        VerificationResult::dispatchFor($modVersion, $trigger);
     }
 
     /**

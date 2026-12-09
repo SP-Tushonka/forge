@@ -7,8 +7,9 @@ namespace App\Jobs;
 use App\Enums\VerificationStatus;
 use App\Enums\VerificationTrigger;
 use App\Models\AddonVersion;
-use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\VerificationResult;
+use App\Services\ModVersionBuildService;
 use App\Services\Verification\ChangeDetectionService;
 use App\Support\DataTransferObjects\ChangeDetectionResult;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Checks a single mod/addon version's download link via a HEAD request and queues verification when the file has
+ * Checks a single build or addon version's download link via a HEAD request and queues verification when the file has
  * changed or the latest completed verification ran under an older checks version. Dispatched in bulk by
  * VerificationSweepJob and processed concurrently by Horizon.
  */
@@ -32,7 +33,7 @@ final class CheckVersionForVerificationJob implements ShouldQueue
     use Queueable;
 
     /**
-     * @param  class-string<ModVersion>|class-string<AddonVersion>  $modelClass
+     * @param  class-string<ModVersionBuild>|class-string<AddonVersion>  $modelClass
      */
     public function __construct(
         public string $modelClass,
@@ -41,14 +42,14 @@ final class CheckVersionForVerificationJob implements ShouldQueue
 
     public function handle(ChangeDetectionService $changeDetectionService): void
     {
-        /** @var ModVersion|AddonVersion|null $version */
         $version = ($this->modelClass)::query()->find($this->versionId);
 
-        if ($version === null) {
+        // Payloads queued before builds existed name ModVersion; the next sweep checks that version's builds instead.
+        if (! $version instanceof ModVersionBuild && ! $version instanceof AddonVersion) {
             return;
         }
 
-        if ($version instanceof ModVersion && ! $version->isEligibleForVerification()) {
+        if ($version instanceof ModVersionBuild && ! $version->isEligibleForVerification()) {
             return;
         }
 
@@ -84,9 +85,10 @@ final class CheckVersionForVerificationJob implements ShouldQueue
     }
 
     /**
-     * Only update fingerprint columns when values have actually changed.
+     * Only update fingerprint columns when values have actually changed. The default build's fingerprint is mirrored
+     * onto its version.
      */
-    private function updateFingerprintIfChanged(ModVersion|AddonVersion $version, ChangeDetectionResult $result): void
+    private function updateFingerprintIfChanged(ModVersionBuild|AddonVersion $version, ChangeDetectionResult $result): void
     {
         $updates = [];
 
@@ -102,15 +104,21 @@ final class CheckVersionForVerificationJob implements ShouldQueue
             $updates['last_modified_header'] = $result->lastModified;
         }
 
-        if ($updates !== []) {
-            $version->updateQuietly($updates);
+        if ($updates === []) {
+            return;
+        }
+
+        $version->updateQuietly($updates);
+
+        if ($version instanceof ModVersionBuild) {
+            resolve(ModVersionBuildService::class)->syncLegacyColumns($version->modVersion);
         }
     }
 
     /**
      * Whether the version's latest completed verification result was produced under an older checks version.
      */
-    private function hasOutdatedChecksVersion(ModVersion|AddonVersion $version): bool
+    private function hasOutdatedChecksVersion(ModVersionBuild|AddonVersion $version): bool
     {
         $checksVersion = $version->verificationResults()
             ->whereIn('status', [VerificationStatus::Passed, VerificationStatus::Failed, VerificationStatus::Error])

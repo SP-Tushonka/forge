@@ -81,7 +81,7 @@ final class AltIndicatorService
         foreach (UserDevice::query()->where('user_id', $user->id)->get() as $device) {
             $first = $device->first_seen_at->toDateTimeString();
             $last = $device->last_seen_at->toDateTimeString();
-            $label = implode(' · ', array_filter([UserDevice::describe($device->browser, $device->platform), $device->location()]));
+            $label = implode(', ', array_filter([UserDevice::describe($device->browser, $device->platform), $device->location()]));
             $agent = (string) $device->useragent;
             $country = (string) $device->country_code;
 
@@ -410,7 +410,7 @@ final class AltIndicatorService
     {
         [$platform, $browser, $languages] = array_pad(explode('|', $print, 3), 3, '');
 
-        return implode(' · ', array_filter([UserDevice::describe($browser, $platform), $languages]));
+        return implode(', ', array_filter([UserDevice::describe($browser, $platform), $languages]));
     }
 
     private function earliest(?string $a, ?string $b): ?string

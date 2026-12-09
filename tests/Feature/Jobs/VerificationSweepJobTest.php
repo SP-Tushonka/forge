@@ -6,6 +6,7 @@ use App\Jobs\CheckVersionForVerificationJob;
 use App\Jobs\VerificationSweepJob;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use Illuminate\Support\Facades\Queue;
 
@@ -82,4 +83,25 @@ it('dispatches check jobs for multiple versions', function (): void {
     (new VerificationSweepJob)->handle();
 
     Queue::assertPushed(CheckVersionForVerificationJob::class, 5);
+});
+
+it('sweeps enabled builds of published versions only', function (): void {
+    Queue::fake([CheckVersionForVerificationJob::class]);
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $published = ModVersion::factory()->for($mod)->create(['published_at' => now(), 'spt_version_constraint' => '~4.0.0']);
+    $enabled = $published->builds()->first();
+    ModVersionBuild::factory()->for($published, 'modVersion')->disabled()->create(['spt_version_constraint' => '~4.1.0']);
+    ModVersionBuild::factory()->for($published, 'modVersion')->create(['link' => '', 'spt_version_constraint' => '~4.2.0']);
+    ModVersion::factory()->for($mod)->create(['published_at' => null]);
+    ModVersion::factory()->for($mod)->create(['published_at' => now()->addDay()]);
+    ModVersion::factory()->for($mod)->disabled()->create(['published_at' => now()]);
+
+    (new VerificationSweepJob)->handle();
+
+    Queue::assertPushed(CheckVersionForVerificationJob::class, 1);
+    Queue::assertPushed(
+        CheckVersionForVerificationJob::class,
+        fn (CheckVersionForVerificationJob $job): bool => $job->modelClass === ModVersionBuild::class && $job->versionId === $enabled->id,
+    );
 });

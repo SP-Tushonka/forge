@@ -7,10 +7,7 @@
             <div class="min-w-0">
                 <p class="font-medium text-gray-100">{{ $ban->user->name }}</p>
                 <p class="text-xs text-gray-400">
-                    {{ $ban->expires_at ? __('Until :date', ['date' => $ban->expires_at->setTimezone($this->timezone)->toFormattedDayDateString()]) : __('Permanent') }}
-                    @if ($ban->bannedBy)
-                        · {{ __('by :name', ['name' => $ban->bannedBy->name]) }}
-                    @endif
+                    {{ $ban->expires_at ? __('Until :date', ['date' => $ban->expires_at->setTimezone($this->timezone)->toFormattedDayDateString()]) : __('Permanent') }}@if ($ban->bannedBy), {{ __('by :name', ['name' => $ban->bannedBy->name]) }}@endif
                 </p>
                 @if ($ban->reason)
                     <p class="mt-1 text-sm text-gray-300">{{ $ban->reason }}</p>

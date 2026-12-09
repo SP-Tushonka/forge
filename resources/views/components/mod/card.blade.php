@@ -85,7 +85,8 @@
                     @php($isLegacy = $version && $version->spt_version_constraint === '')
                     @php($lastDownload = \App\Support\LastDownloads::forMod($mod->id))
                     @php($updateAvailable = \App\Support\LastDownloads::updateAvailable($lastDownload, $version))
-                    @if ($version?->latestSptVersion || $isLegacy || $lastDownload || $version?->created_at)
+                    @php($updatedAt = $version?->latest_build_at ?? $version?->created_at)
+                    @if ($version?->latestSptVersion || $isLegacy || $lastDownload || $updatedAt)
                         <div class="@lg:mt-0 @lg:mb-2 mt-1.5 flex flex-wrap items-center gap-1.5">
                             @if ($version?->latestSptVersion)
                                 <p
@@ -129,21 +130,27 @@
                                     </flux:tooltip.content>
                                 </flux:tooltip>
                             @endif
-                            @if ($version?->created_at)
+                            @if ($updatedAt)
                                 <flux:tooltip position="bottom">
                                     <time
-                                        datetime="{{ $version->created_at->toIso8601String() }}"
+                                        datetime="{{ $updatedAt->toIso8601String() }}"
                                         class="inline-flex items-center gap-1 text-nowrap py-1 text-xs text-gray-400"
                                         data-test="mod-card-updated-{{ $mod->id }}"
                                     >
                                         <flux:icon.clock class="size-3.5" />
-                                        {{ __('Updated :ago', ['ago' => $version->created_at->diffForHumans(['options' => \Carbon\CarbonInterface::ROUND])]) }}
+                                        {{ __('Updated :ago', ['ago' => $updatedAt->diffForHumans(['options' => \Carbon\CarbonInterface::ROUND])]) }}
                                     </time>
 
                                     <flux:tooltip.content class="space-y-0.5 text-left">
-                                        <p class="font-semibold">{{ __('Version :version uploaded', ['version' => $version->version]) }}</p>
+                                        <p class="font-semibold">
+                                            @if ($version->created_at && $updatedAt->gt($version->created_at))
+                                                {{ __('Version :version updated', ['version' => $version->version]) }}
+                                            @else
+                                                {{ __('Version :version uploaded', ['version' => $version->version]) }}
+                                            @endif
+                                        </p>
                                         <p class="text-zinc-400">
-                                            {{ $version->created_at->copy()->setTimezone(\App\Support\Timezone::resolve(auth()->user()?->timezone))->format('l, F j, Y \a\t g:i A T') }}
+                                            {{ $updatedAt->copy()->setTimezone(\App\Support\Timezone::resolve(auth()->user()?->timezone))->format('l, F j, Y \a\t g:i A T') }}
                                         </p>
                                     </flux:tooltip.content>
                                 </flux:tooltip>

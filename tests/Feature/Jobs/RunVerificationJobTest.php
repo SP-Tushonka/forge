@@ -9,6 +9,7 @@ use App\Jobs\RunVerificationJob;
 use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
 use App\Services\Verification\DownloadSafetyService;
@@ -17,6 +18,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Queue;
 
 /**
  * Build a v2 container output carrying a single passing archive_extraction check.
@@ -68,7 +70,7 @@ it('marks result as failed when safety check rejects the url', function (): void
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
         'trigger' => VerificationTrigger::Manual,
     ]);
@@ -93,7 +95,7 @@ it('marks result as failed when download returns non-200', function (): void {
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
         'trigger' => VerificationTrigger::Manual,
     ]);
@@ -127,7 +129,7 @@ it('marks result as failed when docker container fails', function (): void {
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -157,7 +159,7 @@ it('marks result as passed when container reports success', function (): void {
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -197,7 +199,7 @@ it('logs a warning when the container reports a checks version behind the host c
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -228,7 +230,7 @@ it('does not log a checks version warning when the container reports the latest 
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -258,7 +260,7 @@ it('caps and sanitizes the container-reported file tree', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -284,7 +286,7 @@ it('honours the container truncation flag even when under the host cap', functio
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -310,7 +312,7 @@ it('tolerates a non-array file tree from the container', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -338,7 +340,7 @@ it('passes the file tree entry cap to the container', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -366,7 +368,7 @@ it('marks result as failed when container reports extraction failure', function 
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -400,7 +402,7 @@ it('detects 7z format from the downloaded file magic bytes', function (): void {
         'link' => 'https://example.com/mod.7z',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -431,7 +433,7 @@ it('verifies urls without an archive extension via content-disposition and magic
         'link' => 'https://example.com/download/12345',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -456,7 +458,7 @@ it('marks result as failed when the downloaded file is not a recognized archive'
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -489,7 +491,7 @@ it('uses docker run with network none flag', function (): void {
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -517,7 +519,7 @@ it('runs the container with the security hardening flags', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -547,7 +549,7 @@ it('uses the configured container pull policy', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -573,7 +575,7 @@ it('falls back to the always pull policy for an unrecognized value', function ()
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -600,7 +602,7 @@ it('builds the local image and runs it with pull never when local builds are ena
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -635,7 +637,7 @@ it('marks result as failed when the local image build fails', function (): void 
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -666,7 +668,7 @@ it('does not build the image when local builds are disabled', function (): void 
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -692,7 +694,7 @@ it('uses the configured pids limit for the container', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -718,7 +720,7 @@ it('uses the configured memory limit for the container', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -744,7 +746,7 @@ it('falls back to the default memory limit for an invalid value', function (): v
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -772,7 +774,7 @@ it('removes the named container during cleanup', function (): void {
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -799,7 +801,7 @@ it('pins the download connection to the validated ip and guards redirects', func
         'link' => 'https://93.184.215.14/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -824,7 +826,7 @@ it('fails verification when the download certificate cannot be verified', functi
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -853,7 +855,7 @@ it('rejects an oversized download that understated its length to the head reques
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -888,7 +890,7 @@ it('guards the download against oversized responses in flight', function (): voi
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -918,7 +920,7 @@ it('sends the verifier user agent on the download request', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -950,7 +952,7 @@ it('rejects file exceeding content-length before downloading', function (): void
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -989,7 +991,7 @@ it('does not fail the verification for a failing report-only check', function ()
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -1031,7 +1033,7 @@ it('does not fail the verification for a skipped enforcing check', function (): 
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -1069,7 +1071,7 @@ it('fails the verification for a failing enforcing check alongside a passing one
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -1099,7 +1101,7 @@ it('marks result as failed for an unsupported container schema version', functio
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -1139,7 +1141,7 @@ it('sanitizes malformed and unknown-status checks from the container', function 
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -1170,7 +1172,7 @@ it('passes the mod version and guid to the container', function (): void {
         'version' => '2.4.6',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -1243,7 +1245,7 @@ it('stores the dll guid and version check results and fails the run', function (
         'version' => '2.4.6',
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -1281,7 +1283,7 @@ it('passes the spt generation to the container', function (string $constraint, s
         'spt_version_constraint' => $constraint,
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -1315,7 +1317,7 @@ it('verifies a version hidden by the published scope with its real inputs', func
         'published_at' => $publishedAt,
     ]);
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create([
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
@@ -1378,4 +1380,105 @@ it('passes an unknown spt generation to the container for addon versions', funct
 
     Process::assertRan(fn ($process): bool => is_string($process->command)
         && str_contains($process->command, "-e SPT_GENERATION='unknown'"));
+});
+
+it('verifies two builds of one version independently', function (): void {
+    Queue::fake();
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $version = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '~4.0.0']);
+    $first = $version->builds()->first();
+    $second = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
+
+    $firstResult = VerificationResult::dispatchFor($first, VerificationTrigger::Manual);
+    $secondResult = VerificationResult::dispatchFor($second, VerificationTrigger::Manual);
+
+    expect($firstResult->download_url)->toBe($first->link)
+        ->and($secondResult->download_url)->toBe($second->link)
+        ->and(new RunVerificationJob($firstResult)->uniqueId())->toBe('build:'.$first->id)
+        ->and(new RunVerificationJob($secondResult)->uniqueId())->toBe('build:'.$second->id);
+
+    Queue::assertPushed(RunVerificationJob::class, 2);
+});
+
+it('derives SPT_GENERATION from the build range', function (): void {
+    Http::fake(fn ($request) => $request->method() === 'HEAD'
+        ? Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000'])
+        : Http::response("PK\x03\x04fake-archive-content", 200)
+    );
+
+    Process::fake([
+        'docker run *' => Process::result(output: passingContainerOutput()),
+        'docker rm *' => Process::result(output: ''),
+    ]);
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $version = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/spt40.zip', 'spt_version_constraint' => '~4.0.0']);
+    $second = ModVersionBuild::factory()->for($version, 'modVersion')->create(['link' => 'https://example.com/spt41.zip', 'spt_version_constraint' => '~4.1.0']);
+
+    foreach ([$version->builds()->first(), $second] as $build) {
+        new RunVerificationJob(VerificationResult::factory()->forBuild($build)->create())->handle(resolve(DownloadSafetyService::class));
+    }
+
+    Process::assertRan(fn ($process): bool => is_string($process->command)
+        && str_contains($process->command, "-e SPT_GENERATION='4.0'"));
+    Process::assertRan(fn ($process): bool => is_string($process->command)
+        && str_contains($process->command, "-e SPT_GENERATION='4.1'"));
+});
+
+it('writes the result status to the build and mirrors the default build onto the version', function (): void {
+    Http::fake(fn ($request) => $request->method() === 'HEAD'
+        ? Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000'])
+        : Http::response("PK\x03\x04fake-archive-content", 200)
+    );
+
+    Process::fake([
+        'docker run *' => Process::result(output: passingContainerOutput()),
+        'docker rm *' => Process::result(output: ''),
+    ]);
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $version = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/spt40.zip', 'spt_version_constraint' => '~4.0.0']);
+    $default = $version->builds()->first();
+    $second = ModVersionBuild::factory()->for($version, 'modVersion')->create(['link' => 'https://example.com/spt41.zip', 'spt_version_constraint' => '~4.1.0']);
+
+    new RunVerificationJob(VerificationResult::factory()->forBuild($second)->create())->handle(resolve(DownloadSafetyService::class));
+
+    expect($second->refresh()->verification_status)->toBe(VerificationStatus::Passed)
+        ->and($default->refresh()->verification_status)->toBeNull()
+        ->and($version->refresh()->verification_status)->toBeNull();
+
+    new RunVerificationJob(VerificationResult::factory()->forBuild($default)->create())->handle(resolve(DownloadSafetyService::class));
+
+    expect($default->refresh()->verification_status)->toBe(VerificationStatus::Passed)
+        ->and($version->refresh())
+        ->verification_status->toBe(VerificationStatus::Passed)
+        ->last_verified_at->not->toBeNull();
+});
+
+it('still completes a result created without a build', function (): void {
+    Http::fake(fn ($request) => $request->method() === 'HEAD'
+        ? Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000'])
+        : Http::response("PK\x03\x04fake-archive-content", 200)
+    );
+
+    Process::fake([
+        'docker run *' => Process::result(output: passingContainerOutput()),
+        'docker rm *' => Process::result(output: ''),
+    ]);
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $version = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip', 'spt_version_constraint' => '~4.1.0']);
+    $result = VerificationResult::factory()->forModVersion($version)->create(['mod_version_build_id' => null]);
+
+    $job = new RunVerificationJob($result);
+    $job->handle(resolve(DownloadSafetyService::class));
+
+    expect($job->uniqueId())->toBe(ModVersion::class.':'.$version->id)
+        ->and($result->refresh()->status)->toBe(VerificationStatus::Passed)
+        ->and($version->refresh()->verification_status)->toBe(VerificationStatus::Passed)
+        ->and($version->builds()->first()->verification_status)->toBeNull();
+
+    Process::assertRan(fn ($process): bool => is_string($process->command)
+        && str_contains($process->command, "-e SPT_GENERATION='4.1'"));
 });

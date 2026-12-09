@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Mod;
 use App\Models\ModUserDownload;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -130,11 +131,26 @@ describe('Mod Card updated date', function (): void {
 
     it('omits the date when the version has no upload time', function (): void {
         [$mod, $version] = cardFixtureAtVersion('2.0.0');
-        ModVersion::query()->whereKey($version->id)->update(['created_at' => null]);
+        ModVersion::query()->whereKey($version->id)->update(['created_at' => null, 'latest_build_at' => null]);
         $version->refresh();
 
         $this->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod, 'version' => $version])
             ->assertSee('Card Fixture')
             ->assertDontSee('Updated');
+    });
+
+    it('shows Version 1.0.0 updated in the card popup after a late build', function (): void {
+        [$mod, $version] = cardFixtureAtVersion('1.0.0', ['created_at' => now()->subDays(30)]);
+        SptVersion::factory()->create(['version' => '3.10.0']);
+        ModVersionBuild::factory()->for($version, 'modVersion')->create([
+            'spt_version_constraint' => '3.10.0',
+            'created_at' => now()->subDay(),
+        ]);
+        $version->refresh();
+
+        $this->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod, 'version' => $version])
+            ->assertSee('Updated 1 day ago')
+            ->assertSee('Version 1.0.0 updated')
+            ->assertDontSee('Version 1.0.0 uploaded');
     });
 });

@@ -66,6 +66,17 @@ it('keeps the affected version for bugs and drops it for feature requests', func
         ->and(openIssue($this, ModIssueType::Feature)->affected_mod_version_id)->toBeNull();
 });
 
+it('stores the affected build for bugs and drops it for feature requests', function (): void {
+    $buildId = $this->mod->versions()->firstOrFail()->builds()->value('id');
+
+    $bug = resolve(CreateModIssue::class)->execute($this->reporter, $this->mod, ModIssueType::Bug, 'Crash on load', 'It crashes as soon as the raid starts.', $this->versionId, $buildId);
+    $feature = resolve(CreateModIssue::class)->execute($this->reporter, $this->mod, ModIssueType::Feature, 'Add a toggle', 'A switch for the new behaviour would help.', $this->versionId, $buildId);
+
+    expect($bug->affected_mod_version_build_id)->toBe($buildId)
+        ->and($bug->affectedBuild->is($this->mod->versions()->firstOrFail()->builds()->sole()))->toBeTrue()
+        ->and($feature->affected_mod_version_build_id)->toBeNull();
+});
+
 it('subscribes the reporter and triagers, and notifies the triagers', function (): void {
     $issue = openIssue($this);
 

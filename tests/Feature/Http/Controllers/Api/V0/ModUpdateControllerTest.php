@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Dependency;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -893,6 +894,55 @@ describe('check', function (): void {
                         ],
                     ],
                 ]);
+        });
+    });
+
+    describe('builds', function (): void {
+        it('returns the matching build from /mods/updates', function (): void {
+            $spt3 = SptVersion::factory()->create(['version' => '3.11.5', 'publish_date' => now()->subDay()]);
+            $spt4 = SptVersion::factory()->create(['version' => '4.0.1', 'publish_date' => now()->subDay()]);
+
+            $mod = Mod::factory()->create(['published_at' => now()->subDays(10)]);
+
+            $v1 = ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '1.0.0', 'version_major' => 1, 'version_minor' => 0, 'version_patch' => 0, 'version_labels' => '', 'published_at' => now()->subDays(10)]);
+            $v1->sptVersions()->sync([$spt3->id]);
+
+            $v2 = ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '2.0.0', 'version_major' => 2, 'version_minor' => 0, 'version_patch' => 0, 'version_labels' => '', 'published_at' => now()->subDays(5), 'spt_version_constraint' => '~4.0.0']);
+            $v2->sptVersions()->sync([$spt3->id, $spt4->id]);
+            $v2->builds()->firstOrFail()->sptVersions()->sync([$spt4->id]);
+
+            $build3 = ModVersionBuild::factory()->for($v2, 'modVersion')->create(['spt_version_constraint' => '~3.11.0', 'content_length' => 3000]);
+            $build3->sptVersions()->sync([$spt3->id]);
+
+            $response = $this->getJson(sprintf('/api/v0/mods/updates?mods=%d:1.0.0&spt_version=3.11.5', $mod->id));
+
+            $response->assertSuccessful()
+                ->assertJsonPath('data.updates.0.recommended_version.id', $v2->id)
+                ->assertJsonPath('data.updates.0.recommended_version.link', route('mod.version.build.download', [$mod->id, $mod->slug, '2.0.0', $build3->id]))
+                ->assertJsonPath('data.updates.0.recommended_version.content_length', 3000);
+        });
+
+        it('does not list unpublished SPT versions in spt_versions', function (): void {
+            $released = SptVersion::factory()->create(['version' => '3.11.5', 'publish_date' => now()->subDay()]);
+            $unreleased = SptVersion::factory()->unpublished()->create(['version' => '4.1.0']);
+
+            $mod = Mod::factory()->create(['published_at' => now()->subDays(10)]);
+
+            $v1 = ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '1.0.0', 'version_major' => 1, 'version_minor' => 0, 'version_patch' => 0, 'version_labels' => '', 'published_at' => now()->subDays(10)]);
+            $v1->sptVersions()->sync([$released->id, $unreleased->id]);
+
+            $v2 = ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '2.0.0', 'version_major' => 2, 'version_minor' => 0, 'version_patch' => 0, 'version_labels' => '', 'published_at' => now()->subDays(5)]);
+            $v2->sptVersions()->sync([$released->id, $unreleased->id]);
+
+            $other = Mod::factory()->create(['published_at' => now()->subDays(10)]);
+            $otherVersion = ModVersion::factory()->create(['mod_id' => $other->id, 'version' => '1.0.0', 'version_major' => 1, 'version_minor' => 0, 'version_patch' => 0, 'version_labels' => '', 'published_at' => now()->subDays(10)]);
+            $otherVersion->sptVersions()->sync([$released->id, $unreleased->id]);
+
+            $response = $this->getJson(sprintf('/api/v0/mods/updates?mods=%d:1.0.0,%d:1.0.0&spt_version=3.11.5', $mod->id, $other->id));
+
+            $response->assertSuccessful()
+                ->assertJsonPath('data.updates.0.recommended_version.spt_versions', ['3.11.5'])
+                ->assertJsonPath('data.up_to_date.0.spt_versions', ['3.11.5']);
         });
     });
 });

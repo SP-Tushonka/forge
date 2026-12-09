@@ -9,6 +9,7 @@ use App\Models\License;
 use App\Models\Mod;
 use App\Models\ModCategory;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
@@ -27,6 +28,16 @@ beforeEach(function (): void {
         'queue.default' => 'sync', // Use sync queue to execute jobs immediately
     ]);
 });
+
+/**
+ * @return array<string, mixed>
+ */
+function firstDiscordEmbed(): array
+{
+    [$request] = Http::recorded()->first();
+
+    return json_decode((string) $request->body(), true)['embeds'][0] ?? [];
+}
 
 it('sends discord notification for newly visible mods', function (): void {
     // Create SPT version
@@ -736,6 +747,135 @@ it('sends notification for lower semantic version uploaded after higher version'
         // The title should contain version 1.0.9, not 1.1.0
         return str_contains($embed['title'] ?? '', 'Version 1.0.9');
     });
+});
+
+describe('builds', function (): void {
+    beforeEach(function (): void {
+        SptVersion::factory()->create(['version' => '3.11.0']);
+        SptVersion::factory()->create(['version' => '3.11.4']);
+        SptVersion::factory()->create(['version' => '4.0.13']);
+        SptVersion::factory()->create(['version' => '4.1.2']);
+
+        $this->mod = Mod::factory()
+            ->for(User::factory()->create(['name' => 'Tosox']), 'owner')
+            ->create([
+                'name' => 'Black Exfil Revision',
+                'disabled' => false,
+                'published_at' => now()->subDay(),
+                'discord_notification_sent' => true,
+            ]);
+    });
+
+    it('lists every build in the version Discord embed', function (): void {
+        $version = ModVersion::factory()->for($this->mod)->create([
+            'version' => '1.0.0',
+            'spt_version_constraint' => '~4.0.0',
+            'content_length' => 7590,
+            'published_at' => now()->subMinute(),
+            'discord_notification_sent' => false,
+        ]);
+        $second = ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->create([
+            'spt_version_constraint' => '~4.1.0',
+            'content_length' => 7710,
+        ]);
+
+        $job = new SendDiscordNotifications;
+        app()->call($job->handle(...));
+
+        Http::assertSentCount(1);
+        $fields = collect(firstDiscordEmbed()['fields'] ?? [])->pluck('value', 'name');
+        expect($fields->get('Builds'))->toBe("SPT 4.1.2 (7.53 KB)\nSPT 4.0.13 (7.41 KB)")
+            ->and($fields->has('Download Size'))->toBeFalse()
+            ->and($second->fresh()->discord_notification_sent)->toBeTrue();
+    });
+
+    it('posts a late build to Discord once', function (): void {
+        $version = ModVersion::factory()->for($this->mod)->create([
+            'version' => '1.0.0',
+            'spt_version_constraint' => '~4.0.0',
+            'published_at' => now()->subDay(),
+            'discord_notification_sent' => true,
+        ]);
+        $build = ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->create([
+            'spt_version_constraint' => '~3.11.0',
+            'content_length' => 2990,
+        ]);
+
+        $job = new SendDiscordNotifications;
+        app()->call($job->handle(...));
+        app()->call($job->handle(...));
+
+        Http::assertSentCount(1);
+        $embed = firstDiscordEmbed();
+        expect($embed['title'] ?? null)->toBe('Black Exfil Revision 1.0.0: now available for SPT 3.11.4')
+            ->and(collect($embed['fields'] ?? [])->pluck('value', 'name')->all())->toBe([
+                'SPT Version' => '3.11.0 – 3.11.4',
+                'Download Size' => '2.92 KB',
+                'Author' => 'Tosox',
+            ])
+            ->and($build->fresh()->discord_notification_sent)->toBeTrue();
+    });
+
+    it('leaves unreleased SPT versions out of the version Discord embed', function (): void {
+        SptVersion::factory()->unpublished()->create(['version' => '5.0.0']);
+        $version = ModVersion::factory()->for($this->mod)->create([
+            'spt_version_constraint' => '>=4.1.0',
+            'published_at' => now()->subMinute(),
+            'discord_notification_sent' => false,
+        ]);
+        expect($version->sptVersions()->pluck('version')->all())->toContain('5.0.0');
+
+        $job = new SendDiscordNotifications;
+        app()->call($job->handle(...));
+
+        Http::assertSentCount(1);
+        expect(collect(firstDiscordEmbed()['fields'] ?? [])->pluck('value', 'name')->get('Supported SPT Versions'))->toBe('4.1.2');
+    });
+
+    it('leaves unreleased SPT versions out of the new mod Discord embed', function (): void {
+        SptVersion::factory()->unpublished()->create(['version' => '5.0.0']);
+        $version = ModVersion::factory()->for($this->mod)->create([
+            'spt_version_constraint' => '>=4.1.0',
+            'published_at' => now()->subMinute(),
+        ]);
+        expect($version->sptVersions()->pluck('version')->all())->toContain('5.0.0');
+        $this->mod->update(['discord_notification_sent' => false]);
+
+        $job = new SendDiscordNotifications;
+        app()->call($job->handle(...));
+
+        Http::assertSentCount(1);
+        expect(collect(firstDiscordEmbed()['fields'] ?? [])->pluck('value', 'name')->get('Supported SPT Versions'))->toBe('4.1.2');
+    });
+
+    it('posts an early SPT 5.0 build on release day even when it existed when the version was posted', function (string $versionRange, string $addedRange): void {
+        $spt50 = SptVersion::factory()->unpublished()->create(['version' => '5.0.0']);
+        $version = ModVersion::factory()->for($this->mod)->create([
+            'version' => '1.0.0',
+            'spt_version_constraint' => $versionRange,
+            'published_at' => now()->subMinute(),
+            'discord_notification_sent' => false,
+        ]);
+        ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->create(['spt_version_constraint' => $addedRange]);
+        $early = $version->builds()->where('spt_version_constraint', '~5.0.0')->sole();
+
+        $job = new SendDiscordNotifications;
+        app()->call($job->handle(...));
+
+        Http::assertSentCount(1);
+        expect($early->fresh()->discord_notification_sent)->toBeFalse();
+
+        $spt50->update(['publish_date' => now()->subMinute()]);
+        app()->call($job->handle(...));
+
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request): bool => (json_decode((string) $request->body(), true)['embeds'][0]['title'] ?? null)
+            === 'Black Exfil Revision 1.0.0: now available for SPT 5.0.0');
+        expect($early->fresh()->discord_notification_sent)->toBeTrue();
+    })->with([
+        'added after the version' => ['~4.1.0', '~5.0.0'],
+        'the version first build' => ['~5.0.0', '~4.1.0'],
+    ]);
 });
 
 it('does not send notification for future-published mods', function (): void {

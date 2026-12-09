@@ -7,11 +7,10 @@ use App\Enums\ModIssueType;
 use App\Livewire\Concerns\RendersMarkdownPreview;
 use App\Models\Mod;
 use App\Models\ModIssue;
-use App\Models\ModVersion;
 use App\Models\Scopes\PublishedScope;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -39,7 +38,7 @@ new #[Layout('layouts::base')] class extends Component
 
     public string $body = '';
 
-    public ?int $affectedVersionId = null;
+    public string $affected = '';
 
     /**
      * Set once the issue exists. The form submits through Alpine rather than wire:submit, so Livewire does not lock
@@ -63,7 +62,7 @@ new #[Layout('layouts::base')] class extends Component
 
         $this->type = ($this->allowedTypes[0] ?? ModIssueType::Bug)->value;
         $this->body = $this->issueType()->template();
-        $this->affectedVersionId = $this->affectedVersions->first()?->id;
+        $this->affected = (string) array_key_first($this->affectedOptions);
     }
 
     /**
@@ -104,17 +103,19 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Versions the reporter can see, newest first. Staff and the mod's team may file against versions that are not public yet.
+     * Versions the reporter can see, newest first, keyed "{versionId}" or, for a version with several visible builds,
+     * "{versionId}:{buildId}" per build. Staff and the mod's team may file against versions that are not public yet,
+     * and see every enabled build.
      *
-     * @return Collection<int, ModVersion>
+     * @return array<string, string>
      */
     #[Computed]
-    public function affectedVersions(): Collection
+    public function affectedOptions(): array
     {
         $user = Auth::user();
         $isTeamOrStaff = $user instanceof User && ($user->isModOrAdmin() || $this->mod->isCollaborator($user));
 
-        return $this->mod->versions()
+        $versions = $this->mod->versions()
             ->unless($isTeamOrStaff, function (Builder $query): void {
                 $query->where(function (Builder $visible): void {
                     $visible->publiclyVisible()->orWhere(function (Builder $legacy): void {
@@ -122,7 +123,30 @@ new #[Layout('layouts::base')] class extends Component
                     });
                 });
             })
+            ->with(['builds' => function (HasMany $builds) use ($isTeamOrStaff): void {
+                if ($isTeamOrStaff) {
+                    $builds->where('disabled', false);
+                } else {
+                    $builds->visible();
+                }
+            }, 'builds.latestSptVersion'])
             ->get(['id', 'version']);
+
+        $options = [];
+
+        foreach ($versions as $version) {
+            if ($version->builds->count() < 2) {
+                $options[(string) $version->id] = 'v'.$version->version;
+
+                continue;
+            }
+
+            foreach ($version->builds as $build) {
+                $options[$version->id.':'.$build->id] = 'v'.$version->version.' ('.$build->label().')';
+            }
+        }
+
+        return $options;
     }
 
     public function save(): void
@@ -155,11 +179,11 @@ new #[Layout('layouts::base')] class extends Component
             ],
             'title' => ['required', 'string', 'min:5', 'max:'.config()->integer('mod-issues.validation.title_max')],
             'body' => ['required', 'string', 'min:10', 'max:'.config()->integer('mod-issues.validation.body_max'), Rule::notIn(ModIssueType::templates())],
-            'affectedVersionId' => [
+            'affected' => [
                 Rule::requiredIf($this->issueType()->requiresAffectedVersion()),
                 'nullable',
-                'integer',
-                Rule::in($this->affectedVersions->pluck('id')->all()),
+                'string',
+                Rule::in(array_keys($this->affectedOptions)),
             ],
         ], [
             'body.not_in' => __('Fill in the template before opening the issue.'),
@@ -170,13 +194,16 @@ new #[Layout('layouts::base')] class extends Component
             RateLimiter::hit($key, config()->integer('mod-issues.rate_limiting.decay_seconds'));
         }
 
+        [$versionId, $buildId] = array_pad(explode(':', $this->affected), 2, '');
+
         $issue = resolve(CreateModIssue::class)->execute(
             $user,
             $this->mod,
             ModIssueType::from($this->type),
             mb_trim($this->title),
             mb_trim($this->body),
-            $this->affectedVersionId,
+            $versionId === '' ? null : (int) $versionId,
+            $buildId === '' ? null : (int) $buildId,
         );
 
         $this->submitted = true;

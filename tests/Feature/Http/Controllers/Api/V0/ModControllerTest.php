@@ -8,6 +8,7 @@ use App\Models\License;
 use App\Models\Mod;
 use App\Models\ModCategory;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use App\Support\Api\V0\QueryBuilder\ModQueryBuilder;
@@ -313,6 +314,27 @@ describe('index', function (): void {
         $returnedVersionIds = collect($response->json('data'))->pluck('versions')->flatten(1)->pluck('id')->all();
         expect($returnedVersionIds)->toContain($modVersion->id)
             ->toContain($modVersion2->id);
+    });
+
+    it('applies the same build choice inside include=versions on mods', function (): void {
+        $spt3 = SptVersion::factory()->state(['version' => '3.11.4'])->create();
+        $spt4 = SptVersion::factory()->state(['version' => '4.0.1'])->create();
+
+        $mod = Mod::factory()->create();
+        $version = ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '1.0.0', 'spt_version_constraint' => '~4.0.0']);
+        $version->builds()->firstOrFail()->sptVersions()->sync([$spt4->id]);
+
+        $build3 = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~3.11.0', 'content_length' => 3000]);
+        $build3->sptVersions()->sync([$spt3->id]);
+        $version->sptVersions()->sync([$spt3->id, $spt4->id]);
+
+        $response = $this->getJson('/api/v0/mods?include=versions&filter[spt_version]=3.11.4');
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('data.0.versions.0.link', route('mod.version.build.download', [$mod->id, $mod->slug, '1.0.0', $build3->id]))
+            ->assertJsonPath('data.0.versions.0.content_length', 3000)
+            ->assertJsonCount(2, 'data.0.versions.0.builds');
     });
 
     it('excludes disabled mods', function (): void {

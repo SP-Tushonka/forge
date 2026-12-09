@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\FikaCompatibility;
-use App\Models\License;
 use App\Models\Mod;
-use App\Models\ModCategory;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
@@ -50,11 +49,8 @@ describe('Mod Version Edit Form', function (): void {
             Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion])
                 ->set('version', '')
                 ->set('description', '')
-                ->set('link', '')
-                ->set('sptVersionConstraint', '')
-                ->set('virusTotalLinks', [])
                 ->call('save')
-                ->assertHasErrors(['version', 'description', 'link', 'sptVersionConstraint', 'virusTotalLinks']);
+                ->assertHasErrors(['version', 'description']);
         });
 
         it('validates version format when editing', function (): void {
@@ -69,9 +65,6 @@ describe('Mod Version Edit Form', function (): void {
             Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion])
                 ->set('version', 'invalid-version')
                 ->set('description', 'Test description')
-                ->set('link', 'https://example.com/download.zip')
-                ->set('sptVersionConstraint', '~3.11.0')
-                ->set('virusTotalLinks', [['url' => 'https://www.virustotal.com/test', 'label' => '']])
                 ->call('save')
                 ->assertHasErrors(['version']);
         });
@@ -147,9 +140,6 @@ describe('Mod Version Edit Form', function (): void {
                 ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
                 ->set('dependencies', [
                     ['modId' => (string) $dependencyMod2->id, 'constraint' => '^2.0.0'],
-                ])
-                ->set('virusTotalLinks', [
-                    ['url' => 'https://www.virustotal.com/gui/file/abc123', 'label' => 'Test Scan'],
                 ])
                 ->call('save')
                 ->assertHasNoErrors()
@@ -233,151 +223,7 @@ describe('Mod Version Edit Form', function (): void {
         });
     });
 
-    describe('GUID Requirements', function (): void {
-        beforeEach(function (): void {
-            // Create required data
-            $this->user = User::factory()->withMfa()->create();
-            $this->license = License::factory()->create();
-            $this->category = ModCategory::factory()->create();
-
-            // Create SPT versions for testing
-            SptVersion::factory()->create(['version' => '3.9.0']);
-            SptVersion::factory()->create(['version' => '3.10.0']);
-            SptVersion::factory()->create(['version' => '4.0.0']);
-            SptVersion::factory()->create(['version' => '4.1.0']);
-        });
-
-        it('allows editing mod version with inline GUID save', function (): void {
-            $this->actingAs($this->user);
-
-            $mod = Mod::factory()->create([
-                'owner_id' => $this->user->id,
-                'guid' => '', // No GUID initially
-                'license_id' => $this->license->id,
-                'category_id' => $this->category->id,
-            ]);
-
-            $modVersion = ModVersion::factory()->create([
-                'mod_id' => $mod->id,
-                'version' => '1.0.0',
-                'spt_version_constraint' => '~3.9.0', // Initially targeting SPT 3.x
-            ]);
-
-            $component = Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion])
-                ->set('honeypotData.nameFieldName', 'name')
-                ->set('honeypotData.validFromFieldName', 'valid_from')
-                ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp));
-
-            // Initially no GUID required
-            expect($component->get('modGuidRequired'))->toBeFalse();
-
-            // Change to target SPT 4.x
-            $component->set('sptVersionConstraint', '>=4.0.0');
-            expect($component->get('modGuidRequired'))->toBeTrue();
-
-            // Save GUID inline
-            $component->set('newModGuid', 'com.test.editguid')
-                ->call('saveGuid')
-                ->assertHasNoErrors();
-
-            expect($component->get('guidSaved'))->toBeTrue()
-                ->and($component->get('modGuid'))->toBe('com.test.editguid');
-
-            // Verify the mod was updated
-            $mod->refresh();
-            expect($mod->guid)->toBe('com.test.editguid');
-        });
-
-        it('validates GUID when editing mod version', function (): void {
-            $this->actingAs($this->user);
-
-            // Create a mod with an existing GUID for uniqueness test
-            Mod::factory()->create([
-                'owner_id' => $this->user->id,
-                'guid' => 'com.existing.mod',
-                'license_id' => $this->license->id,
-                'category_id' => $this->category->id,
-            ]);
-
-            $mod = Mod::factory()->create([
-                'owner_id' => $this->user->id,
-                'guid' => '',
-                'license_id' => $this->license->id,
-                'category_id' => $this->category->id,
-            ]);
-
-            $modVersion = ModVersion::factory()->create([
-                'mod_id' => $mod->id,
-                'spt_version_constraint' => '>=4.0.0',
-            ]);
-
-            $component = Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion])
-                ->set('honeypotData.nameFieldName', 'name')
-                ->set('honeypotData.validFromFieldName', 'valid_from')
-                ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp));
-
-            // Test invalid format
-            $component->set('newModGuid', 'Invalid GUID Format')
-                ->call('saveGuid')
-                ->assertHasErrors(['newModGuid' => 'regex']);
-
-            // Test duplicate GUID
-            $component->set('newModGuid', 'com.existing.mod')
-                ->call('saveGuid')
-                ->assertHasErrors(['newModGuid']);
-        });
-
-        it('does not require GUID when editing version if already saved inline', function (): void {
-            $this->actingAs($this->user);
-
-            // Mock HTTP responses for download link validation
-            Http::fake([
-                'https://example.com/mod.zip' => Http::response('', 200, [
-                    'content-type' => 'application/octet-stream',
-                    'content-disposition' => 'attachment; filename="mod.zip"',
-                    'content-length' => '1048576',
-                ]),
-            ]);
-
-            $mod = Mod::factory()->create([
-                'owner_id' => $this->user->id,
-                'guid' => '',
-                'license_id' => $this->license->id,
-                'category_id' => $this->category->id,
-            ]);
-
-            $modVersion = ModVersion::factory()->create([
-                'mod_id' => $mod->id,
-                'spt_version_constraint' => '>=4.0.0',
-            ]);
-
-            $component = Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion])
-                ->set('honeypotData.nameFieldName', 'name')
-                ->set('honeypotData.validFromFieldName', 'valid_from')
-                ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
-                ->set('sptVersionConstraint', '>=4.0.0')
-                ->set('newModGuid', 'com.test.editsave');
-
-            // Save GUID inline first
-            $component->call('saveGuid')
-                ->assertHasNoErrors();
-
-            expect($component->get('guidSaved'))->toBeTrue();
-
-            // Now save the version without needing GUID validation
-            $component->set('version', '2.0.0')
-                ->set('description', 'Updated version')
-                ->set('link', 'https://example.com/mod.zip')
-                ->set('virusTotalLinks', [['url' => 'https://www.virustotal.com/gui/file/test', 'label' => '']])
-                ->call('save')
-                ->assertHasNoErrors()
-                ->assertRedirect();
-
-            // Verify version was updated
-            $modVersion->refresh();
-            expect($modVersion->version)->toBe('2.0.0');
-        });
-
+    describe('Version Details', function (): void {
         it('allows clearing the published_at date when editing a mod version', function (): void {
             $user = User::factory()->withMfa()->create();
             $this->actingAs($user);
@@ -392,9 +238,6 @@ describe('Mod Version Edit Form', function (): void {
                 ->assertNotSet('publishedAtDate', null)
                 ->set('publishedAtDate', '')
                 ->set('publishedAtTime', '')
-                ->set('virusTotalLinks', [
-                    ['url' => 'https://www.virustotal.com/gui/file/abc123', 'label' => 'Test Scan'],
-                ])
                 ->call('save')
                 ->assertHasNoErrors()
                 ->assertRedirect();
@@ -416,16 +259,141 @@ describe('Mod Version Edit Form', function (): void {
             Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion])
                 ->assertSet('fikaCompatibilityStatus', 'incompatible')
                 ->set('fikaCompatibilityStatus', 'compatible')
-                ->set('link', 'https://example.com/download.7z')
-                ->set('virusTotalLinks', [
-                    ['url' => 'https://www.virustotal.com/gui/file/abc123', 'label' => 'Test Scan'],
-                ])
                 ->call('save')
                 ->assertHasNoErrors()
                 ->assertRedirect();
 
             $modVersion->refresh();
             expect($modVersion->fika_compatibility->value)->toBe('compatible');
+        });
+    });
+
+    describe('Build Fields', function (): void {
+        it('no longer accepts link, range or VirusTotal on the edit page', function (): void {
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+            $modVersion = ModVersion::factory()->create(['mod_id' => $mod->id]);
+
+            $component = Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion]);
+
+            foreach (['link', 'sptVersionConstraint', 'virusTotalLinks', 'matchingSptVersions', 'newModGuid'] as $property) {
+                expect(property_exists($component->instance(), $property))->toBeFalse();
+            }
+
+            $component->assertDontSee('Download Link');
+        });
+
+        it('lists the builds in a note', function (): void {
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            SptVersion::factory()->create(['version' => '4.0.0']);
+            SptVersion::factory()->create(['version' => '5.0.0']);
+
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+            $modVersion = ModVersion::factory()->create(['mod_id' => $mod->id, 'spt_version_constraint' => '~4.0.0']);
+            ModVersionBuild::factory()->for($modVersion, 'modVersion')->create(['spt_version_constraint' => '~5.0.0']);
+
+            Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion])
+                ->assertSee('This version has 2 builds')
+                ->assertSeeHtml($mod->detail_url.'#versions');
+        });
+    });
+
+    describe('Duplicate Version Numbers', function (): void {
+        it('refuses renaming a version to a number the mod already has', function (): void {
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+            ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '1.0.0']);
+            $modVersion = ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '2.0.0']);
+
+            $component = Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion])
+                ->set('version', '1.0.0')
+                ->call('save')
+                ->assertHasErrors(['version']);
+
+            expect($component->errors()->first('version'))->toBe('Version 1.0.0 already exists on this mod. To add a download for another SPT version, use "Add Build" on that version in the Versions tab.');
+
+            $component
+                ->set('version', '2.0.0')
+                ->call('save')
+                ->assertHasNoErrors(['version']);
+        });
+
+        it('refuses renaming a version to a "v" prefixed copy of a number the mod already has', function (): void {
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+            ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '1.0.0']);
+            $modVersion = ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '2.0.0']);
+
+            $component = Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion])
+                ->set('version', 'v1.0.0')
+                ->call('save')
+                ->assertHasErrors(['version']);
+
+            expect($component->errors()->first('version'))->toBe('Version 1.0.0 already exists on this mod. To add a download for another SPT version, use "Add Build" on that version in the Versions tab.')
+                ->and($modVersion->fresh()->version)->toBe('2.0.0');
+        });
+    });
+
+    describe('SPT Pins', function (): void {
+        beforeEach(function (): void {
+            $this->user = User::factory()->withMfa()->create();
+            $this->actingAs($this->user);
+
+            $this->sptV42 = SptVersion::factory()->scheduled()->create(['version' => '4.2.0']);
+            $this->sptV50 = SptVersion::factory()->scheduled()->create(['version' => '5.0.0']);
+
+            $this->mod = Mod::factory()->create(['owner_id' => $this->user->id]);
+            $this->modVersion = ModVersion::factory()->create([
+                'mod_id' => $this->mod->id,
+                'spt_version_constraint' => '~4.2.0',
+            ]);
+        });
+
+        it('keeps the existing pin set on edit', function (): void {
+            $this->modVersion->sptVersions()->updateExistingPivot($this->sptV42->id, ['pinned_to_spt_publish' => true]);
+            ModVersionBuild::factory()->for($this->modVersion, 'modVersion')->create(['spt_version_constraint' => '~5.0.0']);
+
+            Livewire::test('pages::mod-version.edit', ['mod' => $this->mod, 'modVersion' => $this->modVersion])
+                ->assertSet('pinToSptVersions', true)
+                ->call('save')
+                ->assertHasNoErrors();
+
+            $pinned = $this->modVersion->sptVersions()->wherePivot('pinned_to_spt_publish', true)->pluck('spt_versions.id')->all();
+
+            expect($pinned)->toBe([$this->sptV42->id])
+                ->and($this->modVersion->sptVersions()->pluck('spt_versions.id')->all())->toContain($this->sptV50->id);
+        });
+
+        it('unpins every SPT version when the pin is unticked', function (): void {
+            $this->modVersion->sptVersions()->updateExistingPivot($this->sptV42->id, ['pinned_to_spt_publish' => true]);
+
+            Livewire::test('pages::mod-version.edit', ['mod' => $this->mod, 'modVersion' => $this->modVersion])
+                ->set('pinToSptVersions', false)
+                ->call('save')
+                ->assertHasNoErrors();
+
+            expect($this->modVersion->sptVersions()->wherePivot('pinned_to_spt_publish', true)->exists())->toBeFalse()
+                ->and($this->modVersion->sptVersions()->pluck('spt_versions.id')->all())->toBe([$this->sptV42->id]);
+        });
+
+        it('pins the unpublished SPT versions of the enabled builds when ticked with no pin set', function (): void {
+            ModVersionBuild::factory()->for($this->modVersion, 'modVersion')->disabled()->create(['spt_version_constraint' => '~5.0.0']);
+
+            Livewire::test('pages::mod-version.edit', ['mod' => $this->mod, 'modVersion' => $this->modVersion])
+                ->set('pinToSptVersions', true)
+                ->call('save')
+                ->assertHasNoErrors();
+
+            expect($this->modVersion->sptVersions()->wherePivot('pinned_to_spt_publish', true)->pluck('spt_versions.id')->all())
+                ->toBe([$this->sptV42->id]);
         });
     });
 });

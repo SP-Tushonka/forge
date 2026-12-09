@@ -9,6 +9,7 @@ use App\Models\Comment;
 use App\Models\Mod;
 use App\Models\ModList;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\Report;
 use App\Models\TrackingEvent;
 use App\Models\User;
@@ -143,7 +144,13 @@ new #[Layout('layouts::base')] #[Title('Moderation History - The Forge')] class 
     private function orWhereContent(Builder $query, string $parent, string $version, string $foreignKey, Builder|array $parentIds, array $exceptParentEvents = []): void
     {
         $this->orWhereVisitable($query, $parent, $parentIds, $exceptParentEvents);
-        $this->orWhereVisitable($query, $version, $version::query()->withoutGlobalScopes()->select('id')->whereIn($foreignKey, $parentIds));
+        $versionIds = $version::query()->withoutGlobalScopes()->select('id')->whereIn($foreignKey, $parentIds);
+
+        $this->orWhereVisitable($query, $version, $versionIds);
+
+        if ($version === ModVersion::class) {
+            $this->orWhereVisitable($query, ModVersionBuild::class, ModVersionBuild::query()->select('id')->whereIn('mod_version_id', $versionIds));
+        }
     }
 
     /**

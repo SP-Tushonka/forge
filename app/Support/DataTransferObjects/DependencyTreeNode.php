@@ -6,6 +6,7 @@ namespace App\Support\DataTransferObjects;
 
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 
 /**
  * A single mod node in a resolved dependency tree, holding the globally chosen version and nested dependencies.
@@ -20,6 +21,7 @@ final readonly class DependencyTreeNode
         public ?ModVersion $version,
         public bool $conflict,
         public array $dependencies,
+        public ?ModVersionBuild $build = null,
     ) {}
 
     /**
@@ -35,8 +37,8 @@ final readonly class DependencyTreeNode
             'latest_compatible_version' => $this->version instanceof ModVersion ? [
                 'id' => $this->version->id,
                 'version' => $this->version->version,
-                'link' => $this->version->downloadUrl(absolute: true),
-                'content_length' => $this->version->content_length,
+                'link' => ($this->build ?? $this->version)->downloadUrl(absolute: true),
+                'content_length' => ($this->build ?? $this->version)->content_length,
                 'fika_compatibility' => $this->version->fika_compatibility->value,
             ] : null,
             'conflict' => $this->conflict,

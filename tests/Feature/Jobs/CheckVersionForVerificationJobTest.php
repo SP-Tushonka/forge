@@ -8,6 +8,7 @@ use App\Jobs\CheckVersionForVerificationJob;
 use App\Jobs\RunVerificationJob;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
 use App\Services\Verification\ChangeDetectionService;
@@ -34,7 +35,7 @@ it('dispatches verification job when download link has changed', function (): vo
         'spt_version_constraint' => '>=4.0.0',
     ]);
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(1)
@@ -62,7 +63,7 @@ it('does not dispatch when no change detected', function (): void {
         'spt_version_constraint' => '>=4.0.0',
     ]);
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertNotPushed(RunVerificationJob::class);
 });
@@ -87,17 +88,17 @@ it('skips versions that already have a pending verification', function (): void 
         'spt_version_constraint' => '>=4.0.0',
     ]);
 
-    VerificationResult::factory()->forModVersion($modVersion)->create([
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertNotPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(1);
 });
 
-it('updates fingerprint columns when values change', function (): void {
+it('updates fingerprint columns on the build and mirrors them onto the version when values change', function (): void {
     Queue::fake([RunVerificationJob::class]);
 
     Http::fake([
@@ -117,14 +118,48 @@ it('updates fingerprint columns when values change', function (): void {
         'last_verified_at' => null,
         'spt_version_constraint' => '>=4.0.0',
     ]);
+    $build = $modVersion->builds()->first();
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $build->id)->handle(resolve(ChangeDetectionService::class));
 
-    $modVersion->refresh();
+    expect($build->refresh())
+        ->content_length->toBe(54321)
+        ->etag->toBe('"fresh-etag"')
+        ->last_modified_header->toBe('Thu, 10 Apr 2025 12:00:00 GMT')
+        ->and($modVersion->refresh())
+        ->content_length->toBe(54321)
+        ->etag->toBe('"fresh-etag"')
+        ->last_modified_header->toBe('Thu, 10 Apr 2025 12:00:00 GMT');
+});
 
-    expect($modVersion->content_length)->toBe(54321)
-        ->and($modVersion->etag)->toBe('"fresh-etag"')
-        ->and($modVersion->last_modified_header)->toBe('Thu, 10 Apr 2025 12:00:00 GMT');
+it('checks a build against its own fingerprint, not its sibling build', function (): void {
+    Queue::fake([RunVerificationJob::class]);
+
+    Http::fake([
+        'https://example.com/spt41.zip' => Http::response('', 200, ['Content-Length' => '22222', 'ETag' => '"spt41"']),
+        '*' => Http::response('', 200, ['Content-Length' => '11111', 'ETag' => '"spt40"']),
+    ]);
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $modVersion = ModVersion::factory()->for($mod)->create([
+        'link' => 'https://example.com/spt40.zip',
+        'content_length' => 11111,
+        'etag' => '"spt40"',
+        'last_verified_at' => now(),
+        'spt_version_constraint' => '~4.0.0',
+    ]);
+    $second = ModVersionBuild::factory()->for($modVersion, 'modVersion')->create([
+        'link' => 'https://example.com/spt41.zip',
+        'content_length' => 22222,
+        'etag' => '"spt41"',
+        'last_verified_at' => now(),
+        'spt_version_constraint' => '~4.1.0',
+    ]);
+
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $second->id)->handle(resolve(ChangeDetectionService::class));
+
+    Queue::assertNotPushed(RunVerificationJob::class);
+    expect(VerificationResult::query()->count())->toBe(0);
 });
 
 it('skips mod versions only compatible with SPT versions below the minimum without making a request', function (): void {
@@ -141,7 +176,7 @@ it('skips mod versions only compatible with SPT versions below the minimum witho
         'spt_version_constraint' => '~3.9.0',
     ]);
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Http::assertNothingSent();
     Queue::assertNotPushed(RunVerificationJob::class);
@@ -151,9 +186,26 @@ it('skips mod versions only compatible with SPT versions below the minimum witho
 it('silently returns when version does not exist', function (): void {
     Queue::fake([RunVerificationJob::class]);
 
-    new CheckVersionForVerificationJob(ModVersion::class, 99999)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, 99999)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertNotPushed(RunVerificationJob::class);
+});
+
+it('ignores a check queued for a mod version before builds existed', function (): void {
+    Queue::fake([RunVerificationJob::class]);
+    Http::fake();
+
+    $modVersion = ModVersion::factory()->create([
+        'link' => 'https://example.com/mod.zip',
+        'published_at' => now(),
+        'spt_version_constraint' => '~4.0.0',
+    ]);
+
+    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+
+    Http::assertNothingSent();
+    Queue::assertNotPushed(RunVerificationJob::class);
+    expect(VerificationResult::query()->count())->toBe(0);
 });
 
 it('dispatches verification with the checks updated trigger when the latest completed result is on an older checks version', function (): void {
@@ -177,9 +229,9 @@ it('dispatches verification with the checks updated trigger when the latest comp
         'spt_version_constraint' => '>=4.0.0',
     ]);
 
-    VerificationResult::factory()->forModVersion($modVersion)->passed()->withChecks(version: '3')->create();
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->passed()->withChecks(version: '3')->create();
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(2)
@@ -208,12 +260,12 @@ it('does not dispatch when the latest completed result matches the latest checks
     ]);
 
     VerificationResult::factory()
-        ->forModVersion($modVersion)
+        ->forBuild($modVersion->builds()->first())
         ->passed()
         ->withChecks(version: RunVerificationJob::LATEST_CHECKS_VERSION)
         ->create();
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertNotPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(1);
@@ -240,9 +292,9 @@ it('does not dispatch when the latest completed result has no checks version', f
         'spt_version_constraint' => '>=4.0.0',
     ]);
 
-    VerificationResult::factory()->forModVersion($modVersion)->failed()->create();
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->failed()->create();
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertNotPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(1);
@@ -266,9 +318,9 @@ it('does not dispatch for an older checks version when the link is unreachable',
         'spt_version_constraint' => '>=4.0.0',
     ]);
 
-    VerificationResult::factory()->forModVersion($modVersion)->passed()->withChecks(version: '3')->create();
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->passed()->withChecks(version: '3')->create();
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertNotPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(1);
@@ -295,9 +347,9 @@ it('dispatches with the change detected trigger when the file changed and the ch
         'spt_version_constraint' => '>=4.0.0',
     ]);
 
-    VerificationResult::factory()->forModVersion($modVersion)->passed()->withChecks(version: '3')->create();
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->passed()->withChecks(version: '3')->create();
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(2)
@@ -325,12 +377,12 @@ it('does not dispatch for an older checks version when a fresh pending verificat
         'spt_version_constraint' => '>=4.0.0',
     ]);
 
-    VerificationResult::factory()->forModVersion($modVersion)->passed()->withChecks(version: '3')->create();
-    VerificationResult::factory()->forModVersion($modVersion)->create([
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->passed()->withChecks(version: '3')->create();
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
-    new CheckVersionForVerificationJob(ModVersion::class, $modVersion->id)->handle(resolve(ChangeDetectionService::class));
+    new CheckVersionForVerificationJob(ModVersionBuild::class, $modVersion->builds()->first()->id)->handle(resolve(ChangeDetectionService::class));
 
     Queue::assertNotPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(2);

@@ -7,6 +7,7 @@ use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
 use Livewire\Livewire;
@@ -16,11 +17,12 @@ describe('verification status badge', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '>=4.0.0']);
+        $build = $version->builds()->first();
 
         Livewire::actingAs($owner)
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertSeeHtml('data-test="verification-status-shield"')
@@ -32,12 +34,13 @@ describe('verification status badge', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)->{$state}()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->{$state}()->create();
 
         Livewire::actingAs($owner)
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertSee($expected)
@@ -53,12 +56,13 @@ describe('verification status badge', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->create();
 
         Livewire::actingAs($owner)
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertSee('Pending')
@@ -69,13 +73,14 @@ describe('verification status badge', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->create();
-        VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->create();
+        VerificationResult::factory()->forBuild($build)->create();
 
         Livewire::actingAs($owner)
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertSee('Passed Verification (Re-verification in progress)')
@@ -86,13 +91,14 @@ describe('verification status badge', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->create(['download_url' => 'https://example.com/old-file.zip']);
-        VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->create(['download_url' => 'https://example.com/old-file.zip']);
+        VerificationResult::factory()->forBuild($build)->create();
 
         Livewire::actingAs($owner)
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertSee('Verification Pending')
@@ -101,11 +107,12 @@ describe('verification status badge', function (): void {
 
     it('shows the latest result status to guests', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->create();
 
         Livewire::test('verification-status', [
-            'verifiableId' => $version->id,
-            'verifiableType' => ModVersion::class,
+            'verifiableId' => $build->id,
+            'verifiableType' => ModVersionBuild::class,
             'modalName' => 'version-verification-'.$version->id,
         ])
             ->assertSeeHtml('data-test="verification-status-shield"')
@@ -117,39 +124,42 @@ describe('verification status badge', function (): void {
     // would just log "Laravel Echo cannot be found" once per version card.
     it('shows the active run to guests without declaring the websocket channel', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->create();
 
         Livewire::test('verification-status', [
-            'verifiableId' => $version->id,
-            'verifiableType' => ModVersion::class,
+            'verifiableId' => $build->id,
+            'verifiableType' => ModVersionBuild::class,
             'modalName' => 'version-verification-'.$version->id,
         ])
             ->assertSeeHtml('data-test="verification-status-shield"')
             ->assertSee('Pending')
-            ->assertDontSeeHtml('echo:verification.mod-version.'.$version->id.',VerificationResultUpdated')
+            ->assertDontSeeHtml('echo:verification.mod-version-build.'.$build->id.',VerificationResultUpdated')
             ->assertSuccessful();
     });
 
     it('listens to the websocket channel for an authenticated user', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->create();
 
         Livewire::actingAs(User::factory()->create())
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
-            ->assertSeeHtml('echo:verification.mod-version.'.$version->id.',VerificationResultUpdated')
+            ->assertSeeHtml('echo:verification.mod-version-build.'.$build->id.',VerificationResultUpdated')
             ->assertSuccessful();
     });
 
     it('renders nothing for guests and regular users when the version is unverified', function (): void {
         $version = ModVersion::factory()->create();
+        $build = $version->builds()->first();
 
         Livewire::test('verification-status', [
-            'verifiableId' => $version->id,
-            'verifiableType' => ModVersion::class,
+            'verifiableId' => $build->id,
+            'verifiableType' => ModVersionBuild::class,
             'modalName' => 'version-verification-'.$version->id,
         ])
             ->assertDontSeeHtml('data-test="verification-status-shield"')
@@ -157,8 +167,8 @@ describe('verification status badge', function (): void {
 
         Livewire::actingAs(User::factory()->create())
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertDontSeeHtml('data-test="verification-status-shield"')
@@ -169,11 +179,12 @@ describe('verification status badge', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '~3.9.0']);
+        $build = $version->builds()->first();
 
         Livewire::actingAs($owner)
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertDontSeeHtml('data-test="verification-status-shield"')
@@ -182,10 +193,11 @@ describe('verification status badge', function (): void {
 
     it('shows a passed badge to guests when the version passed verification', function (): void {
         $version = ModVersion::factory()->create(['verification_status' => VerificationStatus::Passed]);
+        $build = $version->builds()->first();
 
         Livewire::test('verification-status', [
-            'verifiableId' => $version->id,
-            'verifiableType' => ModVersion::class,
+            'verifiableId' => $build->id,
+            'verifiableType' => ModVersionBuild::class,
             'modalName' => 'version-verification-'.$version->id,
         ])
             ->assertSeeHtml('data-test="verification-status-shield"')
@@ -195,10 +207,11 @@ describe('verification status badge', function (): void {
 
     it('shows a failed version status to guests and regular users', function (): void {
         $version = ModVersion::factory()->create(['verification_status' => VerificationStatus::Failed]);
+        $build = $version->builds()->first();
 
         Livewire::test('verification-status', [
-            'verifiableId' => $version->id,
-            'verifiableType' => ModVersion::class,
+            'verifiableId' => $build->id,
+            'verifiableType' => ModVersionBuild::class,
             'modalName' => 'version-verification-'.$version->id,
         ])
             ->assertSeeHtml('data-test="verification-status-shield"')
@@ -206,8 +219,8 @@ describe('verification status badge', function (): void {
 
         Livewire::actingAs(User::factory()->create())
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertSeeHtml('data-test="verification-status-shield"')
@@ -218,11 +231,12 @@ describe('verification status badge', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create(['verification_status' => VerificationStatus::Failed]);
+        $build = $version->builds()->first();
 
         Livewire::actingAs($owner)
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertSee('Failed')
@@ -233,20 +247,21 @@ describe('verification status badge', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        $result = VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        $result = VerificationResult::factory()->forBuild($build)->create();
 
         $component = Livewire::actingAs($owner)
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertSee('Pending');
 
         $result->delete();
-        VerificationResult::factory()->forModVersion($version)->passed()->create();
+        VerificationResult::factory()->forBuild($build)->passed()->create();
 
-        $component->dispatch('echo:verification.mod-version.'.$version->id.',VerificationResultUpdated')
+        $component->dispatch('echo:verification.mod-version-build.'.$build->id.',VerificationResultUpdated')
             ->assertSee('Passed');
     });
 
@@ -254,18 +269,19 @@ describe('verification status badge', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '>=4.0.0']);
+        $build = $version->builds()->first();
 
         $component = Livewire::actingAs($owner)
             ->test('verification-status', [
-                'verifiableId' => $version->id,
-                'verifiableType' => ModVersion::class,
+                'verifiableId' => $build->id,
+                'verifiableType' => ModVersionBuild::class,
                 'modalName' => 'version-verification-'.$version->id,
             ])
             ->assertSee('Unverified');
 
-        VerificationResult::factory()->forModVersion($version)->create();
+        VerificationResult::factory()->forBuild($build)->create();
 
-        $component->dispatch('verification-submitted.mod-version-'.$version->id)
+        $component->dispatch('verification-submitted.mod-version-build-'.$build->id)
             ->assertSee('Pending');
     });
 
@@ -289,13 +305,39 @@ describe('verification status badge', function (): void {
             ->assertSee('Pending');
     });
 
-    it('rejects unsupported verifiable types', function (): void {
-        $user = User::factory()->create();
+    it('shows the status of its own build, not of a newer run on a sibling build', function (): void {
+        $version = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0']);
+        $sibling = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
+        VerificationResult::factory()->forBuild($sibling)->passed()->create();
+        VerificationResult::factory()->forBuild($version->builds()->first())->failed()->create();
 
         Livewire::test('verification-status', [
-            'verifiableId' => $user->id,
-            'verifiableType' => User::class,
+            'verifiableId' => $sibling->id,
+            'verifiableType' => ModVersionBuild::class,
+            'modalName' => 'build-verification-'.$sibling->id,
+        ])
+            ->assertSee('Passed Verification')
+            ->assertDontSee('Failed Verification');
+    });
+
+    it('rejects unsupported verifiable types', function (string $type): void {
+        Livewire::test('verification-status', [
+            'verifiableId' => 1,
+            'verifiableType' => $type,
             'modalName' => 'bad-type',
         ])->assertNotFound();
+    })->with(['User' => User::class, 'ModVersion' => ModVersion::class]);
+
+    it('resolves no version for a ModVersion type kept in a snapshot from before builds', function (): void {
+        $addonVersion = AddonVersion::factory()->create();
+
+        $component = Livewire::test('verification-status', [
+            'verifiableId' => $addonVersion->id,
+            'verifiableType' => AddonVersion::class,
+            'modalName' => 'stale-snapshot',
+        ])->instance();
+        $component->verifiableType = ModVersion::class;
+
+        expect($component->version())->toBeNull();
     });
 });

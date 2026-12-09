@@ -106,8 +106,8 @@ new #[Layout('layouts::base')] class extends Component
 
         $mods = Mod::query()
             ->select('mods.*')
-            ->addSelect(['latest_version_created_at' => function (QueryBuilder $query) use ($showDisabled): void {
-                $query->select('mod_versions.created_at')
+            ->addSelect(['latest_version_updated_at' => function (QueryBuilder $query) use ($showDisabled): void {
+                $query->select('mod_versions.latest_build_at')
                     ->from('mod_versions')
                     ->whereColumn('mod_versions.mod_id', 'mods.id')
                     ->whereNotNull('mod_versions.published_at')
@@ -119,7 +119,7 @@ new #[Layout('layouts::base')] class extends Component
                             ->whereColumn('mod_version_spt_version.mod_version_id', 'mod_versions.id')
                             ->unless($showDisabled, fn (QueryBuilder $q) => $q->whereNotNull('spt_versions.publish_date')->where('spt_versions.publish_date', '<=', now()));
                     })
-                    ->latest('mod_versions.created_at')
+                    ->latest('mod_versions.latest_build_at')
                     ->limit(1);
             }])
             ->with(['owner:id,name', 'collaborators:id,name', 'latestUpdatedVersion.latestSptVersion'])
@@ -133,10 +133,10 @@ new #[Layout('layouts::base')] class extends Component
             ->when(
                 $previousViewedAt,
                 fn (Builder $query) => $query->whereHas('latestUpdatedVersion', function (Builder $q) use ($previousViewedAt): void {
-                    $q->where('created_at', '>', $previousViewedAt);
+                    $q->where('mod_versions.latest_build_at', '>', $previousViewedAt);
                 }),
             )
-            ->orderByDesc('latest_version_created_at')
+            ->orderByDesc('latest_version_updated_at')
             ->paginate($this->perPage);
 
         $this->redirectOutOfBoundsPage($mods);

@@ -7,6 +7,7 @@ use App\Enums\FikaCompatibility;
 use App\Models\Dependency;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use App\Models\VerificationResult;
@@ -375,6 +376,65 @@ describe('index', function (): void {
             $modVersion1->id, // 1.0.0
         ]);
     });
+
+    it('lists builds and points the version link at the build matching the SPT version filter', function (): void {
+        $spt3 = SptVersion::factory()->state(['version' => '3.11.4'])->create();
+        $spt4 = SptVersion::factory()->state(['version' => '4.0.1'])->create();
+
+        $mod = Mod::factory()->create();
+        $version = ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '1.0.0', 'spt_version_constraint' => '~4.0.0']);
+        $build4 = $version->builds()->firstOrFail();
+        $build4->sptVersions()->sync([$spt4->id]);
+
+        $build3 = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~3.11.0', 'content_length' => 3000]);
+        $build3->sptVersions()->sync([$spt3->id]);
+        $version->sptVersions()->sync([$spt3->id, $spt4->id]);
+
+        $response = $this->getJson(sprintf('/api/v0/mod/%d/versions?filter[spt_version]=3.11.4', $mod->id));
+
+        $response
+            ->assertOk()
+            ->assertJsonPath('data.0.link', route('mod.version.build.download', [$mod->id, $mod->slug, '1.0.0', $build3->id]))
+            ->assertJsonPath('data.0.content_length', 3000)
+            ->assertJsonCount(2, 'data.0.builds');
+
+        $unfiltered = $this->getJson(sprintf('/api/v0/mod/%d/versions', $mod->id));
+
+        $unfiltered->assertJsonPath('data.0.link', route('mod.version.download', [$mod->id, $mod->slug, '1.0.0']));
+    });
+
+    it('reports the first visible build\'s size and VirusTotal links when the default build covers only unreleased SPT', function (): void {
+        SptVersion::factory()->unpublished()->state(['version' => '5.0.0'])->create();
+        SptVersion::factory()->state(['version' => '4.0.1'])->create();
+
+        $mod = Mod::factory()->create();
+        $hiddenDefault = ModVersion::factory()->create([
+            'mod_id' => $mod->id,
+            'version' => '1.0.0',
+            'spt_version_constraint' => '~5.0.0',
+            'content_length' => 5000,
+        ]);
+        $released = ModVersionBuild::factory()->for($hiddenDefault, 'modVersion')->create([
+            'spt_version_constraint' => '~4.0.0',
+            'content_length' => 4000,
+        ]);
+        $released->virusTotalLinks()->create(['url' => 'https://www.virustotal.com/gui/file/spt4', 'label' => 'SPT 4 build']);
+        $visibleDefault = ModVersion::factory()->create([
+            'mod_id' => $mod->id,
+            'version' => '2.0.0',
+            'spt_version_constraint' => '~4.0.0',
+            'content_length' => 2000,
+        ]);
+
+        $response = $this->getJson(sprintf('/api/v0/mod/%d/versions?include=virus_total_links', $mod->id))->assertOk();
+        $byVersion = collect($response->json('data'))->keyBy('version');
+
+        expect($byVersion['1.0.0']['link'])->toBe(route('mod.version.download', [$mod->id, $mod->slug, '1.0.0']))
+            ->and($byVersion['1.0.0']['content_length'])->toBe(4000)
+            ->and(array_column($byVersion['1.0.0']['virus_total_links'], 'url'))->toBe(['https://www.virustotal.com/gui/file/spt4'])
+            ->and($byVersion['2.0.0']['content_length'])->toBe(2000)
+            ->and(array_column($byVersion['2.0.0']['virus_total_links'], 'url'))->toBe($visibleDefault->virusTotalLinks()->pluck('url')->all());
+    });
 });
 
 describe('fika compatibility', function (): void {
@@ -633,6 +693,20 @@ describe('file tree', function (): void {
         $response = $this->getJson(sprintf('/api/v0/mod/%d/versions/%d/file-tree', $this->mod->id, $this->modVersion->id));
 
         $response->assertOk()->assertJsonPath('data.files', ['new.dll']);
+    });
+
+    it('returns the default build file tree when another build has a newer one', function (): void {
+        VerificationResult::factory()->forBuild($this->modVersion->builds()->first())->passed()->create([
+            'file_tree' => ['default.dll'],
+        ]);
+        $otherBuild = ModVersionBuild::factory()->for($this->modVersion, 'modVersion')->create();
+        VerificationResult::factory()->forBuild($otherBuild)->passed()->create([
+            'file_tree' => ['other.dll'],
+        ]);
+
+        $response = $this->getJson(sprintf('/api/v0/mod/%d/versions/%d/file-tree', $this->mod->id, $this->modVersion->id));
+
+        $response->assertOk()->assertJsonPath('data.files', ['default.dll']);
     });
 
     it('ignores failed verifications that recorded a file tree', function (): void {

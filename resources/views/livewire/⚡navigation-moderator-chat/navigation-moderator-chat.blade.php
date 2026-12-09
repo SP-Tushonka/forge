@@ -78,8 +78,7 @@
                                     @if ($chat->lastMessage)
                                         <div class="mt-0.5 truncate text-xs text-slate-400">
                                             @if ($chat->lastMessage->user_id === $this->moderatorId)
-                                                {{ __('Moderator') }} ·
-                                                {{ $chat->lastMessage->author?->name ?? __('former staff') }}:
+                                                {{ __('Moderator') }} ({{ $chat->lastMessage->author?->name ?? __('former staff') }}):
                                             @endif
                                             {{ Str::limit($chat->lastMessage->content, 40) }}
                                         </div>

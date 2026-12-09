@@ -43,23 +43,25 @@ it('creates a failed verification result', function (): void {
         ->failure_reason->toBe('Test failure');
 });
 
-it('belongs to a mod version via polymorphic relationship', function (): void {
+it('belongs to a build and its mod version', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create();
+    $build = $modVersion->builds()->first();
 
-    $result = VerificationResult::factory()->forModVersion($modVersion)->create();
+    $result = VerificationResult::factory()->forBuild($build)->create();
 
     expect($result->verifiable)
         ->toBeInstanceOf(ModVersion::class)
-        ->id->toBe($modVersion->id);
+        ->id->toBe($modVersion->id)
+        ->and($result->build->id)->toBe($build->id);
 });
 
 it('can be accessed from mod version via verification results relationship', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create();
 
-    VerificationResult::factory()->forModVersion($modVersion)->passed()->create();
-    VerificationResult::factory()->forModVersion($modVersion)->failed()->create();
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->passed()->create();
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->failed()->create();
 
     expect($modVersion->verificationResults)->toHaveCount(2)
         ->and($modVersion->latestVerificationResult)->not->toBeNull();
@@ -82,23 +84,26 @@ it('creates a pending result and dispatches the verification job', function (): 
 
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '>=4.0.0']);
+    $build = $modVersion->builds()->first();
 
-    $result = VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+    $result = VerificationResult::dispatchFor($build, VerificationTrigger::Manual);
 
     expect($result)->toBeInstanceOf(VerificationResult::class)
         ->status->toBe(VerificationStatus::Pending)
-        ->download_url->toBe($modVersion->link);
+        ->verifiable_type->toBe(ModVersion::class)
+        ->verifiable_id->toBe($modVersion->id)
+        ->mod_version_build_id->toBe($build->id)
+        ->download_url->toBe($build->link);
 
     Queue::assertPushed(RunVerificationJob::class, 1);
 });
-
 it('marks the dispatched job to run only after the database transaction commits', function (): void {
     Queue::fake();
 
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '>=4.0.0']);
 
-    VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+    VerificationResult::dispatchFor($modVersion->builds()->first(), VerificationTrigger::Manual);
 
     Queue::assertPushed(RunVerificationJob::class, fn (RunVerificationJob $job): bool => $job->afterCommit === true);
 });
@@ -109,11 +114,11 @@ it('does not dispatch when a fresh pending verification exists', function (): vo
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '>=4.0.0']);
 
-    VerificationResult::factory()->forModVersion($modVersion)->create([
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
-    $result = VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+    $result = VerificationResult::dispatchFor($modVersion->builds()->first(), VerificationTrigger::Manual);
 
     expect($result)->toBeNull();
     Queue::assertNotPushed(RunVerificationJob::class);
@@ -125,13 +130,13 @@ it('does not dispatch when a fresh running verification exists', function (): vo
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '>=4.0.0']);
 
-    VerificationResult::factory()->forModVersion($modVersion)->create([
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Running,
         'created_at' => now()->subMinutes(30),
         'updated_at' => now()->subMinutes(30),
     ]);
 
-    $result = VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+    $result = VerificationResult::dispatchFor($modVersion->builds()->first(), VerificationTrigger::Manual);
 
     expect($result)->toBeNull();
     Queue::assertNotPushed(RunVerificationJob::class);
@@ -143,13 +148,13 @@ it('dispatches when the existing pending verification is stale', function (): vo
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '>=4.0.0']);
 
-    VerificationResult::factory()->forModVersion($modVersion)->create([
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
         'created_at' => now()->subHours(25),
         'updated_at' => now()->subHours(25),
     ]);
 
-    $result = VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+    $result = VerificationResult::dispatchFor($modVersion->builds()->first(), VerificationTrigger::Manual);
 
     expect($result)->toBeInstanceOf(VerificationResult::class);
     Queue::assertPushed(RunVerificationJob::class, 1);
@@ -161,13 +166,13 @@ it('dispatches when the existing running verification is stale', function (): vo
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '>=4.0.0']);
 
-    VerificationResult::factory()->forModVersion($modVersion)->create([
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Running,
         'created_at' => now()->subMinutes(120),
         'updated_at' => now()->subMinutes(120),
     ]);
 
-    $result = VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+    $result = VerificationResult::dispatchFor($modVersion->builds()->first(), VerificationTrigger::Manual);
 
     expect($result)->toBeInstanceOf(VerificationResult::class);
     Queue::assertPushed(RunVerificationJob::class, 1);
@@ -179,10 +184,10 @@ it('dispatches when only completed verifications exist', function (): void {
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '>=4.0.0']);
 
-    VerificationResult::factory()->forModVersion($modVersion)->passed()->create();
-    VerificationResult::factory()->forModVersion($modVersion)->failed()->create();
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->passed()->create();
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->failed()->create();
 
-    $result = VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+    $result = VerificationResult::dispatchFor($modVersion->builds()->first(), VerificationTrigger::Manual);
 
     expect($result)->toBeInstanceOf(VerificationResult::class);
     Queue::assertPushed(RunVerificationJob::class, 1);
@@ -194,7 +199,7 @@ it('does not dispatch for a mod version only compatible with SPT versions below 
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '~3.9.0']);
 
-    $result = VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+    $result = VerificationResult::dispatchFor($modVersion->builds()->first(), VerificationTrigger::Manual);
 
     expect($result)->toBeNull();
     Queue::assertNotPushed(RunVerificationJob::class);
@@ -206,7 +211,7 @@ it('does not dispatch for a legacy mod version without an SPT constraint', funct
     $mod = Mod::factory()->for(User::factory(), 'owner')->create();
     $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '']);
 
-    $result = VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+    $result = VerificationResult::dispatchFor($modVersion->builds()->first(), VerificationTrigger::Manual);
 
     expect($result)->toBeNull();
     Queue::assertNotPushed(RunVerificationJob::class);

@@ -10,6 +10,8 @@ use App\Actions\ModIssues\UpdateModIssueDetails;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
 use App\Models\ModIssue;
+use App\Models\Scopes\PublishedSptVersionScope;
+use App\Models\SptVersion;
 use App\Models\User;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -32,6 +34,8 @@ new class extends Component
     public string $type = '';
 
     public string $fixedVersion = '';
+
+    public ?int $fixedSptLine = null;
 
     public function mount(int $issueId): void
     {
@@ -67,6 +71,24 @@ new class extends Component
     }
 
     /**
+     * Every SPT line that has a version, announced or not, since a fix can target a line ahead of its release.
+     *
+     * @return array<int, string>
+     */
+    #[Computed]
+    public function sptLines(): array
+    {
+        return SptVersion::query()
+            ->withoutGlobalScope(PublishedSptVersionScope::class)
+            ->where('version_major', '>=', 3)
+            ->distinct()
+            ->orderByDesc('version_major')
+            ->pluck('version_major')
+            ->mapWithKeys(fn (int $major): array => [$major => 'SPT '.$major.'.x'])
+            ->all();
+    }
+
+    /**
      * @return Collection<int, ModIssue>
      */
     #[Computed]
@@ -96,7 +118,7 @@ new class extends Component
         $this->authorize('manage', $this->issue);
         $this->validate(['type' => ['required', Rule::enum(ModIssueType::class)]]);
 
-        resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->actor(), ModIssueType::from($this->type), $this->fixedVersion);
+        resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->actor(), ModIssueType::from($this->type), $this->fixedVersion, $this->fixedSptLine);
 
         $this->changed(__('Details saved.'));
     }
@@ -155,5 +177,7 @@ new class extends Component
         $this->duplicateOfId = $this->issue->duplicate_of_id;
         $this->type = $this->issue->type->value;
         $this->fixedVersion = $this->issue->fixed_version ?? '';
+        $this->fixedSptLine = $this->issue->fixed_spt_line
+            ?? ($this->issue->fixed_version === null ? ($this->issue->affectedBuild?->sptLine() ?: null) : null);
     }
 };

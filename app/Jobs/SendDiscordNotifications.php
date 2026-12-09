@@ -8,6 +8,8 @@ use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
+use App\Models\SptVersion;
 use App\Policies\AddonPolicy;
 use App\Policies\AddonVersionPolicy;
 use App\Policies\ModPolicy;
@@ -67,13 +69,20 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
                     $mod->discord_notification_sent = true;
                     $mod->save();
 
-                    // Mark all published versions of this mod as sent to prevent duplicate version notifications
-                    ModVersion::query()
+                    // Mark all published versions of this mod, and the builds players can see, as sent to prevent
+                    // duplicate version and late-build notifications. A hidden build is posted once it goes public.
+                    $publishedVersions = ModVersion::query()
                         ->where('mod_id', $mod->id)
                         ->where('disabled', false)
                         ->whereNotNull('published_at')
-                        ->where('published_at', '<=', now())
-                        ->update(['discord_notification_sent' => true]);
+                        ->where('published_at', '<=', now());
+
+                    $this->markBuildsSent(ModVersionBuild::query()
+                        ->visible()
+                        ->whereIn('mod_version_id', $publishedVersions->clone()->select('mod_versions.id'))
+                        ->pluck('id')
+                        ->all());
+                    $publishedVersions->update(['discord_notification_sent' => true]);
 
                     $notifiedModIds[] = $mod->id;
 
@@ -96,7 +105,7 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
                     $query->where('discord_notification_sent', true)
                         ->where('disabled', false);
                 })
-                ->with(['mod', 'sptVersions'])
+                ->with(['mod', 'sptVersions', 'visibleBuilds.latestSptVersion'])
                 ->get()
                 ->filter(fn (ModVersion $modVersion): bool => $modPolicy->view(null, $modVersion->mod) && $versionPolicy->view(null, $modVersion));
 
@@ -105,9 +114,11 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
                 try {
                     $this->sendModVersionNotification($modVersion->mod, $modVersion);
 
-                    // Mark this version as sent
+                    // Mark this version and the builds its embed lists as sent; a hidden build is posted once it goes
+                    // public
                     $modVersion->discord_notification_sent = true;
                     $modVersion->save();
+                    $this->markBuildsSent($modVersion->visibleBuilds->modelKeys());
 
                     Log::info('Discord notification sent for mod version', [
                         'mod_id' => $modVersion->mod->id,
@@ -118,6 +129,45 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
                     Log::error('Failed to send Discord notification for mod version', [
                         'mod_id' => $modVersion->mod->id,
                         'version' => $modVersion->version,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            // Post the builds a version's embed didn't name once players can see them: added later, or hidden then
+            $builds = ModVersionBuild::query()
+                ->where('discord_notification_sent', false)
+                ->where('disabled', false)
+                ->whereHas('latestSptVersion')
+                ->whereHas('modVersion', fn (Builder $query): Builder => $query
+                    ->where('discord_notification_sent', true)
+                    ->whereNotNull('published_at')
+                    ->where('published_at', '<=', now())
+                    ->whereHas('mod', fn (Builder $modQuery): Builder => $modQuery
+                        ->where('discord_notification_sent', true)
+                        ->where('disabled', false)))
+                ->with(['latestSptVersion', 'visibleSptVersions', 'modVersion.mod.owner'])
+                ->get()
+                ->filter(fn (ModVersionBuild $build): bool => $modPolicy->view(null, $build->modVersion->mod)
+                    && $versionPolicy->view(null, $build->modVersion));
+
+            foreach ($builds as $build) {
+                try {
+                    $this->sendModVersionBuildNotification($build->modVersion->mod, $build->modVersion, $build);
+
+                    $build->discord_notification_sent = true;
+                    $build->save(['touch' => false]);
+
+                    Log::info('Discord notification sent for mod version build', [
+                        'mod_id' => $build->modVersion->mod->id,
+                        'version' => $build->modVersion->version,
+                        'build_id' => $build->id,
+                    ]);
+                } catch (Throwable $e) {
+                    Log::error('Failed to send Discord notification for mod version build', [
+                        'mod_id' => $build->modVersion->mod->id,
+                        'version' => $build->modVersion->version,
+                        'build_id' => $build->id,
                         'error' => $e->getMessage(),
                     ]);
                 }
@@ -318,8 +368,9 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
             'fields' => [],
         ];
 
-        // Get SPT versions supported by the latest version
+        // The pivot also links unreleased SPT versions, which a public post must not name
         $sptVersions = $latestVersion->sptVersions
+            ->filter(fn (SptVersion $sptVersion): bool => $sptVersion->is_published)
             ->pluck('version')
             ->unique()
             ->filter()
@@ -333,11 +384,21 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
             ];
         }
 
-        // Add download size if available
-        if ($latestVersion->formatted_file_size !== null) {
+        $builds = ModVersionBuild::newestSptFirst($latestVersion->visibleBuilds);
+        $downloadSize = $builds->first()?->formatted_file_size ?? $latestVersion->formatted_file_size;
+
+        if ($builds->count() > 1) {
+            $embed['fields'][] = [
+                'name' => 'Builds',
+                'value' => $builds
+                    ->map(fn (ModVersionBuild $build): string => $build->formatted_file_size ? $build->label().' ('.$build->formatted_file_size.')' : $build->label())
+                    ->implode("\n"),
+                'inline' => true,
+            ];
+        } elseif ($downloadSize !== null) {
             $embed['fields'][] = [
                 'name' => 'Download Size',
-                'value' => $latestVersion->formatted_file_size,
+                'value' => $downloadSize,
                 'inline' => true,
             ];
         }
@@ -360,6 +421,67 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
         DiscordAlert::to('mods')
             ->withUsername('ForgeBot')
             ->message($message, [$embed]);
+    }
+
+    /**
+     * Send Discord notification for a build added to an already posted version
+     */
+    private function sendModVersionBuildNotification(Mod $mod, ModVersion $version, ModVersionBuild $build): void
+    {
+        $embed = [
+            'title' => sprintf('%s %s: now available for %s', $mod->name, $version->version, $build->label()),
+            'url' => route('mod.show', ['modId' => $mod->id, 'slug' => $mod->slug]),
+            'color' => '#0090A3',
+            'fields' => [
+                [
+                    'name' => 'SPT Version',
+                    'value' => $build->rangeLabel(),
+                    'inline' => true,
+                ],
+            ],
+        ];
+
+        if ($build->formatted_file_size !== null) {
+            $embed['fields'][] = [
+                'name' => 'Download Size',
+                'value' => $build->formatted_file_size,
+                'inline' => true,
+            ];
+        }
+
+        if ($mod->owner !== null) {
+            $embed['fields'][] = [
+                'name' => 'Author',
+                'value' => $mod->owner->name,
+                'inline' => true,
+            ];
+        }
+
+        if (! empty($mod->thumbnail_url)) {
+            $embed['thumbnail'] = ['url' => $mod->thumbnail_url];
+        }
+
+        Log::info('Sending mod version build Discord embed', [
+            'mod_id' => $mod->id,
+            'version' => $version->version,
+            'build_id' => $build->id,
+            'embed' => $embed,
+        ]);
+
+        DiscordAlert::to('mods')
+            ->withUsername('ForgeBot')
+            ->message('A mod has been updated on the Forge!', [$embed]);
+    }
+
+    /**
+     * @param  array<int, int>  $buildIds
+     */
+    private function markBuildsSent(array $buildIds): void
+    {
+        ModVersionBuild::query()
+            ->whereKey($buildIds)
+            ->toBase()
+            ->update(['discord_notification_sent' => true]);
     }
 
     /**

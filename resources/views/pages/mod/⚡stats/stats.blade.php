@@ -8,6 +8,13 @@
         'v5' => ['text' => 'text-stats-version-5', 'bg' => 'bg-stats-version-5'],
         'older' => ['text' => 'text-stats-older', 'bg' => 'bg-stats-older'],
     ];
+    $sptLineColors = [
+        'spt5' => ['text' => 'text-stats-spt-5', 'bg' => 'bg-stats-spt-5'],
+        'spt4' => ['text' => 'text-stats-spt-4', 'bg' => 'bg-stats-spt-4'],
+        'spt3' => ['text' => 'text-stats-spt-3', 'bg' => 'bg-stats-spt-3'],
+        'legacy' => ['text' => 'text-stats-spt-legacy', 'bg' => 'bg-stats-spt-legacy'],
+    ];
+    $olderLine = ['text' => 'text-stats-older', 'bg' => 'bg-stats-older'];
     $engagementSeries = [
         'reactions' => ['label' => __('Reactions'), 'text' => 'text-stats-reactions', 'bg' => 'bg-stats-reactions'],
         'comments' => ['label' => __('Comments'), 'text' => 'text-stats-comments', 'bg' => 'bg-stats-comments'],
@@ -30,7 +37,7 @@
 
 <x-slot:header>
     <h2 class="text-xl font-semibold leading-tight text-gray-100">
-        {{ __('Stats') }} ·
+        {{ __('Stats') }} for
         <a
             href="{{ $this->mod->detail_url }}"
             class="hover:underline"
@@ -111,6 +118,71 @@
                 :rows="$report['versions']['rows']"
                 :columns="['label' => __('Period')] + $report['versions']['labels']"
             />
+        @endif
+    </section>
+
+    <section class="rounded-lg bg-gray-900 p-4 shadow-xl">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <flux:heading>{{ __('Downloads per SPT version') }}</flux:heading>
+            <div class="flex flex-wrap gap-4">
+                @foreach ($report['spt_lines']['labels'] as $field => $label)
+                    <flux:chart.legend :label="__($label)">
+                        <flux:chart.legend.indicator :class="($sptLineColors[$field] ?? $olderLine)['bg']" />
+                    </flux:chart.legend>
+                @endforeach
+            </div>
+        </div>
+
+        @if ($report['spt_lines']['labels'] === [])
+            <flux:text>{{ __('No downloads in this period.') }}</flux:text>
+        @else
+            <flux:chart
+                :value="$report['spt_lines']['rows']"
+                class="aspect-[2/1] sm:aspect-[3/1]"
+            >
+                <flux:chart.svg>
+                    <flux:chart.stack>
+                        @foreach (array_keys($report['spt_lines']['labels']) as $field)
+                            <flux:chart.bar
+                                :field="$field"
+                                :class="($sptLineColors[$field] ?? $olderLine)['text']"
+                                radius="4"
+                            />
+                        @endforeach
+                    </flux:chart.stack>
+                    <flux:chart.axis
+                        axis="x"
+                        field="date"
+                        :format="['month' => 'short', 'day' => 'numeric']"
+                    >
+                        <flux:chart.axis.tick />
+                    </flux:chart.axis>
+                    <flux:chart.axis axis="y">
+                        <flux:chart.axis.grid />
+                        <flux:chart.axis.tick />
+                    </flux:chart.axis>
+                </flux:chart.svg>
+                <flux:chart.tooltip>
+                    <flux:chart.tooltip.heading field="label" />
+                    @foreach ($report['spt_lines']['labels'] as $field => $label)
+                        <flux:chart.tooltip.value
+                            :field="$field"
+                            :label="__($label)"
+                        />
+                    @endforeach
+                </flux:chart.tooltip>
+            </flux:chart>
+
+            <x-mod-stats.data-table
+                :caption="__('Downloads per SPT version')"
+                :rows="$report['spt_lines']['rows']"
+                :columns="['label' => __('Period')] + $report['spt_lines']['labels']"
+            />
+
+            <flux:text
+                size="sm"
+                class="mt-2"
+            >{{ __('A build counts toward the newest SPT major version it covers.') }}</flux:text>
         @endif
     </section>
 

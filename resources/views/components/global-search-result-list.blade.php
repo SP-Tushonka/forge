@@ -14,7 +14,7 @@
             <span class="text-xs text-gray-400">
                 By {{ $result['owner_name'] }}
                 @if (($result['item_count'] ?? 0) > 0)
-                    &middot; {{ $result['item_count'] }} {{ Str::plural('mod', $result['item_count']) }}
+                    with {{ $result['item_count'] }} {{ Str::plural('mod', $result['item_count']) }}
                 @endif
             </span>
         @endif

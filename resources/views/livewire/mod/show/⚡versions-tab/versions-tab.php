@@ -9,10 +9,13 @@ use App\Models\ModVersion;
 use App\Traits\Livewire\AuthorizesModTab;
 use App\Traits\Livewire\ModeratesModVersion;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Lazy;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -63,7 +66,11 @@ new #[Lazy] class extends Component
 
         return $this->mod
             ->versions()
-            ->with(['latestSptVersion', 'sptVersions', 'latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestDependenciesResolved.mod.owner.role'])
+            ->with([
+                'builds' => fn (HasMany $query) => $query->chaperone('modVersion')->with(['latestSptVersion', 'visibleSptVersions', 'virusTotalLinks']),
+                'latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id',
+                'latestDependenciesResolved.mod.owner.role',
+            ])
             // Each card's permission checks read the team's boxes, for signed-in viewers only.
             ->when($user !== null, fn (Builder $query): Builder => $query->with('mod.memberships.grants'))
             ->unless($user?->can('viewAny', [ModVersion::class, $this->mod]), function (Builder $query): void {
@@ -88,6 +95,22 @@ new #[Lazy] class extends Component
             ])
             ->paginate(perPage: 6, pageName: 'versionPage')
             ->fragment('versions');
+    }
+
+    /**
+     * Rebuild the cards after a build was added, edited, removed, enabled or disabled. The row menus cache permissions
+     * per build, so the surviving builds' entries go too: removing a build can make another one the last.
+     */
+    #[On('mod-builds-updated')]
+    public function refreshVersions(): void
+    {
+        unset($this->versions);
+
+        foreach ($this->versions as $version) {
+            foreach ($version->builds as $build) {
+                Cache::forget(sprintf('mod_version_build.%d.permissions.%s', $build->id, (string) auth()->id()));
+            }
+        }
     }
 
     /**

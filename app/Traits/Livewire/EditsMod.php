@@ -9,6 +9,9 @@ use App\Enums\VersionChange;
 use App\Enums\VersionTagColor;
 use App\Jobs\GenerateThumbnailVariants;
 use App\Models\Mod;
+use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
+use App\Models\Scopes\PublishedScope;
 use App\Models\SourceCodeLink;
 use App\Models\SptVersion;
 use App\Services\ThumbnailService;
@@ -218,17 +221,19 @@ trait EditsMod
     }
 
     /**
-     * Whether any existing version targets SPT 4.0.0+, which makes the GUID required.
+     * Whether any build of any version targets SPT 4.0.0+, which makes the GUID required.
      */
     protected function guidRequiredFor(Mod $mod): bool
     {
-        foreach ($mod->versions as $version) {
-            if ($this->constraintSatisfiesSpt4OrAbove($version->spt_version_constraint)) {
-                return true;
-            }
-        }
+        $constraints = ModVersionBuild::query()
+            ->whereIn('mod_version_id', ModVersion::query()
+                ->withoutGlobalScope(PublishedScope::class)
+                ->where('mod_id', $mod->id)
+                ->select('id'))
+            ->distinct()
+            ->pluck('spt_version_constraint');
 
-        return false;
+        return $constraints->contains(fn (string $constraint): bool => $this->constraintSatisfiesSpt4OrAbove($constraint));
     }
 
     /**

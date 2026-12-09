@@ -31,7 +31,7 @@ it('detects change when version has never been verified', function (): void {
         'last_verified_at' => null,
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->changed)->toBeTrue()
         ->and($result->unreachable)->toBeFalse()
@@ -52,7 +52,7 @@ it('detects change when etag differs', function (): void {
         'last_verified_at' => now(),
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->changed)->toBeTrue();
 });
@@ -74,7 +74,7 @@ it('detects no change when fingerprints match', function (): void {
         'last_verified_at' => now(),
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->changed)->toBeFalse();
 });
@@ -88,7 +88,7 @@ it('marks as unreachable when request fails', function (): void {
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->unreachable)->toBeTrue()
         ->and($result->changed)->toBeFalse();
@@ -103,7 +103,7 @@ it('marks as unreachable when connection fails', function (): void {
         'link' => 'https://93.184.215.14/mod.zip',
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->unreachable)->toBeTrue();
 });
@@ -119,7 +119,7 @@ it('sends the verifier user agent on the change detection request', function ():
         'link' => 'https://example.com/mod.zip',
     ]);
 
-    $this->service->check($modVersion);
+    $this->service->check($modVersion->builds()->first());
 
     Http::assertSent(fn ($request): bool => $request->hasHeader('User-Agent', 'ForgeVerifier/9.9 (+https://example.test)'));
 });
@@ -129,7 +129,7 @@ it('returns unreachable for empty link', function (): void {
         'link' => '',
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->unreachable)->toBeTrue()
         ->and($result->changed)->toBeFalse();
@@ -140,7 +140,7 @@ it('never requests a link that resolves to an internal address', function (strin
 
     $modVersion = ModVersion::factory()->for($this->mod)->create(['link' => $link]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->unreachable)->toBeTrue()
         ->and($result->changed)->toBeFalse();
@@ -160,7 +160,7 @@ it('never requests a link targeting a non-web port', function (): void {
         'link' => 'http://15.235.87.67:6379/mod.zip',
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->unreachable)->toBeTrue();
 
@@ -174,7 +174,7 @@ it('never requests a link with a non-http scheme', function (): void {
         'link' => 'file:///etc/passwd',
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->unreachable)->toBeTrue();
 
@@ -192,7 +192,7 @@ it('never requests a hostname that resolves to an internal address', function ()
         'link' => 'https://rebind.example.com/mod.zip',
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->unreachable)->toBeTrue();
 
@@ -210,7 +210,7 @@ it('never requests a hostname where only one of several addresses is internal', 
         'link' => 'https://mixed.example.com/mod.zip',
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->unreachable)->toBeTrue();
 
@@ -228,7 +228,7 @@ it('marks as unreachable when the hostname does not resolve', function (): void 
         'link' => 'https://dead.example.com/mod.zip',
     ]);
 
-    $result = $this->service->check($modVersion);
+    $result = $this->service->check($modVersion->builds()->first());
 
     expect($result->unreachable)->toBeTrue();
 
