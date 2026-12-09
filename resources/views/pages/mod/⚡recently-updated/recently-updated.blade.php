@@ -159,7 +159,7 @@
                     <div wire:key="mod-recently-updated-{{ $mod->id }}">
                         <x-mod.card
                             :mod="$mod"
-                            :version="$mod->latestVersion"
+                            :version="$mod->latestUpdatedVersion"
                             :reaction-counts="$this->reactionSummary->countsFor($mod->id)"
                             :reaction-whitelist="$this->reactionWhitelist"
                         />

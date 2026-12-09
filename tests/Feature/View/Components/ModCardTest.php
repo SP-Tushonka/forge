@@ -7,15 +7,21 @@ use App\Models\ModUserDownload;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 
 /**
+ * @param  array<string, mixed>  $versionAttributes
  * @return array{Mod, ModVersion}
  */
-function cardFixtureAtVersion(string $versionString): array
+function cardFixtureAtVersion(string $versionString, array $versionAttributes = []): array
 {
     SptVersion::factory()->create(['version' => '3.11.4']);
     $mod = Mod::factory()->create(['name' => 'Card Fixture']);
-    $version = ModVersion::factory()->recycle($mod)->create(['version' => $versionString, 'spt_version_constraint' => '3.11.4']);
+    $version = ModVersion::factory()->recycle($mod)->create([
+        'version' => $versionString,
+        'spt_version_constraint' => '3.11.4',
+        ...$versionAttributes,
+    ]);
 
     return [$mod->refresh(), $version];
 }
@@ -82,5 +88,53 @@ describe('Mod Card last download pill', function (): void {
         $this->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod, 'version' => $version])
             ->assertDontSee('Downloaded')
             ->assertDontSee('Update available');
+    });
+});
+
+describe('Mod Card updated date', function (): void {
+    it('shows when the version was uploaded, rounded', function (int $daysAgo, string $text): void {
+        [$mod, $version] = cardFixtureAtVersion('2.0.0', ['created_at' => now()->subDays($daysAgo)]);
+
+        $this->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod, 'version' => $version])
+            ->assertSee($text);
+    })->with([
+        [13, 'Updated 2 weeks ago'],
+        [200, 'Updated 7 months ago'],
+        [700, 'Updated 2 years ago'],
+    ]);
+
+    it('keeps the date beside endorsement and favourites counts', function (): void {
+        [$mod, $version] = cardFixtureAtVersion('2.0.0', ['created_at' => now()->subDays(200)]);
+
+        $this->blade(
+            '<x-mod.card :mod="$mod" :version="$version" :endorsements-count="5" :favourites-count="3" />',
+            ['mod' => $mod, 'version' => $version],
+        )->assertSee('Updated 7 months ago');
+    });
+
+    it('puts the full upload time in the viewer timezone in the popup', function (): void {
+        [$mod, $version] = cardFixtureAtVersion('2.0.0', ['created_at' => Carbon::parse('2026-06-15 12:30:00', 'UTC')]);
+
+        $this->actingAs(User::factory()->create(['timezone' => 'Europe/Madrid']))
+            ->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod, 'version' => $version])
+            ->assertSee('Version 2.0.0 uploaded')
+            ->assertSee('Monday, June 15, 2026 at 2:30 PM CEST');
+    });
+
+    it('shows guests the popup time in the app timezone', function (): void {
+        [$mod, $version] = cardFixtureAtVersion('2.0.0', ['created_at' => Carbon::parse('2026-06-15 12:30:00', 'UTC')]);
+
+        $this->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod, 'version' => $version])
+            ->assertSee('Monday, June 15, 2026 at 12:30 PM UTC');
+    });
+
+    it('omits the date when the version has no upload time', function (): void {
+        [$mod, $version] = cardFixtureAtVersion('2.0.0');
+        ModVersion::query()->whereKey($version->id)->update(['created_at' => null]);
+        $version->refresh();
+
+        $this->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod, 'version' => $version])
+            ->assertSee('Card Fixture')
+            ->assertDontSee('Updated');
     });
 });
