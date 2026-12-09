@@ -10,6 +10,7 @@ use App\Models\SptVersion;
 use App\Support\VersionMatcher;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
 final readonly class NoBuildOverlap implements ValidationRule
@@ -28,7 +29,7 @@ final readonly class NoBuildOverlap implements ValidationRule
         }
 
         $others = $this->modVersion->builds()
-            ->when($this->ignoreBuildId !== null, fn ($query) => $query->whereKeyNot($this->ignoreBuildId))
+            ->when($this->ignoreBuildId !== null, fn (Builder $query): Builder => $query->whereKeyNot($this->ignoreBuildId))
             ->with(['sptVersions', 'visibleSptVersions', 'latestSptVersion'])
             ->get();
 
