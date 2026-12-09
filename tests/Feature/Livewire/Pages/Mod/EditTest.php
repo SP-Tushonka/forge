@@ -8,9 +8,11 @@ use App\Models\License;
 use App\Models\Mod;
 use App\Models\ModCategory;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -568,6 +570,29 @@ describe('GUID Requirements for Mod Editing', function (): void {
 
         Livewire::test('pages::mod.edit', ['modId' => $mod->id])
             ->set('guid', '') // Try to save with empty GUID
+            ->call('save')
+            ->assertHasErrors(['guid' => 'required']);
+    });
+
+    it('requires a GUID on the mod edit form when any build reaches SPT 4.0', function (): void {
+        $this->actingAs($this->user);
+
+        $mod = Mod::factory()->create([
+            'owner_id' => $this->user->id,
+            'guid' => '',
+            'license_id' => $this->license->id,
+            'category_id' => $this->category->id,
+        ]);
+
+        $version = ModVersion::factory()->create([
+            'mod_id' => $mod->id,
+            'spt_version_constraint' => '~3.9.0',
+        ]);
+        ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '>=4.0.0']);
+        DB::table('mod_versions')->where('id', $version->id)->update(['spt_version_constraint' => '~3.9.0']);
+
+        Livewire::test('pages::mod.edit', ['modId' => $mod->id])
+            ->set('guid', '')
             ->call('save')
             ->assertHasErrors(['guid' => 'required']);
     });

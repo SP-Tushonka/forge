@@ -186,7 +186,7 @@ new #[Layout('layouts::base')] #[Title('Alt Watch - The Forge')] class extends C
             $parts[] = 'Widely shared: expect noise';
         }
 
-        return implode(' · ', $parts);
+        return implode('. ', $parts);
     }
 
     /**

@@ -127,7 +127,7 @@ new class extends Component
                 'license:id,name',
                 'category:id,title',
                 'sourceCodeLinks',
-                'versions',
+                'versions.builds:id,mod_version_id,spt_version_constraint',
             ])
             ->withCount('versions')
             ->find($this->modId);

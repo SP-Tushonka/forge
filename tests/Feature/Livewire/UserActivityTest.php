@@ -7,6 +7,7 @@ use App\Enums\TrackingEventType;
 use App\Models\Comment;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Models\UserRole;
@@ -902,6 +903,47 @@ describe('UserActivity Component', function (): void {
 
             // Should not throw an error accessing event_context
             expect($recentActivity->first()->event_context)->not->toBeNull();
+        });
+
+        it('hides build events of an unpublished mod from other viewers', function (): void {
+            $modOwner = User::factory()->create();
+            $mod = Mod::factory()->create(['published_at' => null, 'owner_id' => $modOwner->id]);
+            $build = ModVersion::factory()->create(['mod_id' => $mod->id, 'published_at' => now()])->builds()->sole();
+
+            TrackingEvent::factory()->create([
+                'visitor_id' => $modOwner->id,
+                'visitable_type' => ModVersionBuild::class,
+                'visitable_id' => $build->id,
+                'event_name' => TrackingEventType::BUILD_DELETE->value,
+            ]);
+
+            expect(Livewire::actingAs(User::factory()->create())
+                ->test('user-activity', ['user' => $modOwner])
+                ->get('recentActivity'))->toBeEmpty()
+                ->and(Livewire::actingAs($modOwner)
+                    ->test('user-activity', ['user' => $modOwner])
+                    ->get('recentActivity'))->toHaveCount(1);
+        });
+
+        it('renders several build events of a published mod', function (): void {
+            $modOwner = User::factory()->create();
+            $mod = Mod::factory()->create(['published_at' => now()->subDay(), 'owner_id' => $modOwner->id]);
+            $version = ModVersion::factory()->create(['mod_id' => $mod->id, 'published_at' => now()]);
+            $builds = [$version->builds()->sole(), ModVersionBuild::factory()->for($version, 'modVersion')->create()];
+
+            foreach ($builds as $build) {
+                TrackingEvent::factory()->create([
+                    'visitor_id' => $modOwner->id,
+                    'visitable_type' => ModVersionBuild::class,
+                    'visitable_id' => $build->id,
+                    'event_name' => TrackingEventType::BUILD_DISABLE->value,
+                ]);
+            }
+
+            // Build events are private, so only the owner (or staff) sees them rendered.
+            expect(Livewire::actingAs($modOwner)
+                ->test('user-activity', ['user' => $modOwner])
+                ->get('recentActivity'))->toHaveCount(2);
         });
 
         it('hides unpublished mod activities from non-owners', function (): void {

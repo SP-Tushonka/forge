@@ -6,6 +6,7 @@ use App\Enums\ModIssueStatus;
 use App\Models\Mod;
 use App\Models\ModCountryDailyDownload;
 use App\Models\ModIssue;
+use App\Models\ModSptLineDailyDownload;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Queue;
@@ -87,6 +88,15 @@ it('renders the range controls inside the component so they bind', function (): 
 it('explains the flat start of the chart before collection began', function (): void {
     $this->actingAs($this->owner)->get($this->url)
         ->assertSee('Days before that show as 0 because nothing was collected yet');
+});
+
+it('renders the Downloads per SPT version chart', function (): void {
+    ModSptLineDailyDownload::query()->forceCreate(['mod_id' => $this->mod->id, 'date' => '2026-09-17', 'spt_line' => 4, 'downloads' => 7]);
+
+    $this->actingAs($this->owner)->get($this->url)
+        ->assertSee('Downloads per SPT version')
+        ->assertSee('SPT 4.x')
+        ->assertSee('A build counts toward the newest SPT major version it covers.');
 });
 
 it('shows an empty state when there are no downloads', function (): void {

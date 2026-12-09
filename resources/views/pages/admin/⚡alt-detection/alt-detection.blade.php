@@ -82,7 +82,7 @@
                                         <div class="truncate text-sm font-medium text-gray-100">
                                             {{ $user->name }}</div>
                                         <div class="truncate text-xs text-gray-400">
-                                            {{ $user->email }} · ID {{ $user->id }}</div>
+                                            {{ $user->email }}, ID {{ $user->id }}</div>
                                     </div>
                                 </button>
                             @empty
@@ -109,7 +109,7 @@
                                     target="_blank"
                                     class="text-base font-semibold text-gray-100 underline hover:text-gray-300"
                                 >{{ $this->suspect?->name }}</a>
-                                <div class="text-xs text-gray-400">{{ $this->suspect?->email }} · ID
+                                <div class="text-xs text-gray-400">{{ $this->suspect?->email }}, ID
                                     {{ $this->suspectId }}</div>
                             </div>
                         </div>
@@ -197,7 +197,7 @@
                                                 <div class="truncate text-sm font-medium text-gray-100">
                                                     {{ $candidate->name }}</div>
                                                 <div class="truncate text-xs text-gray-400">
-                                                    Deleted account · ID {{ $candidate->userId }}</div>
+                                                    Deleted account, ID {{ $candidate->userId }}</div>
                                             @else
                                                 <a
                                                     href="{{ $candidate->profileUrl }}"
@@ -205,7 +205,7 @@
                                                     class="text-sm font-medium text-gray-100 underline hover:text-gray-300"
                                                 >{{ $candidate->name }}</a>
                                                 <div class="truncate text-xs text-gray-400">
-                                                    {{ $candidate->email }} · ID {{ $candidate->userId }}</div>
+                                                    {{ $candidate->email }}, ID {{ $candidate->userId }}</div>
                                             @endif
                                         </div>
                                     </div>

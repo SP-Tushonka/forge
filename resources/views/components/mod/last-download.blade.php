@@ -6,9 +6,12 @@
             <flux:icon.arrow-path class="mt-0.5 size-4 shrink-0" />
             <div>
                 <p class="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-semibold">
-                    {{ __('Update available') }}
+                    <span>
+                        {{ $latestVersion
+                            ? __('Update available: v:version', ['version' => $latestVersion->version])
+                            : __('Update available') }}
+                    </span>
                     @if ($latestVersion)
-                        &middot; v{{ $latestVersion->version }}
                         @if ($latestVersion->latestSptVersion)
                             <span
                                 class="badge-version {{ $latestVersion->latestSptVersion->color_class }} inline-flex items-center text-nowrap rounded px-1.5 py-px text-xs font-medium"
@@ -19,7 +22,7 @@
                     @endif
                 </p>
                 <p class="text-xs text-cyan-200/70">
-                    {{ __('You have v:version', ['version' => $download->version]) }} &middot;
+                    {{ __('You have v:version', ['version' => $download->version]) }},
                     {{ __('downloaded') }} {{ $download->downloaded_at->dynamicFormat() }}
                 </p>
             </div>
@@ -28,7 +31,7 @@
         <p class="flex items-center gap-1.5 px-1 text-sm text-gray-400">
             <flux:icon.check-circle class="size-4 shrink-0 text-emerald-400" />
             <span>
-                {{ __('You downloaded v:version', ['version' => $download->version]) }} &middot;
+                {{ __('You downloaded v:version', ['version' => $download->version]) }},
                 {{ $download->downloaded_at->dynamicFormat() }}
             </span>
         </p>

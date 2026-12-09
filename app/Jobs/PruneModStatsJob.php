@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Models\ModCountryDailyDownload;
 use App\Models\ModDailyStat;
+use App\Models\ModSptLineDailyDownload;
 use App\Models\ModVersionDailyDownload;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -34,7 +35,7 @@ final class PruneModStatsJob implements ShouldBeUnique, ShouldQueue
         $cutoff = CarbonImmutable::now('UTC')->startOfDay()->subDays(self::RETENTION_DAYS)->toDateString();
 
         /** @var list<class-string<Model>> $models */
-        $models = [ModDailyStat::class, ModVersionDailyDownload::class, ModCountryDailyDownload::class];
+        $models = [ModDailyStat::class, ModVersionDailyDownload::class, ModCountryDailyDownload::class, ModSptLineDailyDownload::class];
 
         foreach ($models as $model) {
             do {

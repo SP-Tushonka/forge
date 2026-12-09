@@ -9,6 +9,7 @@ use App\Facades\Track;
 use App\Models\Mod;
 use App\Models\ModIssue;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Services\License\CustomLicenseVerificationService;
 use App\Support\IgnoredContent;
 use App\Support\LastDownloads;
@@ -19,6 +20,8 @@ use App\Traits\Livewire\ModeratesAddon;
 use App\Traits\Livewire\ModeratesMod;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -297,6 +300,18 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
+     * The display version's builds a player can download, newest SPT first.
+     *
+     * @return Collection<int, ModVersionBuild>
+     */
+    public function displayBuilds(): Collection
+    {
+        $builds = $this->getDisplayVersion()?->builds ?? new Collection;
+
+        return ModVersionBuild::newestSptFirst($builds->filter(fn (ModVersionBuild $build): bool => $build->isVisible()));
+    }
+
+    /**
      * Get view data.
      *
      * @return array<string, mixed>
@@ -310,6 +325,7 @@ new #[Layout('layouts::base')] class extends Component
         return [
             'mod' => $this->mod,
             'displayVersion' => $displayVersion,
+            'displayBuilds' => $this->displayBuilds(),
             'lastDownload' => $lastDownload,
             'updateAvailable' => LastDownloads::updateAvailable($lastDownload, $displayVersion),
             'shouldShowWarnings' => $this->shouldShowWarnings(),
@@ -441,8 +457,10 @@ new #[Layout('layouts::base')] class extends Component
      */
     protected function getMod(int $modId): Mod
     {
+        $builds = fn (HasMany $query) => $query->chaperone('modVersion')->with(['latestSptVersion', 'visibleSptVersions', 'virusTotalLinks']);
+
         return Mod::query()
-            ->with(['sourceCodeLinks', 'category', 'owner', 'collaborators', 'memberships.grants', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestLegacyVersion'])
+            ->with(['sourceCodeLinks', 'category', 'owner', 'collaborators', 'memberships.grants', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestVersion.builds' => $builds, 'latestLegacyVersion.builds' => $builds])
             ->findOrFail($modId);
     }
 

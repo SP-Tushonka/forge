@@ -18,7 +18,8 @@ final class VerificationResultObserver
             $verificationResult->id,
             $verificationResult->verifiable_id,
             $verificationResult->verifiable_type,
-            $verificationResult->status->value
+            $verificationResult->status->value,
+            $verificationResult->mod_version_build_id,
         ));
     }
 
@@ -31,7 +32,8 @@ final class VerificationResultObserver
             $verificationResult->id,
             $verificationResult->verifiable_id,
             $verificationResult->verifiable_type,
-            null
+            null,
+            $verificationResult->mod_version_build_id,
         ));
     }
 }

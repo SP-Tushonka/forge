@@ -102,14 +102,14 @@ it('staff messages are labelled with their author', function (): void {
         ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
         ->assertSee('Mod disabled:')
         ->assertSee('We are looking into it.')
-        ->assertSee('Moderator · Alex Author')
-        ->assertDontSee('Moderator · former staff');
+        ->assertSee('Moderator (Alex Author)')
+        ->assertDontSee('Moderator (former staff)');
 
     $author->delete();
 
     Livewire::actingAs($viewer)
         ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
-        ->assertSee('Moderator · former staff')
+        ->assertSee('Moderator (former staff)')
         ->assertDontSee('Alex Author');
 });
 

@@ -60,8 +60,7 @@
                                 @if ($chat->lastMessage)
                                     <div class="truncate text-xs text-gray-400">
                                         @if ($chat->lastMessage->user_id === $this->moderatorId)
-                                            {{ __('Moderator') }} ·
-                                            {{ $chat->lastMessage->author?->name ?? __('former staff') }}:
+                                            {{ __('Moderator') }} ({{ $chat->lastMessage->author?->name ?? __('former staff') }}):
                                         @endif
                                         {{ Str::limit($chat->lastMessage->content, 50) }}
                                     </div>
@@ -139,7 +138,7 @@
                                     class="flex flex-col items-end"
                                 >
                                     <div class="mb-1 px-2 text-xs text-gray-400">
-                                        {{ __('Moderator') }} · {{ $message->author?->name ?? __('former staff') }}
+                                        {{ __('Moderator') }} ({{ $message->author?->name ?? __('former staff') }})
                                     </div>
                                     @if ($message->tracking_event_id)
                                         <div

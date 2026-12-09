@@ -8,6 +8,7 @@ use App\Enums\VerificationStatus;
 use App\Enums\VerificationTrigger;
 use App\Models\AddonVersion;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\VerificationResult;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -31,10 +32,30 @@ final class VerificationResultFactory extends Factory
 
                 return $modelClass::factory();
             },
+            'mod_version_build_id' => fn (array $attributes): ?int => $attributes['verifiable_type'] === ModVersion::class
+                ? ModVersionBuild::query()
+                    ->where('mod_version_id', $attributes['verifiable_id'])
+                    ->where('disabled', false)
+                    ->orderBy('id')
+                    ->value('id')
+                : null,
             'status' => VerificationStatus::Pending,
             'trigger' => VerificationTrigger::Manual,
             'download_url' => $this->faker->url().'/'.$this->faker->slug().'.zip',
         ];
+    }
+
+    /**
+     * Configure the factory for a specific build of a ModVersion.
+     */
+    public function forBuild(ModVersionBuild $build): static
+    {
+        return $this->state([
+            'verifiable_type' => ModVersion::class,
+            'verifiable_id' => $build->mod_version_id,
+            'mod_version_build_id' => $build->id,
+            'download_url' => $build->link,
+        ]);
     }
 
     /**

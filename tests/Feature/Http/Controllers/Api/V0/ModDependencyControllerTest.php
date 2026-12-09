@@ -6,6 +6,7 @@ use App\Models\Dependency;
 use App\Models\DependencyResolved;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 
@@ -320,6 +321,33 @@ describe('resolve', function (): void {
                 ->toBe(['id', 'guid', 'name', 'slug', 'latest_compatible_version', 'conflict', 'dependencies'])
                 ->and(array_keys($group[0]['latest_compatible_version']))
                 ->toBe(['id', 'version', 'link', 'content_length', 'fika_compatibility']);
+        });
+
+        it('returns the matching build in the dependency tree', function (): void {
+            $mainMod = Mod::factory()->create(['guid' => 'com.example.mainmod']);
+            $mainModVersion = createSyncedModVersion($mainMod, '1.0.0', $this->sptVersion);
+
+            SptVersion::factory()->create(['version' => '4.0.1', 'publish_date' => now()->subDay()]);
+
+            $dependencyMod = Mod::factory()->create(['guid' => 'com.example.dependency']);
+            $dependencyModVersion = createSyncedModVersion($dependencyMod, '2.0.0', $this->sptVersion);
+            $dependencyModVersion->builds()->firstOrFail()->update(['spt_version_constraint' => '~4.0.0']);
+
+            $matchingBuild = ModVersionBuild::factory()->for($dependencyModVersion, 'modVersion')->create([
+                'spt_version_constraint' => '~3.9.0',
+                'content_length' => 3900,
+            ]);
+
+            createResolvedDependency($mainModVersion, $dependencyMod, '^2.0.0', $dependencyModVersion);
+
+            $response = $this->getJson('/api/v0/mods/dependencies?mods=com.example.mainmod:1.0.0&spt_version=3.9.0');
+
+            $response->assertSuccessful();
+
+            $latest = $response->json('data')['com.example.mainmod:1.0.0'][0]['latest_compatible_version'];
+
+            expect($latest['link'])->toBe(route('mod.version.build.download', [$dependencyMod->id, $dependencyMod->slug, '2.0.0', $matchingBuild->id]))
+                ->and($latest['content_length'])->toBe(3900);
         });
 
         it('resolves dependencies for a single mod version queried by id', function (): void {

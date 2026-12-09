@@ -225,6 +225,104 @@ describe('Mod Version Create Form', function (): void {
         });
     });
 
+    describe('First Build', function (): void {
+        it('creates the version with its first build, SPT links and VirusTotal links', function (): void {
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            SptVersion::factory()->create(['version' => '3.11.0']);
+            SptVersion::factory()->create(['version' => '3.11.1']);
+            SptVersion::factory()->create(['version' => '3.10.0']);
+
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+
+            Livewire::test('pages::mod-version.create', ['mod' => $mod])
+                ->set('honeypotData.nameFieldName', 'name')
+                ->set('honeypotData.validFromFieldName', 'valid_from')
+                ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
+                ->set('version', '1.0.0')
+                ->set('description', 'First release')
+                ->set('link', 'https://example.com/download.zip')
+                ->set('sptVersionConstraint', '~3.11.0')
+                ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/one')
+                ->call('addVirusTotalLink')
+                ->set('virusTotalLinks.1.url', 'https://www.virustotal.com/gui/file/two')
+                ->set('virusTotalLinks.1.label', 'Second')
+                ->call('save')
+                ->assertHasNoErrors()
+                ->assertRedirect();
+
+            $modVersion = ModVersion::query()->where('mod_id', $mod->id)->sole();
+
+            expect($modVersion->builds)->toHaveCount(1);
+
+            $build = $modVersion->builds->first();
+
+            expect($build->link)->toBe('https://example.com/download.zip')
+                ->and($build->spt_version_constraint)->toBe('~3.11.0')
+                ->and($build->content_length)->toBe(2097152);
+
+            $buildSptIds = $build->sptVersions()->pluck('spt_versions.id')->sort()->values()->all();
+
+            expect($buildSptIds)->toHaveCount(2)
+                ->and($modVersion->sptVersions()->pluck('spt_versions.id')->sort()->values()->all())->toBe($buildSptIds);
+
+            $buildLinks = $build->virusTotalLinks()->get()->map(fn ($link): array => [$link->url, $link->label])->all();
+
+            expect($buildLinks)->toHaveCount(2)
+                ->and($modVersion->virusTotalLinks()->get()->map(fn ($link): array => [$link->url, $link->label])->all())->toBe($buildLinks);
+        });
+
+        it('refuses a version number the mod already has', function (): void {
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+            ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '1.0.0']);
+
+            $component = Livewire::test('pages::mod-version.create', ['mod' => $mod])
+                ->set('honeypotData.nameFieldName', 'name')
+                ->set('honeypotData.validFromFieldName', 'valid_from')
+                ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
+                ->set('version', '1.0.0')
+                ->set('description', 'Duplicate')
+                ->set('link', 'https://example.com/download.zip')
+                ->set('sptVersionConstraint', '~3.11.0')
+                ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/test')
+                ->call('save')
+                ->assertHasErrors(['version']);
+
+            expect($component->errors()->first('version'))->toBe('Version 1.0.0 already exists on this mod. To add a download for another SPT version, use "Add Build" on that version in the Versions tab.');
+
+            $component
+                ->set('version', '1.0.0+1')
+                ->call('save')
+                ->assertHasNoErrors(['version'])
+                ->assertRedirect();
+        });
+
+        it('refuses a "v" prefixed copy of a version number the mod already has', function (): void {
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+            ModVersion::factory()->create(['mod_id' => $mod->id, 'version' => '1.0.0']);
+
+            $component = Livewire::test('pages::mod-version.create', ['mod' => $mod])
+                ->set('honeypotData.nameFieldName', 'name')
+                ->set('honeypotData.validFromFieldName', 'valid_from')
+                ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
+                ->set('version', 'v1.0.0')
+                ->set('description', 'Duplicate')
+                ->set('link', 'https://example.com/download.zip')
+                ->set('sptVersionConstraint', '~3.11.0')
+                ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/test')
+                ->call('save')
+                ->assertHasErrors(['version']);
+
+            expect($component->errors()->first('version'))->toBe('Version 1.0.0 already exists on this mod. To add a download for another SPT version, use "Add Build" on that version in the Versions tab.');
+        });
+    });
     describe('Dependency Management', function (): void {
         it('allows adding and removing dependencies dynamically', function (): void {
             // Create test user with MFA

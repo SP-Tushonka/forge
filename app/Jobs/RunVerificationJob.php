@@ -10,6 +10,7 @@ use App\Exceptions\VerificationFailedException;
 use App\Models\AddonVersion;
 use App\Models\ModVersion;
 use App\Models\VerificationResult;
+use App\Services\ModVersionBuildService;
 use App\Services\Verification\DownloadSafetyService;
 use App\Support\DataTransferObjects\VerificationCheck;
 use App\Support\VersionMatcher;
@@ -104,10 +105,14 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * The unique ID for preventing duplicate jobs per verifiable entity.
+     * The unique ID for preventing duplicate jobs per build, or per verifiable entity for runs without a build.
      */
     public function uniqueId(): string
     {
+        if ($this->verificationResult->mod_version_build_id !== null) {
+            return 'build:'.$this->verificationResult->mod_version_build_id;
+        }
+
         return $this->verificationResult->verifiable_type.':'.$this->verificationResult->verifiable_id;
     }
 
@@ -618,7 +623,8 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * The SPT minor version based on its version constraints. Passed to container for server mod location verification.
+     * The SPT minor version based on the build's range, or the version's for runs without a build. Passed to container
+     * for server mod location verification.
      */
     private function verifiableSptGeneration(): string
     {
@@ -628,8 +634,10 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
             return 'unknown';
         }
 
-        $targets40 = VersionMatcher::intersects($verifiable->spt_version_constraint, '>=4.0.0 <4.1.0');
-        $targets41 = VersionMatcher::intersects($verifiable->spt_version_constraint, '>=4.1.0');
+        $constraint = $this->verificationResult->build->spt_version_constraint ?? $verifiable->spt_version_constraint;
+
+        $targets40 = VersionMatcher::intersects($constraint, '>=4.0.0 <4.1.0');
+        $targets41 = VersionMatcher::intersects($constraint, '>=4.1.0');
 
         return match (true) {
             $targets40 && $targets41 => 'mixed',
@@ -671,16 +679,28 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * Update the denormalized verification status on the version model.
+     * Update the denormalized verification status on the build, mirroring the default build onto its version. A run
+     * without a build, started by code from before builds, writes to its version.
      */
     private function updateVersionStatus(VerificationStatus $status): void
     {
-        /** @var ModVersion|AddonVersion|null $verifiable */
-        $verifiable = $this->verificationResult->verifiable;
-        $verifiable?->updateQuietly([
+        $attributes = [
             'verification_status' => $status->value,
             'last_verified_at' => now(),
-        ]);
+        ];
+
+        $build = $this->verificationResult->build;
+
+        if ($build !== null) {
+            $build->updateQuietly($attributes);
+            resolve(ModVersionBuildService::class)->syncLegacyColumns($build->modVersion);
+
+            return;
+        }
+
+        /** @var ModVersion|AddonVersion|null $verifiable */
+        $verifiable = $this->verificationResult->verifiable;
+        $verifiable?->updateQuietly($attributes);
     }
 
     /**

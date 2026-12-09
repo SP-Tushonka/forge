@@ -182,7 +182,7 @@
                                                         <div>
                                                             <span class="text-sm font-medium text-white">
                                                                 {{ $note->kind->heading($note->user?->name ?? 'a deleted account') }}
-                                                                <span class="font-normal text-gray-500">·
+                                                                <span class="font-normal text-gray-500">
                                                                     {{ $note->created_at?->diffForHumans() }}</span>{{ $note->kind->closesReport() ? ':' : '' }}
                                                             </span>
                                                             @if ($note->body !== null)

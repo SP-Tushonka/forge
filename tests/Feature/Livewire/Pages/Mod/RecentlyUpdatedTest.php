@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -112,6 +113,28 @@ describe('filtering behavior', function (): void {
         $response->assertOk();
         $response->assertSee('New Mod');
         $response->assertDontSee('Old Mod');
+    });
+
+    it('shows a mod whose late build was released since the last visit', function (): void {
+        $user = User::factory()->create(['mods_updated_viewed_at' => now()->subHours(2)]);
+        SptVersion::factory()->create(['version' => '3.11.4']);
+        SptVersion::factory()->create(['version' => '4.0.13']);
+
+        $mod = Mod::factory()->create(['name' => 'Late Build Mod']);
+        $version = ModVersion::factory()->recycle($mod)->create([
+            'version' => '1.0.0',
+            'spt_version_constraint' => '~4.0.0',
+            'created_at' => now()->subDays(3),
+        ]);
+        ModVersionBuild::factory()->for($version, 'modVersion')->create([
+            'spt_version_constraint' => '~3.11.0',
+            'created_at' => now()->subHour(),
+        ]);
+
+        $this->actingAs($user)->get(route('mods.recently-updated'))
+            ->assertOk()
+            ->assertSee('Late Build Mod')
+            ->assertSee('Version 1.0.0 updated');
     });
 
     it('shows empty state when no mods have been updated since last visit', function (): void {

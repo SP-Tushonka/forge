@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\TrackingEventType;
+use App\Jobs\PostModerationActionToDiscord;
+use App\Models\Message;
+use App\Models\Mod;
+use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
+use App\Models\SptVersion;
+use App\Models\TrackingEvent;
+use App\Models\User;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+
+/**
+ * @return array<string, mixed>
+ */
+function buildActionParams(ModVersionBuild $build): array
+{
+    $build->loadMissing('modVersion');
+
+    return [
+        'buildId' => $build->id,
+        'versionId' => $build->mod_version_id,
+        'modId' => $build->modVersion->mod_id,
+        'buildLabel' => $build->label(),
+        'versionNumber' => $build->modVersion->version,
+        'buildDisabled' => $build->disabled,
+    ];
+}
+
+/**
+ * A published version with a 4.0 build and a second, 3.11 build.
+ *
+ * @return array{0: ModVersion, 1: ModVersionBuild, 2: ModVersionBuild}
+ */
+function versionWithTwoBuilds(?Mod $mod = null): array
+{
+    SptVersion::factory()->create(['version' => '4.0.1']);
+    SptVersion::factory()->create(['version' => '3.11.4']);
+
+    $mod ??= Mod::factory()->create(['published_at' => now()->subDay()]);
+    $version = ModVersion::factory()->create([
+        'mod_id' => $mod->id,
+        'published_at' => now()->subDay(),
+        'spt_version_constraint' => '~4.0.0',
+    ]);
+    $first = $version->builds()->sole();
+    $first->update(['spt_version_constraint' => '~4.0.0']);
+    $second = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~3.11.0']);
+
+    return [$version->refresh(), $first->refresh(), $second->refresh()];
+}
+
+it('disables a build with a required reason and logs a moderation event', function (): void {
+    Queue::fake();
+    config(['discord-alerts.webhook_urls.moderation' => 'https://discord.example/webhook']);
+    $moderator = User::factory()->moderator()->create();
+    [, , $build] = versionWithTwoBuilds();
+
+    $component = Livewire::actingAs($moderator)
+        ->test('mod.build-action', buildActionParams($build))
+        ->call('disable')
+        ->assertHasErrors(['moderationReason' => 'required']);
+
+    expect($build->fresh()->disabled)->toBeFalse();
+
+    $component->set('moderationReason', 'Malware report')
+        ->set('moderationUserMessage', 'This build is disabled while we check a report.')
+        ->call('disable')
+        ->assertHasNoErrors()
+        ->assertDispatched('mod-builds-updated');
+
+    $event = TrackingEvent::query()->where('event_name', TrackingEventType::BUILD_DISABLE->value)->sole();
+
+    expect($build->fresh()->disabled)->toBeTrue()
+        ->and($event->is_moderation_action)->toBeTrue()
+        ->and($event->reason)->toBe('Malware report')
+        ->and($event->visitable_id)->toBe($build->id);
+
+    Queue::assertPushed(PostModerationActionToDiscord::class);
+});
+
+it('enables a disabled build and logs the event', function (): void {
+    $moderator = User::factory()->moderator()->create();
+    [, , $build] = versionWithTwoBuilds();
+    $build->update(['disabled' => true]);
+
+    Livewire::actingAs($moderator)
+        ->test('mod.build-action', buildActionParams($build->refresh()))
+        ->set('moderationReason', 'Report dismissed')
+        ->set('moderationUserMessage', 'Your build is back.')
+        ->call('enable')
+        ->assertHasNoErrors();
+
+    expect($build->fresh()->disabled)->toBeFalse()
+        ->and(TrackingEvent::query()->where('event_name', TrackingEventType::BUILD_ENABLE->value)->sole()->reason)->toBe('Report dismissed');
+});
+
+it('posts the user message to Moderator Chat', function (): void {
+    $moderator = User::factory()->moderator()->create();
+    [, , $build] = versionWithTwoBuilds();
+
+    Livewire::actingAs($moderator)
+        ->test('mod.build-action', buildActionParams($build))
+        ->set('moderationReason', 'Malware report')
+        ->set('moderationUserMessage', 'This build is disabled while we check a report.')
+        ->call('disable');
+
+    $event = TrackingEvent::query()->where('event_name', TrackingEventType::BUILD_DISABLE->value)->sole();
+    $message = Message::query()->where('tracking_event_id', $event->id)->sole();
+
+    expect($message->content)->toContain('This build is disabled while we check a report.')
+        ->and($message->content)->toContain($build->modVersion->mod->name);
+});
+
+it('hides a disabled build from players everywhere', function (): void {
+    [$version, $first, $second] = versionWithTwoBuilds();
+    $threeEleven = SptVersion::query()->where('version', '3.11.4')->sole();
+
+    expect($version->sptVersions()->pluck('spt_versions.id')->all())->toContain($threeEleven->id)
+        ->and($version->visibleBuilds()->pluck('id')->all())->toContain($second->id);
+
+    $second->update(['disabled' => true]);
+
+    expect($version->sptVersions()->pluck('spt_versions.id')->all())->not->toContain($threeEleven->id)
+        ->and($version->visibleBuilds()->pluck('id')->all())->toBe([$first->id]);
+
+    $this->get($second->downloadUrl())->assertForbidden();
+    $this->get($first->downloadUrl())->assertRedirect($first->link);
+});
+
+it('hides the version once every build is disabled and restores it on enable', function (): void {
+    [$version, $first, $second] = versionWithTwoBuilds();
+    $visible = fn (): bool => ModVersion::query()->publiclyVisible()->whereKey($version->id)->exists();
+
+    expect($visible())->toBeTrue();
+
+    $first->update(['disabled' => true]);
+    $second->update(['disabled' => true]);
+
+    expect($visible())->toBeFalse();
+
+    $moderator = User::factory()->moderator()->create();
+
+    Livewire::actingAs($moderator)
+        ->test('mod.build-action', buildActionParams($second->refresh()))
+        ->set('moderationReason', 'Cleared')
+        ->set('moderationUserMessage', 'Back online.')
+        ->call('enable');
+
+    expect($visible())->toBeTrue();
+});
+
+it('lets only owners and admins remove a build and hides Remove on the last build', function (): void {
+    $owner = User::factory()->create();
+    $mod = Mod::factory()->create(['owner_id' => $owner->id, 'published_at' => now()->subDay()]);
+    [$version, $first, $second] = versionWithTwoBuilds($mod);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test('mod.build-action', buildActionParams($second))
+        ->call('remove')
+        ->assertForbidden();
+
+    Livewire::actingAs(User::factory()->moderator()->create())
+        ->test('mod.build-action', buildActionParams($second))
+        ->call('remove')
+        ->assertForbidden();
+
+    expect($second->fresh())->not->toBeNull();
+
+    Livewire::actingAs($owner)
+        ->test('mod.build-action', buildActionParams($second))
+        ->call('remove')
+        ->assertHasNoErrors()
+        ->assertDispatched('mod-builds-updated');
+
+    $event = TrackingEvent::query()->where('event_name', TrackingEventType::BUILD_DELETE->value)->sole();
+
+    expect($second->fresh())->toBeNull()
+        ->and($event->is_moderation_action)->toBeFalse();
+
+    $admin = User::factory()->admin()->create();
+    $lastBuild = Livewire::actingAs($admin)->test('mod.build-action', buildActionParams($first));
+
+    expect($lastBuild->instance()->permissions['delete'])->toBeFalse();
+
+    $lastBuild->call('remove')->assertForbidden();
+    expect($version->builds()->count())->toBe(1);
+});
+
+it('requires a reason when an admin removes a build from someone else\'s mod', function (): void {
+    [, , $build] = versionWithTwoBuilds();
+
+    Livewire::actingAs(User::factory()->admin()->create())
+        ->test('mod.build-action', buildActionParams($build))
+        ->call('remove')
+        ->assertHasErrors(['moderationReason' => 'required']);
+
+    expect($build->fresh())->not->toBeNull();
+});
+
+it('shows build events on the mod moderation history', function (): void {
+    $moderator = User::factory()->moderator()->create();
+    $owner = User::factory()->create(['name' => 'BuildOwner']);
+    $mod = Mod::factory()->create(['owner_id' => $owner->id, 'published_at' => now()->subDay()]);
+    [$version, $first, $second] = versionWithTwoBuilds($mod);
+    $first->sptVersions()->sync([SptVersion::query()->where('version', '4.0.1')->sole()->id]);
+    $second->sptVersions()->sync([SptVersion::query()->where('version', '3.11.4')->sole()->id]);
+
+    foreach ([$first, $second] as $build) {
+        TrackingEvent::factory()->moderationAction()->create([
+            'event_name' => TrackingEventType::BUILD_DISABLE->value,
+            'visitor_id' => $moderator->id,
+            'visitable_type' => $build->getMorphClass(),
+            'visitable_id' => $build->id,
+        ]);
+    }
+
+    $other = ModVersionBuild::factory()->create();
+    TrackingEvent::factory()->moderationAction()->create([
+        'event_name' => TrackingEventType::BUILD_DISABLE->value,
+        'visitor_id' => $moderator->id,
+        'visitable_type' => $other->getMorphClass(),
+        'visitable_id' => $other->id,
+    ]);
+
+    $this->actingAs($moderator);
+
+    $history = Livewire::test('pages::admin.moderation-history', ['type' => 'mod', 'id' => $mod->id])
+        ->assertSee('v'.$version->version.' (SPT 4.0.1)')
+        ->assertSee('v'.$version->version.' (SPT 3.11.4)')
+        ->assertSee('BuildOwner')
+        ->assertSee('Disabled mod build');
+
+    expect($history->instance()->actions->total())->toBe(2);
+});

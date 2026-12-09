@@ -8,6 +8,7 @@ use App\Enums\FikaCompatibility;
 use App\Exceptions\InvalidVersionNumberException;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\VirusTotalLink;
 use App\Support\Version;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -64,7 +65,30 @@ final class ModVersionFactory extends Factory
         return $this->has(
             VirusTotalLink::factory()->count(1),
             'virusTotalLinks'
-        );
+        )->afterCreating(function (ModVersion $modVersion): void {
+            $build = $modVersion->builds()->first()
+                ?? ModVersionBuild::factory()->for($modVersion, 'modVersion')->create([
+                    'link' => $modVersion->link,
+                    'content_length' => $modVersion->content_length,
+                    'etag' => $modVersion->etag,
+                    'last_modified_header' => $modVersion->last_modified_header,
+                    'spt_version_constraint' => $modVersion->spt_version_constraint,
+                    'verification_status' => $modVersion->verification_status,
+                    'last_verified_at' => $modVersion->last_verified_at,
+                    'downloads' => $modVersion->downloads,
+                ]);
+
+            if ($build->virusTotalLinks()->exists()) {
+                return;
+            }
+
+            $modVersion->virusTotalLinks()->get()->each(
+                fn (VirusTotalLink $link): VirusTotalLink => $build->virusTotalLinks()->create([
+                    'url' => $link->url,
+                    'label' => $link->label,
+                ])
+            );
+        });
     }
 
     /**
@@ -86,6 +110,7 @@ final class ModVersionFactory extends Factory
             // Remove any auto-created VirusTotal links
         })->afterCreating(function (ModVersion $modVersion): void {
             $modVersion->virusTotalLinks()->delete();
+            $modVersion->builds()->first()?->virusTotalLinks()->delete();
         });
     }
 }

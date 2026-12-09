@@ -12,11 +12,13 @@
             :name="$issue->type->icon()"
             class="h-5 w-5"
         />
-        {{ __('Issue') }} ·
-        <a
-            href="{{ $issue->mod->detail_url }}#issues"
-            class="hover:underline"
-        >{{ $issue->mod->name }}</a>
+        <span>
+            {{ __('Issue in') }}
+            <a
+                href="{{ $issue->mod->detail_url }}#issues"
+                class="hover:underline"
+            >{{ $issue->mod->name }}</a>
+        </span>
     </h2>
 </x-slot>
 
@@ -176,7 +178,7 @@
 
                     @if ($issue->affectedVersion)
                         <dt class="text-gray-400">{{ __('Affected version') }}</dt>
-                        <dd class="text-gray-200">v{{ $issue->affectedVersion->version }}</dd>
+                        <dd class="text-gray-200">v{{ $issue->affectedVersion->version }}@if ($issue->affectedBuild) ({{ $issue->affectedBuild->label() }})@endif</dd>
                     @endif
 
                     @if ($issue->fixed_version !== null && ($issue->status->isOpen() || $issue->status === App\Enums\ModIssueStatus::Completed))

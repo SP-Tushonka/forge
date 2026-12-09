@@ -131,166 +131,20 @@
                                 />
                             </flux:field>
 
-                            <flux:field class="col-span-6">
-                                <flux:label>{{ __('Download Link') }}</flux:label>
-                                <flux:description>
-                                    {{ __('Provide a direct download link to the mod file. The mod archive must follow the structure specified in the file submission guidelines or the launcher will not support automatic installs or updates for your mod.') }}
-                                </flux:description>
-                                <flux:input
-                                    type="url"
-                                    wire:model.blur="link"
-                                    placeholder="https://www.example.com/your-mod-archive.7zip"
-                                />
-                                <flux:error name="link" />
-                            </flux:field>
-
-                            <flux:field class="col-span-6">
-                                <flux:label>{{ __('SPT Version Constraint') }}</flux:label>
-                                <flux:description>{!! __(
-                                    'Specify which SPT versions this mod version is compatible with using semantic version constraints. For example, you can use the value ~3.11.0 to match all 3.11 versions. Works just like Composer or NPM. Start typing to see matches below.',
-                                ) !!}</flux:description>
-                                <flux:input
-                                    type="text"
-                                    wire:model.live.debounce="sptVersionConstraint"
-                                    placeholder="~3.11.0"
-                                />
-                                <flux:error name="sptVersionConstraint" />
-                                @if (count($matchingSptVersions) > 0)
-                                    <div class="mt-2 space-y-1">
-                                        <p class="text-sm text-gray-400">
-                                            {{ __('Current Matching SPT Versions:') }}</p>
-                                        <div class="flex flex-wrap gap-2">
-                                            @foreach ($matchingSptVersions as $version)
-                                                <span
-                                                    class="badge-version {{ $version['color_class'] }} inline-flex items-center text-nowrap rounded-md px-2 py-1 text-xs font-medium"
-                                                >
-                                                    {{ $version['version'] }}
-                                                </span>
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                @endif
-                            </flux:field>
-
-                            @if ($this->modGuidRequired && empty($modGuid))
-                                <div class="col-span-6">
-                                    <flux:callout
-                                        icon="information-circle"
-                                        color="amber"
-                                    >
-                                        <flux:callout.text>
-                                            <div class="space-y-3">
-                                                <div>
-                                                    <strong>{{ __('Mod GUID Required') }}</strong>
-                                                    <p class="mt-1 text-sm">
-                                                        {{ __('This mod version targets SPT 4.0.0 or above, which requires a mod GUID. Enter a unique identifier for your mod in reverse domain notation. This GUID will be saved to the mod and should match the one in your mod files.') }}
-                                                        {!! __(
-                                                            'Please see the <a href=":url" target="_blank" class="underline hover:no-underline">Content Guidelines</a> for more information.',
-                                                            ['url' => route('static.content-guidelines') . '#mod-types-requirements'],
-                                                        ) !!}
-                                                    </p>
-                                                </div>
-                                                @if ($this->canEditMod)
-                                                <div
-                                                    class="flex items-start gap-3"
-                                                    x-data="{ count: 0, text: '' }"
-                                                >
-                                                    <div class="flex-1">
-                                                        <flux:input
-                                                            type="text"
-                                                            wire:model.live="newModGuid"
-                                                            maxlength="255"
-                                                            x-model="text"
-                                                            @input="count = text.length"
-                                                            placeholder="com.username.modname"
-                                                        />
-                                                        <div
-                                                            class="mt-1 text-xs text-gray-400"
-                                                            x-text="`Max Length: ${count}/255`"
-                                                        ></div>
-                                                    </div>
-                                                    <flux:button
-                                                        variant="primary"
-                                                        size="sm"
-                                                        wire:click="saveGuid"
-                                                        wire:loading.attr="disabled"
-                                                        type="button"
-                                                        class="mt-1"
-                                                    >
-                                                        <span
-                                                            wire:loading.remove
-                                                            wire:target="saveGuid"
-                                                        >{{ __('Save GUID') }}</span>
-                                                        <span
-                                                            wire:loading
-                                                            wire:target="saveGuid"
-                                                        >{{ __('Saving...') }}</span>
-                                                    </flux:button>
-                                                </div>
-                                                @else
-                                                    <p
-                                                        class="text-sm font-medium"
-                                                        data-test="guid-needs-edit-details"
-                                                    >{{ __('Ask a teammate with Edit details to set the GUID.') }}</p>
-                                                @endif
-                                                <flux:error name="newModGuid" />
-                                            </div>
-                                        </flux:callout.text>
-                                    </flux:callout>
-                                </div>
-                            @endif
-
-                            <flux:field class="col-span-6">
-                                <flux:label>{{ __('VirusTotal Links') }}</flux:label>
-                                <flux:description>{!! __(
-                                    'Provide links to the <a href="https://www.virustotal.com" target="_blank" class="underline text-white hover:text-cyan-200 transition-colors">VirusTotal</a> scan results for your mod files. This helps users verify the safety of your mod. At least one link is required.',
-                                ) !!}</flux:description>
-
-                                <div class="space-y-3">
-                                    @foreach ($virusTotalLinks as $index => $virusTotalLink)
-                                        <div class="flex items-center gap-2">
-                                            <div class="flex-1">
-                                                <flux:input
-                                                    type="url"
-                                                    wire:model.blur="virusTotalLinks.{{ $index }}.url"
-                                                    placeholder="https://www.virustotal.com/..."
-                                                />
-                                            </div>
-                                            <div class="w-40">
-                                                <flux:input
-                                                    type="text"
-                                                    wire:model.blur="virusTotalLinks.{{ $index }}.label"
-                                                    placeholder="Label (optional)"
-                                                />
-                                            </div>
-                                            @if ($index > 0)
-                                                <flux:button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    wire:click="removeVirusTotalLink({{ $index }})"
-                                                    type="button"
-                                                    icon="x-mark"
-                                                />
-                                            @endif
-                                        </div>
-                                        @error('virusTotalLinks.' . $index . '.url')
-                                            <flux:error>{{ $message }}</flux:error>
-                                        @enderror
-                                    @endforeach
-
-                                    <flux:button
-                                        variant="ghost"
-                                        size="sm"
-                                        wire:click="addVirusTotalLink"
-                                        type="button"
-                                        icon="plus"
-                                    >
-                                        {{ __('Add Link') }}
-                                    </flux:button>
-                                </div>
-
-                                <flux:error name="virusTotalLinks" />
-                            </flux:field>
+                            <flux:callout
+                                class="col-span-6"
+                                icon="information-circle"
+                                color="cyan"
+                                data-test="builds-note"
+                            >
+                                <flux:callout.text>
+                                    {!! __('This version has :builds (:labels). Download links, SPT ranges and VirusTotal links are managed per build on the <a href=":url" class="underline hover:no-underline">Versions tab</a>.', [
+                                        'builds' => $this->builds->count() === 1 ? __('1 build') : __(':count builds', ['count' => $this->builds->count()]),
+                                        'labels' => e($this->builds->map->label()->implode(', ')),
+                                        'url' => e($modVersion->mod->detail_url . '#versions'),
+                                    ]) !!}
+                                </flux:callout.text>
+                            </flux:callout>
 
                             <flux:field class="col-span-6">
                                 <flux:label>{{ __('Fika Compatibility') }}</flux:label>

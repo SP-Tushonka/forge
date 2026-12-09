@@ -8,6 +8,7 @@ use App\Enums\ModStatsSource;
 use App\Models\Mod;
 use App\Models\ModCountryDailyDownload;
 use App\Models\ModDailyStat;
+use App\Models\ModSptLineDailyDownload;
 use App\Models\ModVersionDailyDownload;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -25,12 +26,13 @@ final class ModStatsWriter
     private const int CHUNK = 1000;
 
     /**
-     * @param  list<array{mod_version_id: int, mod_id: int, country_code: string, downloads: int}>  $rows
+     * @param  list<array{mod_version_id: int, mod_id: int, country_code: string, spt_line: int, downloads: int}>  $rows
      */
     public function writeDownloads(CarbonImmutable $day, array $rows): bool
     {
         $versions = [];
         $countries = [];
+        $lines = [];
         $mods = [];
 
         foreach ($rows as $row) {
@@ -41,17 +43,22 @@ final class ModStatsWriter
             $countries[$countryKey] ??= ['mod_id' => $row['mod_id'], 'country_code' => $row['country_code'], 'downloads' => 0];
             $countries[$countryKey]['downloads'] += $row['downloads'];
 
+            $lineKey = $row['mod_id'].'|'.$row['spt_line'];
+            $lines[$lineKey] ??= ['mod_id' => $row['mod_id'], 'spt_line' => $row['spt_line'], 'downloads' => 0];
+            $lines[$lineKey]['downloads'] += $row['downloads'];
+
             $mods[$row['mod_id']] = ($mods[$row['mod_id']] ?? 0) + $row['downloads'];
         }
 
         $date = $day->toDateString();
 
-        return DB::transaction(function () use ($date, $versions, $countries, $mods): bool {
+        return DB::transaction(function () use ($date, $versions, $countries, $lines, $mods): bool {
             $versionsChanged = $this->syncVersions($date, $versions);
             $countriesChanged = $this->syncCountries($date, $countries);
+            $linesChanged = $this->syncSptLines($date, $lines);
             $modsChanged = $this->syncModColumn($date, ModStatsSource::Downloads, $mods);
 
-            return $versionsChanged || $countriesChanged || $modsChanged;
+            return $versionsChanged || $countriesChanged || $linesChanged || $modsChanged;
         });
     }
 
@@ -153,6 +160,40 @@ final class ModStatsWriter
 
         foreach (array_chunk($staleIds, self::CHUNK) as $chunk) {
             ModCountryDailyDownload::query()->whereKey($chunk)->delete();
+        }
+
+        return $upserts !== [] || $staleIds !== [];
+    }
+
+    /**
+     * @param  array<string, array{mod_id: int, spt_line: int, downloads: int}>  $fresh  Keyed by "modId|line".
+     */
+    private function syncSptLines(string $date, array $fresh): bool
+    {
+        $stored = ModSptLineDailyDownload::query()
+            ->where('date', $date)
+            ->get(['id', 'mod_id', 'spt_line', 'downloads'])
+            ->keyBy(fn (ModSptLineDailyDownload $row): string => $row->mod_id.'|'.$row->spt_line);
+
+        $upserts = [];
+
+        foreach ($fresh as $key => $counts) {
+            if ($stored->get($key)?->downloads !== $counts['downloads']) {
+                $upserts[] = [...$counts, 'date' => $date];
+            }
+        }
+
+        $staleIds = $stored
+            ->reject(fn (ModSptLineDailyDownload $row): bool => isset($fresh[$row->mod_id.'|'.$row->spt_line]))
+            ->pluck('id')
+            ->all();
+
+        foreach (array_chunk($upserts, self::CHUNK) as $chunk) {
+            ModSptLineDailyDownload::query()->upsert($chunk, ['mod_id', 'date', 'spt_line'], ['downloads']);
+        }
+
+        foreach (array_chunk($staleIds, self::CHUNK) as $chunk) {
+            ModSptLineDailyDownload::query()->whereKey($chunk)->delete();
         }
 
         return $upserts !== [] || $staleIds !== [];

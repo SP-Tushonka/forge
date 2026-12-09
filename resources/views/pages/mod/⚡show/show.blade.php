@@ -212,26 +212,19 @@
                             />
                         </div>
                         <p class="mt-2 flex flex-wrap items-center gap-2">
-                            @if ($displayVersion?->latestSptVersion)
+                            @forelse ($displayBuilds as $displayBuild)
                                 <span
-                                    class="badge-version {{ $displayVersion->latestSptVersion->color_class }} inline-flex items-center text-nowrap rounded-md px-2 py-1 text-xs font-medium"
+                                    class="badge-version {{ $displayBuild->latestSptVersion?->color_class ?? 'gray' }} inline-flex items-center text-nowrap rounded-md px-2 py-1 text-xs font-medium"
                                 >
-                                    {{ $displayVersion->latestSptVersion->version_formatted }}
-                                    {{ __('Compatible') }}
+                                    {{ $displayBuild->isLegacy() ? __('Legacy SPT Version') : $displayBuild->label().' '.__('Compatible') }}
                                 </span>
-                            @elseif ($displayVersion && $displayVersion->spt_version_constraint === '')
-                                <span
-                                    class="badge-version gray inline-flex items-center text-nowrap rounded-md px-2 py-1 text-xs font-medium"
-                                >
-                                    {{ __('Legacy SPT Version') }}
-                                </span>
-                            @else
+                            @empty
                                 <span
                                     class="badge-version inline-flex items-center text-nowrap rounded-md bg-gray-200 px-2 py-1 text-xs font-medium text-gray-700"
                                 >
                                     {{ __('Unknown SPT Version') }}
                                 </span>
-                            @endif
+                            @endforelse
                         </p>
                     </div>
                 </div>
@@ -244,21 +237,35 @@
             </div>
 
             {{-- Mobile Download Button --}}
-            @if ($displayVersion)
+            @if ($displayVersion && $displayBuilds->isNotEmpty())
                 <div class="flex flex-col gap-2 lg:hidden">
-                    <x-mod.download-button
-                        name="download-show-mobile"
-                        :mod-id="$mod->id"
-                        :latest-version-id="$displayVersion->id"
-                        :download-url="$displayVersion->downloadUrl()"
-                        :version-string="$displayVersion->version"
-                        :spt-version-formatted="$displayVersion->latestSptVersion?->version_formatted ?? ($displayVersion->spt_version_constraint === '' ? __('Legacy') : null)"
-                        :spt-version-color-class="$displayVersion->latestSptVersion?->color_class ?? ($displayVersion->spt_version_constraint === '' ? 'gray' : null)"
-                        :version-description-html="$displayVersion->description_html"
-                        :version-updated-at="$displayVersion->updated_at"
-                        :file-size="$displayVersion->formatted_file_size"
-                        :dependencies="$displayVersion->latestDependenciesResolved"
-                    />
+                    @if ($displayBuilds->count() > 1)
+                        <x-mod.build-download-menu
+                            name="download-show-mobile"
+                            :version="$displayVersion"
+                            :builds="$displayBuilds"
+                            :version-description-html="$displayVersion->description_html"
+                            :version-updated-at="$displayVersion->updated_at"
+                            :dependencies="$displayVersion->latestDependenciesResolved"
+                        />
+                    @else
+                        @php
+                            $displayBuild = $displayBuilds->first();
+                        @endphp
+                        <x-mod.download-button
+                            name="download-show-mobile"
+                            :mod-id="$mod->id"
+                            :latest-version-id="$displayVersion->id"
+                            :download-url="$displayBuild->downloadUrl()"
+                            :version-string="$displayVersion->version"
+                            :spt-version-formatted="$displayBuild->latestSptVersion?->version_formatted ?? ($displayBuild->isLegacy() ? __('Legacy') : null)"
+                            :spt-version-color-class="$displayBuild->latestSptVersion?->color_class ?? ($displayBuild->isLegacy() ? 'gray' : null)"
+                            :version-description-html="$displayVersion->description_html"
+                            :version-updated-at="$displayVersion->updated_at"
+                            :file-size="$displayBuild->formatted_file_size"
+                            :dependencies="$displayVersion->latestDependenciesResolved"
+                        />
+                    @endif
                     <x-mod.last-download
                         :download="$lastDownload"
                         :update-available="$updateAvailable"
@@ -453,21 +460,35 @@
         <div class="col-span-1 flex flex-col gap-4">
 
             {{-- Desktop Download Button --}}
-            @if ($displayVersion)
+            @if ($displayVersion && $displayBuilds->isNotEmpty())
                 <div class="hidden flex-col gap-2 lg:flex">
-                    <x-mod.download-button
-                        name="download-show-desktop"
-                        :mod-id="$mod->id"
-                        :latest-version-id="$displayVersion->id"
-                        :download-url="$displayVersion->downloadUrl()"
-                        :version-string="$displayVersion->version"
-                        :spt-version-formatted="$displayVersion->latestSptVersion?->version_formatted ?? ($displayVersion->spt_version_constraint === '' ? __('Legacy') : null)"
-                        :spt-version-color-class="$displayVersion->latestSptVersion?->color_class ?? ($displayVersion->spt_version_constraint === '' ? 'gray' : null)"
-                        :version-description-html="$displayVersion->description_html"
-                        :version-updated-at="$displayVersion->updated_at"
-                        :file-size="$displayVersion->formatted_file_size"
-                        :dependencies="$displayVersion->latestDependenciesResolved"
-                    />
+                    @if ($displayBuilds->count() > 1)
+                        <x-mod.build-download-menu
+                            name="download-show-desktop"
+                            :version="$displayVersion"
+                            :builds="$displayBuilds"
+                            :version-description-html="$displayVersion->description_html"
+                            :version-updated-at="$displayVersion->updated_at"
+                            :dependencies="$displayVersion->latestDependenciesResolved"
+                        />
+                    @else
+                        @php
+                            $displayBuild = $displayBuilds->first();
+                        @endphp
+                        <x-mod.download-button
+                            name="download-show-desktop"
+                            :mod-id="$mod->id"
+                            :latest-version-id="$displayVersion->id"
+                            :download-url="$displayBuild->downloadUrl()"
+                            :version-string="$displayVersion->version"
+                            :spt-version-formatted="$displayBuild->latestSptVersion?->version_formatted ?? ($displayBuild->isLegacy() ? __('Legacy') : null)"
+                            :spt-version-color-class="$displayBuild->latestSptVersion?->color_class ?? ($displayBuild->isLegacy() ? 'gray' : null)"
+                            :version-description-html="$displayVersion->description_html"
+                            :version-updated-at="$displayVersion->updated_at"
+                            :file-size="$displayBuild->formatted_file_size"
+                            :dependencies="$displayVersion->latestDependenciesResolved"
+                        />
+                    @endif
                     <x-mod.last-download
                         :download="$lastDownload"
                         :update-available="$updateAvailable"
@@ -529,7 +550,7 @@
                                         <p class="text-xs text-gray-400">
                                             {{ __('Requires') }} v{{ $dependency->version }}
                                             @if ($dependency->mod->owner)
-                                                &middot;
+                                                by
                                                 <x-user-name :user="$dependency->mod->owner" />
                                             @endif
                                         </p>
@@ -700,13 +721,21 @@
                             @endforeach
                         </li>
                     @endif
-                    @if ($displayVersion?->virusTotalLinks->isNotEmpty())
+                    @php
+                        $virusTotalBuilds = $displayBuilds->filter(fn ($build) => $build->virusTotalLinks->isNotEmpty());
+                    @endphp
+                    @if ($virusTotalBuilds->isNotEmpty())
                         <li class="px-4 py-4 last:pb-0 sm:px-0">
                             <h3 class="font-bold">{{ __('Latest Version VirusTotal Results') }}</h3>
-                            @foreach ($displayVersion->virusTotalLinks as $virusTotalLink)
-                                <p class="truncate">
-                                    @if ($virusTotalLink->label !== '')
-                                        <span class="text-gray-200">{{ $virusTotalLink->label }}:</span>
+                            @foreach ($virusTotalBuilds as $virusTotalBuild)
+                                @if ($displayBuilds->count() > 1)
+                                    <p class="mt-2 text-xs font-semibold text-gray-400">{{ $virusTotalBuild->label() }}</p>
+                                @endif
+                                @foreach ($virusTotalBuild->virusTotalLinks as $virusTotalLink)
+                                    <p class="truncate">
+                                        @if ($virusTotalLink->label !== '')
+                                            <span class="text-gray-200">{{ $virusTotalLink->label }}:</span>
+                                        @endif
                                         <a
                                             href="{{ $virusTotalLink->url }}"
                                             title="{{ $virusTotalLink->url }}"
@@ -715,17 +744,8 @@
                                         >
                                             {{ $virusTotalLink->url }}
                                         </a>
-                                    @else
-                                        <a
-                                            href="{{ $virusTotalLink->url }}"
-                                            title="{{ $virusTotalLink->url }}"
-                                            target="_blank"
-                                            class="text-gray-200 underline hover:text-white"
-                                        >
-                                            {{ $virusTotalLink->url }}
-                                        </a>
-                                    @endif
-                                </p>
+                                    </p>
+                                @endforeach
                             @endforeach
                         </li>
                     @endif

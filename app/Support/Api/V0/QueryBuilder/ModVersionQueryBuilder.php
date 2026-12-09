@@ -65,7 +65,7 @@ final class ModVersionQueryBuilder extends AbstractQueryBuilder
                 'dependenciesResolved',
                 'dependenciesResolved.mod',
             ],
-            'virus_total_links' => 'virusTotalLinks',
+            'virus_total_links' => ['virusTotalLinks', 'visibleBuilds.virusTotalLinks'],
         ];
     }
 
@@ -154,7 +154,7 @@ final class ModVersionQueryBuilder extends AbstractQueryBuilder
         }
 
         $query = ModVersion::query()
-            ->with('mod')
+            ->with(['mod', 'defaultBuild', 'visibleBuilds.sptVersions:id,version'])
             ->whereModId($this->modId)
             ->where('mod_versions.disabled', false);
 

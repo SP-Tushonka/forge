@@ -8,7 +8,7 @@
 
 <x-slot:header>
     <h2 class="text-xl font-semibold leading-tight text-gray-100">
-        {{ __('New issue') }} ·
+        {{ __('New issue') }} for
         <a
             href="{{ $mod->detail_url }}#issues"
             class="hover:underline"
@@ -52,7 +52,7 @@
 
         @if ($this->issueType()->showsAffectedVersion())
             <flux:select
-                wire:model="affectedVersionId"
+                wire:model="affected"
                 variant="listbox"
                 :label="$this->issueType()->requiresAffectedVersion() ? __('Affected version') : __('Affected version (optional)')"
                 :description="__('The version you ran into this on.')"
@@ -61,8 +61,8 @@
                 @unless ($this->issueType()->requiresAffectedVersion())
                     <flux:select.option value="">{{ __('Not version specific') }}</flux:select.option>
                 @endunless
-                @foreach ($this->affectedVersions as $version)
-                    <flux:select.option value="{{ $version->id }}">v{{ $version->version }}</flux:select.option>
+                @foreach ($this->affectedOptions as $value => $label)
+                    <flux:select.option value="{{ $value }}">{{ $label }}</flux:select.option>
                 @endforeach
             </flux:select>
         @endif

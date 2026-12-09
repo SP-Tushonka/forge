@@ -22,7 +22,7 @@
                     {{ $result['mods_count'] }} {{ Str::plural('mod', $result['mods_count']) }}
                 @endif
                 @if (($result['mods_count'] ?? 0) > 0 && ($result['addons_count'] ?? 0) > 0)
-                    &middot;
+                    and
                 @endif
                 @if (($result['addons_count'] ?? 0) > 0)
                     {{ $result['addons_count'] }} {{ Str::plural('addon', $result['addons_count']) }}

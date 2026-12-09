@@ -16,6 +16,7 @@ use App\Models\Mod;
 use App\Models\ModClaim;
 use App\Models\ModList;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Illuminate\Broadcasting\BroadcastException;
@@ -41,6 +42,7 @@ final class ModeratorChatService
         $recipients = match (true) {
             $subject instanceof Mod, $subject instanceof Addon => collect([$subject->owner])->merge($subject->collaborators),
             $subject instanceof ModVersion => $this->recipientsFor($subject->mod),
+            $subject instanceof ModVersionBuild => $this->recipientsFor($subject->modVersion->mod),
             $subject instanceof AddonVersion => $this->recipientsFor($subject->addon),
             $subject instanceof Comment, $subject instanceof ModClaim => collect([$subject->user]),
             $subject instanceof ModList => collect([$subject->owner]),

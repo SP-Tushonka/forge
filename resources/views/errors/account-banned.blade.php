@@ -59,7 +59,7 @@
 
                         @if ($activeWarnings)
                             <p class="text-sm text-gray-500">
-                                2 warnings: 7 days · 3 warnings: 30 days · 4 warnings: permanent
+                                2 warnings: 7 days, 3 warnings: 30 days, 4 warnings: permanent
                             </p>
                             <p class="mb-4 text-sm text-gray-500">
                                 Warnings expire 2 years after they were issued.

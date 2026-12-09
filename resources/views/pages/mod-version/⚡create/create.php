@@ -12,15 +12,17 @@ use App\Models\ModVersion;
 use App\Models\Scopes\PublishedScope;
 use App\Models\Scopes\PublishedSptVersionScope;
 use App\Models\SptVersion;
-use App\Rules\DirectDownloadLink;
 use App\Rules\Semver as SemverRule;
 use App\Rules\SemverConstraint as SemverConstraintRule;
+use App\Services\ModVersionBuildService;
 use App\Support\VersionMatcher;
+use App\Traits\Livewire\ManagesBuildFields;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
@@ -30,10 +32,10 @@ use Spatie\Honeypot\Http\Livewire\Concerns\UsesSpamProtection;
 
 /**
  * @property-read bool $modGuidRequired
- * @property string $newModGuid
  */
 new #[Layout('layouts::base')] class extends Component
 {
+    use ManagesBuildFields;
     use RendersMarkdownPreview;
     use UsesSpamProtection;
 
@@ -50,7 +52,6 @@ new #[Layout('layouts::base')] class extends Component
     /**
      * The version number.
      */
-    #[Validate(['required', 'string', 'max:50', new SemverRule()])]
     public string $version = '';
 
     /**
@@ -58,24 +59,6 @@ new #[Layout('layouts::base')] class extends Component
      */
     #[Validate('required|string')]
     public string $description = '';
-
-    /**
-     * The link to the mod version.
-     */
-    public string $link = '';
-
-    /**
-     * The SPT version constraint.
-     */
-    #[Validate(['required', 'string', 'max:75', new SemverConstraintRule()])]
-    public string $sptVersionConstraint = '';
-
-    /**
-     * The virus total links for the mod version.
-     *
-     * @var array<int, array{url: string, label: string}>
-     */
-    public array $virusTotalLinks = [];
 
     /**
      * The published at date of the mod version.
@@ -88,13 +71,6 @@ new #[Layout('layouts::base')] class extends Component
      */
     #[Validate('nullable|date_format:H:i')]
     public ?string $publishedAtTime = null;
-
-    /**
-     * The matching SPT versions for the current constraint.
-     *
-     * @var array<int, array{version: string, color_class: string, is_published: bool, publish_date: ?string}>
-     */
-    public array $matchingSptVersions = [];
 
     /**
      * Whether to pin the mod version to unpublished SPT versions.
@@ -121,21 +97,6 @@ new #[Layout('layouts::base')] class extends Component
     public array $matchingDependencyVersions = [];
 
     /**
-     * The mod GUID (for dynamic validation and updating).
-     */
-    public string $modGuid = '';
-
-    /**
-     * The new GUID to set on the mod if needed.
-     */
-    public string $newModGuid = '';
-
-    /**
-     * Whether the GUID has been successfully saved.
-     */
-    public bool $guidSaved = false;
-
-    /**
      * The mod category ID (for checking if category is set).
      */
     public ?int $modCategoryId = null;
@@ -149,80 +110,6 @@ new #[Layout('layouts::base')] class extends Component
      * Whether the category has been successfully saved.
      */
     public bool $categorySaved = false;
-
-    /**
-     * The DirectDownloadLink rule instance (for content length extraction).
-     */
-    private ?DirectDownloadLink $downloadLinkRule = null;
-
-    /**
-     * Get whether mod GUID is required based on SPT version constraint.
-     */
-    public function getModGuidRequiredProperty(): bool
-    {
-        if ($this->sptVersionConstraint === '' || $this->sptVersionConstraint === '0') {
-            return false;
-        }
-
-        try {
-            $validSptVersions = SptVersion::allValidVersions(includeUnpublished: true);
-            $compatibleSptVersions = VersionMatcher::satisfiedBy($validSptVersions, $this->sptVersionConstraint);
-
-            // Check if any compatible version is >= 4.0.0
-            foreach ($compatibleSptVersions as $version) {
-                if (VersionMatcher::satisfies($version, '>=4.0.0')) {
-                    return true;
-                }
-            }
-        } catch (Exception) {
-            // If there's an error, don't require the GUID
-            return false;
-        }
-
-        return false;
-    }
-
-    /**
-     * Update the matching SPT versions when the constraint changes.
-     */
-    public function updatedSptVersionConstraint(): void
-    {
-        // Reset GUID saved state when constraint changes
-        $this->guidSaved = false;
-
-        if ($this->sptVersionConstraint === '' || $this->sptVersionConstraint === '0') {
-            $this->matchingSptVersions = [];
-
-            return;
-        }
-
-        try {
-            $validSptVersions = SptVersion::allValidVersions(includeUnpublished: true);
-            $compatibleSptVersions = VersionMatcher::satisfiedBy($validSptVersions, $this->sptVersionConstraint);
-
-            // Get the matching versions
-            $this->matchingSptVersions = SptVersion::query()
-                ->withoutGlobalScope(PublishedSptVersionScope::class)
-                ->whereIn('version', $compatibleSptVersions)
-                ->select(['version', 'color_class', 'publish_date'])
-                ->orderByDesc('version_major')
-                ->orderByDesc('version_minor')
-                ->orderByDesc('version_patch')
-                ->orderBy('version_labels')
-                ->get()
-                ->map(
-                    fn (SptVersion $version): array => [
-                        'version' => $version->version,
-                        'color_class' => $version->color_class,
-                        'is_published' => ! is_null($version->publish_date) && $version->publish_date->lte(now()),
-                        'publish_date' => $version->publish_date?->format('Y-m-d H:i:s'),
-                    ],
-                )
-                ->all();
-        } catch (Exception) {
-            $this->matchingSptVersions = [];
-        }
-    }
 
     /**
      * Check if there are any unpublished SPT versions in the matching list.
@@ -299,23 +186,6 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Add a new VirusTotal link.
-     */
-    public function addVirusTotalLink(): void
-    {
-        $this->virusTotalLinks[] = ['url' => '', 'label' => ''];
-    }
-
-    /**
-     * Remove a VirusTotal link.
-     */
-    public function removeVirusTotalLink(int $index): void
-    {
-        unset($this->virusTotalLinks[$index]);
-        $this->virusTotalLinks = array_values($this->virusTotalLinks);
-    }
-
-    /**
      * Update the matching versions for a dependency constraint.
      */
     public function updatedDependencies(mixed $value, ?string $property = null): void
@@ -359,35 +229,6 @@ new #[Layout('layouts::base')] class extends Component
     public function canEditMod(): bool
     {
         return Gate::allows('update', $this->mod);
-    }
-
-    /**
-     * Save the GUID to the mod without refreshing the page.
-     */
-    public function saveGuid(): void
-    {
-        $this->authorize('update', $this->mod);
-
-        // Validate the GUID
-        $this->validate(
-            [
-                'newModGuid' => ['required', 'string', 'max:255', 'regex:'.Mod::GUID_REGEX, 'unique:mods,guid,'.$this->mod->id],
-            ],
-            [
-                'newModGuid.required' => 'The mod GUID is required.',
-                'newModGuid.regex' => 'The mod GUID must use reverse domain notation (e.g., com.username.modname) with only lowercase letters, numbers, hyphens, and dots.',
-            ],
-        );
-
-        // Save the GUID to the mod
-        $this->mod->guid = $this->newModGuid;
-        $this->mod->save();
-
-        $this->modGuid = $this->mod->guid ?? '';
-        $this->guidSaved = true;
-
-        // Show success message
-        Flux::toast(heading: 'GUID Saved', text: 'Mod GUID has been successfully saved.', variant: 'success');
     }
 
     /**
@@ -447,6 +288,9 @@ new #[Layout('layouts::base')] class extends Component
             return;
         }
 
+        // The model strips a "v" prefix on save, so the duplicate check must see the stored form.
+        $this->version = mb_ltrim(mb_trim($this->version), 'vV');
+
         // Validate the form.
         $validated = $this->validate();
         if (! $validated) {
@@ -485,6 +329,10 @@ new #[Layout('layouts::base')] class extends Component
                 'fika_compatibility' => FikaCompatibility::from($this->fikaCompatibilityStatus),
                 'published_at' => $publishedAt,
             ]);
+
+            // The observer made the first build from the version's own columns.
+            $build = $modVersion->builds()->firstOrFail();
+            $this->saveVirusTotalLinks($build);
 
             // Attach SPT versions with pinning information
             if ($this->matchingSptVersions !== []) {
@@ -525,15 +373,7 @@ new #[Layout('layouts::base')] class extends Component
                 }
             }
 
-            // Create VirusTotal links if any were specified
-            foreach ($this->virusTotalLinks as $virusTotalLink) {
-                if (! empty($virusTotalLink['url'])) {
-                    $modVersion->virusTotalLinks()->create([
-                        'url' => $virusTotalLink['url'],
-                        'label' => empty($virusTotalLink['label']) ? '' : $virusTotalLink['label'],
-                    ]);
-                }
-            }
+            resolve(ModVersionBuildService::class)->syncLegacyColumns($modVersion);
 
             return $modVersion;
         });
@@ -576,19 +416,17 @@ new #[Layout('layouts::base')] class extends Component
             }
         }
 
-        // VirusTotal links validation
-        $rules['virusTotalLinks'] = 'required|array|min:1';
-        $rules['virusTotalLinks.*.url'] = 'required|string|url|starts_with:https://www.virustotal.com/';
-        $rules['virusTotalLinks.*.label'] = 'nullable|string|max:255';
-
-        // Download link validation
-        $this->downloadLinkRule = new DirectDownloadLink();
-        // Cap the link at the mod_versions.link column size (varchar 255). Without this an over-long URL (e.g. a
-        // signed release-asset link) passes validation and then fails at insert with a 500. bail short-circuits the
-        // remaining rules, including the network HEAD check, once a cheaper rule fails.
-        $rules['link'] = ['bail', 'required', 'string', 'max:255', 'url', 'starts_with:https://,http://', $this->downloadLinkRule];
-
-        return $rules;
+        return [
+            ...$rules,
+            'version' => [
+                'required',
+                'string',
+                'max:50',
+                new SemverRule(),
+                Rule::unique('mod_versions', 'version')->where('mod_id', $this->mod->id),
+            ],
+            ...$this->buildFieldRules(),
+        ];
     }
 
     /**
@@ -599,17 +437,10 @@ new #[Layout('layouts::base')] class extends Component
     protected function messages(): array
     {
         $messages = [
-            'newModGuid.required' => 'A mod GUID is required for versions compatible with SPT 4.0.0 or above.',
-            'newModGuid.regex' => 'The mod GUID must use reverse domain notation (e.g., com.username.modname) with only lowercase letters, numbers, and dots.',
-            'newModGuid.unique' => 'This mod GUID is already in use by another mod.',
+            ...$this->buildFieldMessages(),
+            'version.unique' => __('Version :version already exists on this mod. To add a download for another SPT version, use "Add Build" on that version in the Versions tab.', ['version' => $this->version]),
             'newModCategoryId.required' => 'A category is required before publishing a mod version.',
             'newModCategoryId.exists' => 'The selected category is invalid.',
-            'virusTotalLinks.required' => 'At least one VirusTotal link is required.',
-            'virusTotalLinks.min' => 'At least one VirusTotal link is required.',
-            'virusTotalLinks.*.url.required' => 'Please enter a valid VirusTotal URL.',
-            'virusTotalLinks.*.url.url' => 'Please enter a valid URL (e.g., https://www.virustotal.com/...).',
-            'virusTotalLinks.*.url.starts_with' => 'The URL must start with https://www.virustotal.com/',
-            'virusTotalLinks.*.label.max' => 'The label must not exceed 255 characters.',
         ];
 
         foreach (array_keys($this->dependencies) as $index) {
@@ -617,12 +448,6 @@ new #[Layout('layouts::base')] class extends Component
             $messages[sprintf('dependencies.%d.modId.exists', $index)] = 'The selected mod does not exist.';
             $messages[sprintf('dependencies.%d.constraint.required', $index)] = 'Please specify a version constraint.';
             $messages[sprintf('dependencies.%d.constraint.string', $index)] = 'This version constraint is invalid.';
-        }
-
-        foreach (array_keys($this->virusTotalLinks) as $index) {
-            $messages[sprintf('virusTotalLinks.%d.url.required', $index)] = 'Please provide a VirusTotal URL.';
-            $messages[sprintf('virusTotalLinks.%d.url.url', $index)] = 'Please provide a valid URL.';
-            $messages[sprintf('virusTotalLinks.%d.url.starts_with', $index)] = 'The URL must be from VirusTotal (https://www.virustotal.com/).';
         }
 
         return $messages;

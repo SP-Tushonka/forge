@@ -12,6 +12,8 @@ enum ModIssueEventType: string
 
     case FixedVersionChanged = 'fixed_version_changed';
 
+    case FixedSptLineChanged = 'fixed_spt_line_changed';
+
     case Locked = 'locked';
 
     case Unlocked = 'unlocked';
@@ -36,6 +38,9 @@ enum ModIssueEventType: string
             self::FixedVersionChanged => $to === null
                 ? __('cleared the fixed version')
                 : __('set the fixed version to :to', ['to' => $to]),
+            self::FixedSptLineChanged => $to === null
+                ? __('cleared the fixed SPT line')
+                : __('set the fixed SPT line to :to', ['to' => 'SPT '.$to.'.x']),
             self::Locked => __('locked the conversation'),
             self::Unlocked => __('unlocked the conversation'),
             self::Reopened => __('reopened the issue'),

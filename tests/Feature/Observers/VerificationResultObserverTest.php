@@ -67,6 +67,34 @@ it('broadcasts on correct public and private channels', function (): void {
         ->and($channels[1]->name)->toBe('private-admin.verification');
 });
 
+it('broadcasts on the build channel', function (): void {
+    $build = ModVersion::factory()->create()->builds()->first();
+
+    Event::fake([VerificationResultUpdated::class]);
+
+    $result = VerificationResult::factory()->forBuild($build)->create();
+
+    Event::assertDispatched(VerificationResultUpdated::class, function (VerificationResultUpdated $event) use ($result, $build): bool {
+        $channels = $event->broadcastOn();
+
+        return $event->id === $result->id
+            && $event->buildId === $build->id
+            && $channels[0]->name === 'verification.mod-version-build.'.$build->id
+            && $channels[1]->name === 'private-admin.verification';
+    });
+});
+
+it('broadcasts an event queued before builds existed on the version channel', function (): void {
+    $event = (new ReflectionClass(VerificationResultUpdated::class))->newInstanceWithoutConstructor();
+    $event->id = 1;
+    $event->verifiableId = 7;
+    $event->verifiableType = ModVersion::class;
+    $event->status = 'passed';
+
+    expect(collect($event->broadcastOn())->pluck('name')->all())
+        ->toBe(['verification.mod-version.7', 'private-admin.verification']);
+});
+
 it('broadcasts correct minimal payload', function (): void {
     $result = VerificationResult::factory()->create();
 

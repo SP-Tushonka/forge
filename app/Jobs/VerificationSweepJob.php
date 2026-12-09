@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Models\AddonVersion;
-use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\Queue;
 use Throwable;
 
 /**
- * Dispatches individual CheckVersionForVerificationJob instances for all published mod/addon versions.
+ * Dispatches individual CheckVersionForVerificationJob instances for the enabled builds of published mod versions and
+ * for published addon versions.
  */
 #[Timeout(120)]
 #[Tries(3)]
@@ -31,11 +32,14 @@ final class VerificationSweepJob implements ShouldBeUnique, ShouldQueue
         $queue = config()->string('verification.change_detection_queue', 'verification-detection');
 
         $this->dispatchChecks(
-            ModVersion::query()
-                ->whereNotNull('published_at')
+            ModVersionBuild::query()
                 ->where('disabled', false)
-                ->where('link', '!=', ''),
-            ModVersion::class,
+                ->where('link', '!=', '')
+                ->whereHas('modVersion', fn (Builder $query): Builder => $query
+                    ->whereNotNull('published_at')
+                    ->where('published_at', '<=', now())
+                    ->where('disabled', false)),
+            ModVersionBuild::class,
             $queue,
         );
 
@@ -63,14 +67,14 @@ final class VerificationSweepJob implements ShouldBeUnique, ShouldQueue
      * Push a CheckVersionForVerificationJob for each version matching the query onto the queue in per-chunk bulk
      * batches.
      *
-     * @param  Builder<ModVersion>|Builder<AddonVersion>  $query
-     * @param  class-string<ModVersion>|class-string<AddonVersion>  $modelClass
+     * @param  Builder<ModVersionBuild>|Builder<AddonVersion>  $query
+     * @param  class-string<ModVersionBuild>|class-string<AddonVersion>  $modelClass
      */
     private function dispatchChecks(Builder $query, string $modelClass, string $queue): void
     {
         $query->select('id')->chunkById(500, function (Collection $versions) use ($modelClass, $queue): void {
             $jobs = $versions
-                ->map(fn (ModVersion|AddonVersion $version): CheckVersionForVerificationJob => new CheckVersionForVerificationJob($modelClass, $version->id))
+                ->map(fn (ModVersionBuild|AddonVersion $version): CheckVersionForVerificationJob => new CheckVersionForVerificationJob($modelClass, $version->id))
                 ->all();
 
             Queue::bulk($jobs, '', $queue);

@@ -57,7 +57,7 @@ final class ModQueryBuilder extends AbstractQueryBuilder
     public static function getAllowedIncludes(): array
     {
         return [
-            'versions' => ['versions', 'versions.mod'],
+            'versions' => ['versions', 'versions.mod', 'versions.defaultBuild', 'versions.visibleBuilds.sptVersions'],
             'license' => 'license',
             'category' => 'category',
             'source_code_links' => 'sourceCodeLinks',
