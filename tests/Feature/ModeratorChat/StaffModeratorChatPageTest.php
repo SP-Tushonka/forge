@@ -354,6 +354,51 @@ it('marking viewed sends nothing to the user', function (): void {
         ->and($chat->fresh()->last_message_at->equalTo($lastMessageAt))->toBeTrue();
 });
 
+it('the subscribe button toggles the subscription', function (): void {
+    $staff = User::factory()->moderator()->create();
+    $chat = staffPageChat(User::factory()->create(), User::factory()->moderator()->create());
+    $service = app(ModeratorChatService::class);
+
+    $component = Livewire::actingAs($staff)
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
+        ->assertSeeHtml('data-test="subscribe-button"')
+        ->call('toggleSubscription')
+        ->assertDispatched('toast-show')
+        ->assertSee('Unsubscribe');
+
+    expect($service->isSubscribed($chat, $staff))->toBeTrue();
+
+    $component->call('toggleSubscription');
+
+    expect($service->isSubscribed($chat, $staff))->toBeFalse();
+});
+
+it('a closed chat has no subscribe button and refuses the toggle', function (): void {
+    $staff = User::factory()->moderator()->create();
+    $chat = staffPageChat(User::factory()->create(), User::factory()->moderator()->create());
+    $chat->update(['last_message_at' => now()->subDays(7)]);
+
+    Livewire::actingAs($staff)
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
+        ->assertDontSeeHtml('data-test="subscribe-button"')
+        ->call('toggleSubscription');
+
+    expect(app(ModeratorChatService::class)->isSubscribed($chat, $staff))->toBeFalse();
+});
+
+it('the subscribe button warns staff whose moderation emails are off', function (): void {
+    $warning = 'Your moderation emails are turned off';
+    $chat = staffPageChat(User::factory()->create(), User::factory()->moderator()->create());
+
+    Livewire::actingAs(User::factory()->moderator()->create(['email_moderation_notifications_enabled' => false]))
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
+        ->assertSee($warning);
+
+    Livewire::actingAs(User::factory()->moderator()->create(['email_moderation_notifications_enabled' => true]))
+        ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
+        ->assertDontSee($warning);
+});
+
 it('rendering the page as staff does not create the Moderator user', function (): void {
     Livewire::actingAs(User::factory()->moderator()->create())
         ->test('pages::admin.moderator-chat')
