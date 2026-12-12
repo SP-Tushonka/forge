@@ -116,7 +116,7 @@
                                         v{{ $shownVersion->version }}
                                     @endif
                                     @if ($dependent->owner)
-                                        &middot;
+                                        by
                                         <x-user-name :user="$dependent->owner" />
                                     @endif
                                 </p>

@@ -26,6 +26,7 @@ final class VerificationResultUpdated implements ShouldBroadcast
         public int $verifiableId,
         public string $verifiableType,
         public ?string $status,
+        public ?int $buildId = null,
     ) {}
 
     /**
@@ -36,9 +37,13 @@ final class VerificationResultUpdated implements ShouldBroadcast
     public function broadcastOn(): array
     {
         $slug = $this->verifiableType === ModVersion::class ? 'mod-version' : 'addon-version';
+        // A payload queued before builds existed unserializes with buildId uninitialised.
+        $buildId = $this->buildId ?? null;
 
         return [
-            new Channel(sprintf('verification.%s.%d', $slug, $this->verifiableId)),
+            $buildId !== null
+                ? new Channel('verification.mod-version-build.'.$buildId)
+                : new Channel(sprintf('verification.%s.%d', $slug, $this->verifiableId)),
             new PrivateChannel('admin.verification'),
         ];
     }

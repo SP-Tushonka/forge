@@ -7,7 +7,7 @@ namespace App\Services\Verification;
 use App\Enums\VerificationSubmissionOutcome;
 use App\Enums\VerificationTrigger;
 use App\Models\AddonVersion;
-use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
 use App\Support\DataTransferObjects\VerificationSubmission;
@@ -20,15 +20,15 @@ use Illuminate\Support\Facades\RateLimiter;
 final readonly class ManualVerificationService
 {
     /**
-     * Submit a version for verification and return the outcome.
+     * Submit a build or addon version for verification and return the outcome.
      */
-    public function submit(ModVersion|AddonVersion $version, User $user): VerificationSubmission
+    public function submit(ModVersionBuild|AddonVersion $version, User $user): VerificationSubmission
     {
         if ($version->link === '') {
             return new VerificationSubmission(VerificationSubmissionOutcome::MissingLink);
         }
 
-        if ($version instanceof ModVersion && ! $version->isEligibleForVerification()) {
+        if ($version instanceof ModVersionBuild && ! $version->isEligibleForVerification()) {
             return new VerificationSubmission(VerificationSubmissionOutcome::Ineligible);
         }
 

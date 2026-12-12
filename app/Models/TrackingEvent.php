@@ -133,6 +133,7 @@ final class TrackingEvent extends Model
                     Mod::class => ['owner:id,name'],
                     Addon::class => ['owner:id,name'],
                     ModVersion::class => ['mod:id,name,slug,owner_id', 'mod.owner:id,name'],
+                    ModVersionBuild::class => ['modVersion.mod:id,name,slug,owner_id', 'modVersion.mod.owner:id,name', 'latestSptVersion'],
                     AddonVersion::class => ['addon:id,name,slug,owner_id', 'addon.owner:id,name'],
                     Comment::class => ['user:id,name'],
                 ]),

@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Enums\ModSortOrder;
 use App\Enums\SpamStatus;
 use App\Models\Comment;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -101,6 +103,51 @@ describe('homepage mod visibility', function (): void {
             ->assertViewHas('featured', fn (Collection $featured): bool => $featured->count() === 2)
             ->assertViewHas('newest', fn (Collection $newest): bool => $newest->count() === 4)
             ->assertViewHas('updated', fn (Collection $updated): bool => $updated->count() === 4);
+    });
+
+    it('leaves a mod whose version only covers an unreleased SPT version out of the guest Updated section', function (): void {
+        SptVersion::factory()->create(['version' => '4.0.13']);
+        SptVersion::factory()->unpublished()->create(['version' => '5.0.0']);
+
+        ModVersion::factory()->recycle(Mod::factory()->create(['name' => 'Released Mod']))->create(['spt_version_constraint' => '~4.0.0']);
+        $pending = ModVersion::factory()->recycle(Mod::factory()->create(['name' => 'Pending Mod']))->create(['spt_version_constraint' => '~5.0.0']);
+        expect($pending->sptVersions()->pluck('version')->all())->toBe(['5.0.0']);
+
+        Livewire::test('pages::homepage')
+            ->assertViewHas('updated', fn (Collection $updated): bool => $updated->pluck('name')->all() === ['Released Mod']);
+    });
+});
+
+describe('late builds', function (): void {
+    it('moves a mod up the Updated sort, homepage and recently-updated when a released late build is added', function (): void {
+        SptVersion::factory()->create(['version' => '3.11.4']);
+        SptVersion::factory()->create(['version' => '4.0.13']);
+
+        $older = Mod::factory()->create(['name' => 'Older Mod']);
+        $olderVersion = ModVersion::factory()->recycle($older)->create([
+            'spt_version_constraint' => '~4.0.0',
+            'published_at' => now()->subDays(10),
+            'created_at' => now()->subDays(10),
+        ]);
+        $newer = Mod::factory()->create(['name' => 'Newer Mod']);
+        ModVersion::factory()->recycle($newer)->create([
+            'spt_version_constraint' => '~4.0.0',
+            'published_at' => now()->subDays(5),
+            'created_at' => now()->subDays(5),
+        ]);
+
+        ModVersionBuild::factory()->for($olderVersion, 'modVersion')->create(['spt_version_constraint' => '~3.11.0']);
+
+        expect(Mod::query()->sortedBy(ModSortOrder::Updated)->pluck('name')->all())->toBe(['Older Mod', 'Newer Mod']);
+
+        Livewire::test('pages::homepage')
+            ->assertViewHas('updated', fn (Collection $updated): bool => $updated->pluck('name')->all() === ['Older Mod', 'Newer Mod']);
+
+        $recentlyUpdated = Livewire::actingAs(User::factory()->create(['mods_updated_viewed_at' => null]))
+            ->test('pages::mod.recently-updated')
+            ->viewData('mods');
+
+        expect(collect($recentlyUpdated->items())->pluck('name')->all())->toBe(['Older Mod', 'Newer Mod']);
     });
 });
 

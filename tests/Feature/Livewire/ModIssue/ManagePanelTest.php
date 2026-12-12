@@ -3,9 +3,12 @@
 declare(strict_types=1);
 
 use App\Enums\CollaboratorPermission;
+use App\Enums\ModIssueEventType;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
 use App\Models\ModIssue;
+use App\Models\ModVersionBuild;
+use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -56,6 +59,52 @@ it('saves a normalised fixed version and rejects nonsense', function (): void {
         ->set('fixedVersion', 'next week')
         ->call('saveDetails')
         ->assertHasErrors('fixedVersion');
+});
+
+it('pre-fills the SPT line from the affected build', function (): void {
+    $build = ModVersionBuild::factory()->for($this->mod->versions()->firstOrFail(), 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
+    $build->sptVersions()->sync([SptVersion::factory()->create(['version' => '4.1.2'])->id]);
+    SptVersion::factory()->create(['version' => '3.11.4']);
+    $this->issue->update(['affected_mod_version_build_id' => $build->id]);
+
+    $panel = Livewire::actingAs($this->owner)
+        ->test('mod-issue.manage-panel', ['issueId' => $this->issue->id])
+        ->assertSet('fixedSptLine', 4);
+
+    expect($panel->instance()->sptLines)->toBe([4 => 'SPT 4.x', 3 => 'SPT 3.x']);
+
+    $panel->set('fixedVersion', '1.0.1')
+        ->set('fixedSptLine', 3)
+        ->call('saveDetails')
+        ->assertHasNoErrors()
+        ->assertSet('fixedSptLine', 3);
+
+    expect($this->issue->fresh()?->fixed_spt_line)->toBe(3);
+});
+
+it('keeps a cleared SPT line cleared', function (): void {
+    $build = ModVersionBuild::factory()->for($this->mod->versions()->firstOrFail(), 'modVersion')->create(['spt_version_constraint' => '~3.11.0']);
+    $build->sptVersions()->sync([SptVersion::factory()->create(['version' => '3.11.4'])->id]);
+    $notifiedAt = now()->startOfSecond();
+    $this->issue->update([
+        'affected_mod_version_build_id' => $build->id,
+        'fixed_version' => '1.0.1',
+        'fixed_spt_line' => null,
+        'fix_notified_at' => $notifiedAt,
+    ]);
+
+    Livewire::actingAs($this->owner)
+        ->test('mod-issue.manage-panel', ['issueId' => $this->issue->id])
+        ->assertSet('fixedSptLine', null)
+        ->set('type', ModIssueType::Feature->value)
+        ->call('saveDetails')
+        ->assertHasNoErrors();
+
+    $issue = $this->issue->fresh();
+
+    expect($issue->fixed_spt_line)->toBeNull()
+        ->and($issue->fix_notified_at?->equalTo($notifiedAt))->toBeTrue()
+        ->and($issue->events()->where('type', ModIssueEventType::FixedSptLineChanged)->exists())->toBeFalse();
 });
 
 it('keeps an issue own type in the dropdown after the owner switches that type off', function (): void {

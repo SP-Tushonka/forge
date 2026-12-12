@@ -129,6 +129,43 @@ new #[Layout('layouts::base')] #[Title('Moderator Chats - The Forge')] class ext
         return User::moderatorAccount();
     }
 
+    #[Computed]
+    public function isSubscribed(): bool
+    {
+        $staff = Auth::user();
+
+        return $this->selected instanceof Conversation
+            && $staff instanceof User
+            && app(ModeratorChatService::class)->isSubscribed($this->selected, $staff);
+    }
+
+    #[Computed]
+    public function moderationEmailsOff(): bool
+    {
+        return ! (Auth::user()?->email_moderation_notifications_enabled ?? true);
+    }
+
+    public function toggleSubscription(): void
+    {
+        $staff = Auth::user();
+        abort_unless($staff instanceof User, 403);
+
+        $conversation = $this->selected;
+
+        if (! $conversation instanceof Conversation || $conversation->isClosed()) {
+            return;
+        }
+
+        $subscribed = ! $this->isSubscribed;
+        app(ModeratorChatService::class)->setSubscribed($conversation, $staff, $subscribed);
+        unset($this->isSubscribed);
+
+        Flux::toast(
+            text: $subscribed ? __("You'll get an email when the user replies.") : __("You won't get emails about this chat anymore."),
+            variant: 'success',
+        );
+    }
+
     public function refreshChat(): void
     {
         $this->markRead();

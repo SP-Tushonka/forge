@@ -64,7 +64,6 @@
                 {{ __($list->visibility->label()) }}
             </span>
             @if ($showOwner && $list->owner)
-                <span aria-hidden="true">&middot;</span>
                 <span>{{ __('by :owner', ['owner' => $list->owner->name]) }}</span>
             @endif
         </div>
@@ -75,11 +74,15 @@
             </p>
         @endif
 
-        <div class="mt-auto flex items-center gap-2 pt-2 text-xs text-gray-400">
-            <flux:icon.list-bullet class="size-4" />
-            <span>{{ $list->items_count }} {{ __(Str::plural('item', $list->items_count)) }}</span>
-            <span aria-hidden="true">&middot;</span>
-            <x-time :datetime="$list->updated_at" />
+        <div class="mt-auto flex items-center gap-3 pt-2 text-xs text-gray-400">
+            <span class="inline-flex items-center gap-1">
+                <flux:icon.list-bullet class="size-3.5" />
+                {{ $list->items_count }} {{ __(Str::plural('item', $list->items_count)) }}
+            </span>
+            <span class="inline-flex items-center gap-1">
+                <flux:icon.clock class="size-3.5" />
+                <span>{{ __('Updated') }} <x-time :datetime="$list->updated_at" /></span>
+            </span>
         </div>
     </div>
 </div>

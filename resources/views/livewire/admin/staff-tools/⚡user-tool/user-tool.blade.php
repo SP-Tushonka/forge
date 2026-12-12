@@ -47,7 +47,7 @@
                         <span class="text-zinc-400">#{{ $target->id }}</span>
                     </flux:heading>
                     <flux:subheading>
-                        {{ $target->role?->name ?? __('No role') }} ·
+                        {{ $target->role?->name ?? __('No role') }},
                         {{ __('Joined') }} {{ $target->created_at?->format('M j, Y') }}
                     </flux:subheading>
                 </div>

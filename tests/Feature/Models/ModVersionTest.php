@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Contracts\DependencyResolver;
-use App\Enums\VerificationStatus;
 use App\Http\Filters\ModFilter;
 use App\Models\Addon;
 use App\Models\AddonVersion;
@@ -45,47 +44,6 @@ describe('version prefix stripping', function (): void {
         $modVersion->update(['version' => 'v2.0.0']);
 
         expect($modVersion->fresh()->version)->toBe('2.0.0');
-    });
-});
-
-describe('verification eligibility', function (): void {
-    it('is eligible when the constraint can match the minimum SPT version or newer', function (): void {
-        $modVersion = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0']);
-
-        expect($modVersion->isEligibleForVerification())->toBeTrue();
-    });
-
-    it('is eligible when the constraint spans versions below and above the minimum', function (): void {
-        $modVersion = ModVersion::factory()->create(['spt_version_constraint' => '>=3.0.0']);
-
-        expect($modVersion->isEligibleForVerification())->toBeTrue();
-    });
-
-    it('is not eligible when the constraint only matches versions below the minimum', function (): void {
-        $modVersion = ModVersion::factory()->create(['spt_version_constraint' => '~3.9.0']);
-
-        expect($modVersion->isEligibleForVerification())->toBeFalse();
-    });
-
-    it('is not eligible for a legacy version without an SPT constraint', function (): void {
-        $modVersion = ModVersion::factory()->create(['spt_version_constraint' => '']);
-
-        expect($modVersion->isEligibleForVerification())->toBeFalse();
-    });
-
-    it('is not eligible when the mod has no guid', function (): void {
-        $mod = Mod::factory()->create(['guid' => null]);
-        $modVersion = ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '~4.0.0']);
-
-        expect($modVersion->isEligibleForVerification())->toBeFalse();
-    });
-
-    it('respects the configured minimum SPT version', function (): void {
-        config()->set('verification.min_spt_version', '5.0.0');
-
-        $modVersion = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0']);
-
-        expect($modVersion->isEligibleForVerification())->toBeFalse();
     });
 });
 
@@ -1667,30 +1625,7 @@ describe('View Addons Link', function (): void {
     });
 });
 
-describe('verification status refresh', function (): void {
-    it('refreshes the verification status from the latest completed result, ignoring incomplete runs', function (): void {
-        $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->create();
-        VerificationResult::factory()->forModVersion($version)->create();
-
-        $version->refreshVerificationStatus();
-
-        expect($version->refresh())
-            ->verification_status->toBe(VerificationStatus::Passed)
-            ->last_verified_at->not->toBeNull();
-    });
-
-    it('clears the verification status when no completed results remain', function (): void {
-        $version = ModVersion::factory()->create();
-        $version->updateQuietly(['verification_status' => VerificationStatus::Passed, 'last_verified_at' => now()]);
-
-        $version->refreshVerificationStatus();
-
-        expect($version->refresh())
-            ->verification_status->toBeNull()
-            ->last_verified_at->toBeNull();
-    });
-
+describe('latest completed verification result', function (): void {
     it('resolves the latest completed verification result, skipping newer incomplete runs', function (): void {
         $version = ModVersion::factory()->create();
         $completed = VerificationResult::factory()->forModVersion($version)->passed()->create();

@@ -24,12 +24,14 @@ beforeEach(function (): void {
 describe('manual verification submission', function (): void {
     it('queues a verification run and records a rate limiter attempt', function (): void {
         $version = ModVersion::factory()->create(['spt_version_constraint' => '>=4.0.0']);
+        $build = $version->builds()->first();
 
-        $submission = $this->service->submit($version, $this->user);
+        $submission = $this->service->submit($build, $this->user);
 
         expect($submission->outcome)->toBe(VerificationSubmissionOutcome::Queued)
             ->and($submission->result)->toBeInstanceOf(VerificationResult::class)
             ->and($submission->result->trigger)->toBe(VerificationTrigger::Manual)
+            ->and($submission->result->mod_version_build_id)->toBe($build->id)
             ->and(RateLimiter::attempts('verification-submit:'.$this->user->id))->toBe(1);
 
         Queue::assertPushed(RunVerificationJob::class);
@@ -38,7 +40,7 @@ describe('manual verification submission', function (): void {
     it('returns a missing link outcome when the version has no download link', function (): void {
         $version = ModVersion::factory()->create(['link' => '', 'spt_version_constraint' => '>=4.0.0']);
 
-        $submission = $this->service->submit($version, $this->user);
+        $submission = $this->service->submit($version->builds()->first(), $this->user);
 
         expect($submission->outcome)->toBe(VerificationSubmissionOutcome::MissingLink)
             ->and(VerificationResult::query()->count())->toBe(0);
@@ -47,7 +49,7 @@ describe('manual verification submission', function (): void {
     it('returns an ineligible outcome for mod versions below the minimum SPT version', function (): void {
         $version = ModVersion::factory()->create(['spt_version_constraint' => '~3.9.0']);
 
-        $submission = $this->service->submit($version, $this->user);
+        $submission = $this->service->submit($version->builds()->first(), $this->user);
 
         expect($submission->outcome)->toBe(VerificationSubmissionOutcome::Ineligible)
             ->and(VerificationResult::query()->count())->toBe(0);
@@ -55,9 +57,9 @@ describe('manual verification submission', function (): void {
 
     it('returns an already queued outcome when an active run exists without consuming quota', function (): void {
         $version = ModVersion::factory()->create(['spt_version_constraint' => '>=4.0.0']);
-        VerificationResult::factory()->forModVersion($version)->create();
+        VerificationResult::factory()->forBuild($version->builds()->first())->create();
 
-        $submission = $this->service->submit($version, $this->user);
+        $submission = $this->service->submit($version->builds()->first(), $this->user);
 
         expect($submission->outcome)->toBe(VerificationSubmissionOutcome::AlreadyQueued)
             ->and(RateLimiter::attempts('verification-submit:'.$this->user->id))->toBe(0)
@@ -72,7 +74,7 @@ describe('manual verification submission', function (): void {
             RateLimiter::hit('verification-submit:'.$this->user->id, 3600);
         }
 
-        $submission = $this->service->submit($version, $this->user);
+        $submission = $this->service->submit($version->builds()->first(), $this->user);
 
         expect($submission->outcome)->toBe(VerificationSubmissionOutcome::RateLimited)
             ->and($submission->retryAfterSeconds)->toBeGreaterThan(0)
@@ -86,7 +88,7 @@ describe('manual verification submission', function (): void {
 
         RateLimiter::hit('verification-submit:'.$moderator->id, 3600);
 
-        $submission = $this->service->submit($version, $moderator);
+        $submission = $this->service->submit($version->builds()->first(), $moderator);
 
         expect($submission->outcome)->toBe(VerificationSubmissionOutcome::Queued)
             ->and(RateLimiter::attempts('verification-submit:'.$moderator->id))->toBe(1);
@@ -108,7 +110,7 @@ describe('manual verification submission', function (): void {
             'spt_version_constraint' => '>=4.0.0',
         ]);
 
-        $submission = $this->service->submit($version, $this->user);
+        $submission = $this->service->submit($version->builds()->first(), $this->user);
 
         expect($submission->outcome)->toBe(VerificationSubmissionOutcome::Queued);
     });
@@ -116,7 +118,7 @@ describe('manual verification submission', function (): void {
     it('queues disabled versions', function (): void {
         $version = ModVersion::factory()->disabled()->create(['spt_version_constraint' => '>=4.0.0']);
 
-        $submission = $this->service->submit($version, $this->user);
+        $submission = $this->service->submit($version->builds()->first(), $this->user);
 
         expect($submission->outcome)->toBe(VerificationSubmissionOutcome::Queued);
     });

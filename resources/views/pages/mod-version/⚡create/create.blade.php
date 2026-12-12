@@ -131,6 +131,14 @@
                                 />
                             </flux:field>
 
+                            <div class="col-span-6 space-y-6 rounded-lg border border-gray-700 p-4">
+                            <div>
+                                <h4 class="text-sm font-medium text-gray-100">{{ __('First build') }}</h4>
+                                <p class="mt-1 text-sm text-gray-400">
+                                    {{ __('Add builds for other SPT versions from the Versions tab after saving.') }}
+                                </p>
+                            </div>
+
                             <flux:field class="col-span-6">
                                 <flux:label>{{ __('Download Link') }}</flux:label>
                                 <flux:description>
@@ -291,6 +299,7 @@
 
                                 <flux:error name="virusTotalLinks" />
                             </flux:field>
+                            </div>
 
                             <flux:field class="col-span-6">
                                 <flux:label>{{ __('Fika Compatibility') }}</flux:label>

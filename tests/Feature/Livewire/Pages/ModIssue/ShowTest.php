@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Enums\ModIssueStatus;
 use App\Models\Emoji;
 use App\Models\ModIssue;
+use App\Models\ModVersionBuild;
+use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -26,6 +28,19 @@ it('shows the issue to guests', function (): void {
         ->assertOk()
         ->assertSee('Crash on raid start')
         ->assertSee('The Issue Tracker is currently in beta');
+});
+
+it('names the affected build next to the version', function (): void {
+    $build = ModVersionBuild::factory()->for($this->mod->versions()->firstOrFail(), 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
+    $build->sptVersions()->sync([SptVersion::factory()->create(['version' => '4.1.2'])->id]);
+    $this->issue->update([
+        'affected_mod_version_id' => $build->mod_version_id,
+        'affected_mod_version_build_id' => $build->id,
+    ]);
+
+    $this->get(route('mod.issue.show', $this->params))
+        ->assertOk()
+        ->assertSeeText('v1.0.0 (SPT 4.1.2)');
 });
 
 // Separate tests: a mount that 404s never dehydrates, which leaves Livewire's redirector bound in the test app's

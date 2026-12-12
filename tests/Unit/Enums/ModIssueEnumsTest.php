@@ -54,6 +54,13 @@ it('describes a status change with type-aware labels', function (): void {
         ->toBe("changed the status from New to Won't fix");
 });
 
+it('describes SPT line changes', function (): void {
+    expect(ModIssueEventType::FixedSptLineChanged->describe(null, '3', ModIssueType::Bug))
+        ->toBe('set the fixed SPT line to SPT 3.x')
+        ->and(ModIssueEventType::FixedSptLineChanged->describe('3', null, ModIssueType::Bug))
+        ->toBe('cleared the fixed SPT line');
+});
+
 it('describes clearing the fixed version', function (): void {
     expect(ModIssueEventType::FixedVersionChanged->describe('1.2.0', null, ModIssueType::Bug))
         ->toBe('cleared the fixed version');

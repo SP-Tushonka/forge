@@ -135,7 +135,7 @@
                         <x-mod-issue.fixed-version-badge :issue="$issue" />
                     </div>
                     <p class="mt-1 text-xs text-gray-400">
-                        #{{ $issue->number }} · {{ __('opened by') }} {{ $issue->user->name }} ·
+                        #{{ $issue->number }} {{ __('opened by') }} {{ $issue->user->name }},
                         <x-time :datetime="$issue->created_at" />
                     </p>
                 </div>

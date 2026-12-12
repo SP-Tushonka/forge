@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\TrackingEventType;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\SptVersion;
 use App\Support\ModStats\DownloadStatsCollector;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -27,8 +28,8 @@ it('counts one UTC day of downloads per version and country', function (): void 
     $rows = collect($this->collector->forDay($this->day))->sortBy('country_code')->values()->all();
 
     expect($rows)->toBe([
-        ['mod_version_id' => $this->version->id, 'mod_id' => $this->version->mod_id, 'country_code' => 'DE', 'downloads' => 2],
-        ['mod_version_id' => $this->version->id, 'mod_id' => $this->version->mod_id, 'country_code' => 'US', 'downloads' => 1],
+        ['mod_version_id' => $this->version->id, 'mod_id' => $this->version->mod_id, 'country_code' => 'DE', 'spt_line' => 0, 'downloads' => 2],
+        ['mod_version_id' => $this->version->id, 'mod_id' => $this->version->mod_id, 'country_code' => 'US', 'spt_line' => 0, 'downloads' => 1],
     ]);
 });
 
@@ -66,4 +67,28 @@ it('ignores other events and other visitable types', function (): void {
     ]);
 
     expect($this->collector->forDay($this->day))->toBe([]);
+});
+
+it('groups day downloads by SPT line from the tracking event', function (): void {
+    ModStatsFixtures::download($this->version, '2026-09-17 10:00:00', 'DE', 2, 4);
+    ModStatsFixtures::download($this->version, '2026-09-17 11:00:00', 'DE', 1, 3);
+    ModStatsFixtures::download($this->version, '2026-09-17 12:00:00', 'US', 1, 4);
+
+    $rows = collect($this->collector->forDay($this->day))->sortBy(['spt_line', 'country_code'])->values()->all();
+
+    expect($rows)->toBe([
+        ['mod_version_id' => $this->version->id, 'mod_id' => $this->version->mod_id, 'country_code' => 'DE', 'spt_line' => 3, 'downloads' => 1],
+        ['mod_version_id' => $this->version->id, 'mod_id' => $this->version->mod_id, 'country_code' => 'DE', 'spt_line' => 4, 'downloads' => 2],
+        ['mod_version_id' => $this->version->id, 'mod_id' => $this->version->mod_id, 'country_code' => 'US', 'spt_line' => 4, 'downloads' => 1],
+    ]);
+});
+
+it('falls back to the default build line for events without one', function (): void {
+    $this->version->defaultBuild->sptVersions()->sync([SptVersion::factory()->create(['version' => '4.1.0'])->id]);
+    ModStatsFixtures::download($this->version, '2026-09-17 10:00:00', 'DE', 2);
+    ModStatsFixtures::download($this->version, '2026-09-17 11:00:00', 'DE', 1, 3);
+
+    $rows = collect($this->collector->forDay($this->day))->sortBy('spt_line')->pluck('downloads', 'spt_line')->all();
+
+    expect($rows)->toBe([3 => 1, 4 => 2]);
 });

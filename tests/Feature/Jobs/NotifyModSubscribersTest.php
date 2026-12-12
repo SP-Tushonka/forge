@@ -6,10 +6,12 @@ use App\Jobs\NotifyModSubscribers;
 use App\Models\Mod;
 use App\Models\ModSubscription;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use App\Notifications\ModUpdatesDigestNotification;
 use App\Notifications\ModVersionReleasedNotification;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function (): void {
@@ -215,6 +217,136 @@ it('resumes notifying a subscriber once they stop ignoring the mod', function ()
     new NotifyModSubscribers()->handle();
 
     Notification::assertSentTo($this->subscriber, ModVersionReleasedNotification::class);
+});
+
+describe('builds', function (): void {
+    beforeEach(function (): void {
+        SptVersion::factory()->create(['version' => '3.11.4']);
+        SptVersion::factory()->create(['version' => '4.0.13']);
+    });
+
+    it('covers only the visible builds that exist when the version is announced', function (): void {
+        SptVersion::factory()->unpublished()->create(['version' => '5.0.0']);
+        $version = releaseVersion($this->mod, ['spt_version_constraint' => '~4.0.0']);
+        ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->create(['spt_version_constraint' => '~3.11.0']);
+        $early = ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->create(['spt_version_constraint' => '~5.0.0']);
+        $disabled = ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->disabled()->create(['spt_version_constraint' => '~3.11.0']);
+
+        new NotifyModSubscribers()->handle();
+        new NotifyModSubscribers()->handle();
+
+        Notification::assertSentToTimes($this->subscriber, ModVersionReleasedNotification::class, 1);
+        Notification::assertSentTo($this->subscriber, ModVersionReleasedNotification::class,
+            fn (ModVersionReleasedNotification $notification): bool => ! $notification->isBuild
+                && $notification->sptVersions === ['SPT 4.0.13', 'SPT 3.11.4']);
+        expect($version->builds()->whereNotNull('subscribers_notified_at')->count())->toBe(2)
+            ->and($version->builds()->whereNull('subscribers_notified_at')->pluck('id')->all())->toEqualCanonicalizing([$early->id, $disabled->id]);
+    });
+
+    it('announces an early SPT 5.0 build on release day even when it existed at announcement', function (string $versionRange, string $addedRange): void {
+        $spt50 = SptVersion::factory()->unpublished()->create(['version' => '5.0.0']);
+        $version = releaseVersion($this->mod, ['spt_version_constraint' => $versionRange]);
+        ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->create(['spt_version_constraint' => $addedRange]);
+        $early = $version->builds()->where('spt_version_constraint', '~5.0.0')->sole();
+
+        new NotifyModSubscribers()->handle();
+
+        Notification::assertSentToTimes($this->subscriber, ModVersionReleasedNotification::class, 1);
+        Notification::assertSentTo($this->subscriber, ModVersionReleasedNotification::class,
+            fn (ModVersionReleasedNotification $notification): bool => ! $notification->isBuild && $notification->sptVersions === ['SPT 4.0.13']);
+        expect($early->fresh()->subscribers_notified_at)->toBeNull();
+
+        $spt50->update(['publish_date' => now()->subMinute()]);
+        new NotifyModSubscribers()->handle();
+
+        Notification::assertSentToTimes($this->subscriber, ModVersionReleasedNotification::class, 2);
+        Notification::assertSentTo($this->subscriber, ModVersionReleasedNotification::class,
+            fn (ModVersionReleasedNotification $notification): bool => $notification->isBuild && $notification->sptVersion === 'SPT 5.0.0');
+        expect($early->fresh()->subscribers_notified_at)->not->toBeNull();
+    })->with([
+        'added after the version' => ['~4.0.0', '~5.0.0'],
+        'the version first build' => ['~5.0.0', '~4.0.0'],
+    ]);
+
+    it('announces a build added to an announced version', function (): void {
+        $this->mod->update(['name' => 'Black Exfil Revision']);
+        $version = releaseVersion($this->mod, [
+            'version' => '1.0.0',
+            'spt_version_constraint' => '~4.0.0',
+            'subscribers_notified_at' => now()->subDay(),
+        ]);
+        ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->create(['spt_version_constraint' => '~3.11.0']);
+
+        new NotifyModSubscribers()->handle();
+
+        Notification::assertSentToTimes($this->subscriber, ModVersionReleasedNotification::class, 1);
+        Notification::assertSentTo($this->subscriber, ModVersionReleasedNotification::class,
+            fn (ModVersionReleasedNotification $notification): bool => $notification->toArray($this->subscriber)['is_build'] === true
+                && $notification->toArray($this->subscriber)['spt_version'] === 'SPT 3.11.4');
+        Notification::assertSentTo($this->subscriber, ModUpdatesDigestNotification::class,
+            fn (ModUpdatesDigestNotification $digest): bool => in_array(
+                '**Black Exfil Revision** version **1.0.0** is now available for SPT 3.11.4.',
+                $digest->toMail($this->subscriber)->introLines,
+                true,
+            ));
+    });
+
+    it('waits to announce a build until an SPT version it covers is released', function (): void {
+        $spt50 = SptVersion::factory()->unpublished()->create(['version' => '5.0.0']);
+        $version = releaseVersion($this->mod, [
+            'spt_version_constraint' => '~4.0.0',
+            'subscribers_notified_at' => now()->subDay(),
+            'created_at' => now()->subWeek(),
+        ]);
+        $build = ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->create(['spt_version_constraint' => '~5.0.0']);
+
+        new NotifyModSubscribers()->handle();
+
+        Notification::assertNothingSent();
+        expect($build->fresh()->subscribers_notified_at)->toBeNull()
+            ->and($version->fresh()->latest_build_at->toDateTimeString())->toBe($version->created_at->toDateTimeString());
+
+        $spt50->update(['publish_date' => now()->subMinute()]);
+        Cache::put('homepage:sections:updated', [$this->mod->id]);
+        new NotifyModSubscribers()->handle();
+
+        Notification::assertSentToTimes($this->subscriber, ModVersionReleasedNotification::class, 1);
+        Notification::assertSentTo($this->subscriber, ModVersionReleasedNotification::class,
+            fn (ModVersionReleasedNotification $notification): bool => $notification->isBuild && $notification->sptVersion === 'SPT 5.0.0');
+        expect($build->fresh()->subscribers_notified_at)->not->toBeNull()
+            ->and($version->fresh()->latest_build_at->toDateTimeString())->toBe($build->created_at->toDateTimeString())
+            ->and(Cache::has('homepage:sections:updated'))->toBeFalse();
+    });
+
+    it('never announces a disabled build', function (): void {
+        $version = releaseVersion($this->mod, [
+            'spt_version_constraint' => '~4.0.0',
+            'subscribers_notified_at' => now()->subDay(),
+        ]);
+        $build = ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->disabled()->create(['spt_version_constraint' => '~3.11.0']);
+
+        new NotifyModSubscribers()->handle();
+
+        Notification::assertNothingSent();
+        expect($build->fresh()->subscribers_notified_at)->toBeNull();
+    });
+
+    it('claims a stale late build without announcing it', function (): void {
+        SptVersion::query()->where('version', '3.11.4')->update(['publish_date' => now()->subMonth()]);
+        $version = releaseVersion($this->mod, [
+            'spt_version_constraint' => '~4.0.0',
+            'subscribers_notified_at' => now()->subMonth(),
+        ]);
+        $build = ModVersionBuild::factory()->for($version, 'modVersion')->unannounced()->create([
+            'spt_version_constraint' => '~3.11.0',
+            'created_at' => now()->subDays(8),
+        ]);
+
+        new NotifyModSubscribers()->handle();
+
+        Notification::assertNothingSent();
+        expect($build->fresh()->subscribers_notified_at)->not->toBeNull();
+    });
 });
 
 describe('email digest', function (): void {

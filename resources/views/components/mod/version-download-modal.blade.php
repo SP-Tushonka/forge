@@ -179,7 +179,7 @@
                                 <p class="text-xs text-gray-400">
                                     {{ __('Requires') }} v{{ $dependency->version }}
                                     @if ($dependency->mod->owner)
-                                        &middot;
+                                        by
                                         <x-user-name :user="$dependency->mod->owner" />
                                     @endif
                                 </p>

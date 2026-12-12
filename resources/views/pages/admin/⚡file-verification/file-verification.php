@@ -6,12 +6,16 @@ use App\Enums\VerificationTrigger;
 use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\VerificationResult;
+use App\Services\ModVersionBuildService;
 use App\Support\DataTransferObjects\FileTreeNode;
 use App\Support\DataTransferObjects\VerificationCheck;
+use App\Support\VersionMatcher;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
@@ -25,6 +29,11 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
     use WithPagination;
 
     private const int MAX_TREE_FILES = 1000;
+
+    /**
+     * What a result's row name reads from its build.
+     */
+    private const array BUILD_RELATIONS = ['build.latestSptVersion', 'build.modVersion.mod'];
 
     /**
      * Filter properties.
@@ -47,7 +56,7 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
 
     public ?int $queueModId = null;
 
-    public ?int $queueModVersionId = null;
+    public ?int $queueBuildId = null;
 
     /**
      * Initialize the component.
@@ -70,6 +79,7 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
                 'id',
                 'verifiable_type',
                 'verifiable_id',
+                'mod_version_build_id',
                 'status',
                 'trigger',
                 'download_ok',
@@ -78,10 +88,13 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
                 'created_at',
                 'updated_at',
             ])
-            ->with(['verifiable' => fn (MorphTo $morphTo) => $morphTo->morphWith([ // @phpstan-ignore argument.type
-                ModVersion::class => ['mod'],
-                AddonVersion::class => ['addon'],
-            ])]);
+            ->with([
+                'verifiable' => fn (MorphTo $morphTo) => $morphTo->morphWith([ // @phpstan-ignore argument.type
+                    ModVersion::class => ['mod'],
+                    AddonVersion::class => ['addon'],
+                ]),
+                ...self::BUILD_RELATIONS,
+            ]);
 
         if ($this->statusFilter !== '' && $this->statusFilter !== '0') {
             $query->where('status', $this->statusFilter);
@@ -100,7 +113,7 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
             return null;
         }
 
-        return VerificationResult::query()->with('verifiable')->find($this->selectedResultId);
+        return VerificationResult::query()->with(['verifiable', ...self::BUILD_RELATIONS])->find($this->selectedResultId);
     }
 
     /**
@@ -144,7 +157,7 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
     }
 
     /**
-     * Mods with at least one downloadable version whose name matches the queue search term.
+     * Mods with at least one downloadable build whose name matches the queue search term.
      *
      * @return Collection<int, Mod>
      */
@@ -159,7 +172,7 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
 
         return Mod::query()
             ->whereLike('name', '%'.$term.'%')
-            ->whereHas('versions', fn (Builder $query): Builder => $query->where('link', '!=', ''))
+            ->whereHas('versions.builds', fn (Builder $query): Builder => $query->where('link', '!=', ''))
             ->orderBy('name')
             ->limit(10)
             ->get();
@@ -175,7 +188,7 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
     }
 
     /**
-     * The selected mod's downloadable versions, newest first.
+     * The selected mod's versions with downloadable builds, newest first, each with only those builds loaded.
      *
      * @return Collection<int, ModVersion>
      */
@@ -188,7 +201,26 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
             return new Collection;
         }
 
-        return $mod->versions()->where('link', '!=', '')->get();
+        $hasLink = fn (Builder|HasMany $query): Builder|HasMany => $query->where('link', '!=', '');
+
+        return $mod->versions()
+            ->whereHas('builds', $hasLink)
+            ->with(['builds' => $hasLink, 'builds.latestSptVersion'])
+            ->get();
+    }
+
+    /**
+     * The queue modal's status note for a build: why it cannot be verified, or its verification status.
+     */
+    public function queueBuildStatus(ModVersionBuild $build): string
+    {
+        $minimum = config()->string('verification.min_spt_version', '4.0.0');
+
+        if (! VersionMatcher::intersects($build->spt_version_constraint, '>='.$minimum)) {
+            return sprintf('Not eligible (below SPT %s)', $minimum);
+        }
+
+        return $build->verification_status?->label() ?? 'Unverified';
     }
 
     /**
@@ -196,7 +228,7 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
      */
     public function openQueueModal(): void
     {
-        $this->reset('queueSearch', 'queueModId', 'queueModVersionId');
+        $this->reset('queueSearch', 'queueModId', 'queueBuildId');
         $this->showQueueModal = true;
     }
 
@@ -206,16 +238,16 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
     public function closeQueueModal(): void
     {
         $this->showQueueModal = false;
-        $this->reset('queueSearch', 'queueModId', 'queueModVersionId');
+        $this->reset('queueSearch', 'queueModId', 'queueBuildId');
     }
 
     /**
-     * Select the mod whose versions can be queued, clearing any previously selected version.
+     * Select the mod whose builds can be queued, clearing any previously selected build.
      */
     public function selectQueueMod(int $modId): void
     {
         $this->queueModId = $modId;
-        $this->queueModVersionId = null;
+        $this->queueBuildId = null;
     }
 
     /**
@@ -223,40 +255,40 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
      */
     public function clearQueueMod(): void
     {
-        $this->reset('queueModId', 'queueModVersionId');
+        $this->reset('queueModId', 'queueBuildId');
     }
 
     /**
-     * Queue a manual verification for the selected mod version.
+     * Queue a manual verification for the selected build.
      */
-    public function queueSelectedVersion(): void
+    public function queueSelectedBuild(): void
     {
-        if ($this->queueModVersionId === null) {
+        if ($this->queueBuildId === null) {
             return;
         }
 
-        $modVersion = ModVersion::query()->findOrFail($this->queueModVersionId);
+        $build = ModVersionBuild::query()->findOrFail($this->queueBuildId);
 
-        if ($modVersion->link === '') {
-            Flux::toast(heading: 'Error', text: 'This version has no download link to verify.', variant: 'danger');
+        if ($build->link === '') {
+            Flux::toast(heading: 'Error', text: 'This build has no download link to verify.', variant: 'danger');
             $this->closeQueueModal();
 
             return;
         }
 
-        if (! $modVersion->isEligibleForVerification()) {
+        if (! $build->isEligibleForVerification()) {
             Flux::toast(heading: 'Not Eligible', text: $this->ineligibleVersionMessage(), variant: 'warning');
             $this->closeQueueModal();
 
             return;
         }
 
-        $result = VerificationResult::dispatchFor($modVersion, VerificationTrigger::Manual);
+        $result = VerificationResult::dispatchFor($build, VerificationTrigger::Manual);
 
         if ($result instanceof VerificationResult) {
-            Flux::toast(heading: 'Verification Queued', text: 'A verification job has been queued for this version.', variant: 'success');
+            Flux::toast(heading: 'Verification Queued', text: 'A verification job has been queued for this build.', variant: 'success');
         } else {
-            Flux::toast(heading: 'Already Pending', text: 'A verification is already pending for this version.', variant: 'warning');
+            Flux::toast(heading: 'Already Pending', text: 'A verification is already pending for this build.', variant: 'warning');
         }
 
         $this->closeQueueModal();
@@ -281,28 +313,25 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
     }
 
     /**
-     * Re-verify a specific verification result's verifiable entity.
+     * Re-verify the build or addon version a verification result belongs to.
      */
     public function reverify(int $resultId): void
     {
-        $originalResult = VerificationResult::query()->with('verifiable')->findOrFail($resultId);
+        $target = $this->targetOf(VerificationResult::query()->findOrFail($resultId));
 
-        /** @var ModVersion|AddonVersion|null $verifiable */
-        $verifiable = $originalResult->verifiable;
-
-        if (! $verifiable instanceof ModVersion && ! $verifiable instanceof AddonVersion) {
+        if ($target === null) {
             Flux::toast(heading: 'Error', text: 'The associated version no longer exists.', variant: 'danger');
 
             return;
         }
 
-        if ($verifiable instanceof ModVersion && ! $verifiable->isEligibleForVerification()) {
+        if ($target instanceof ModVersionBuild && ! $target->isEligibleForVerification()) {
             Flux::toast(heading: 'Not Eligible', text: $this->ineligibleVersionMessage(), variant: 'warning');
 
             return;
         }
 
-        $result = VerificationResult::dispatchFor($verifiable, VerificationTrigger::Manual);
+        $result = VerificationResult::dispatchFor($target, VerificationTrigger::Manual);
 
         if ($result instanceof VerificationResult) {
             Flux::toast(heading: 'Verification Dispatched', text: 'Re-verification job has been dispatched.', variant: 'success');
@@ -312,11 +341,11 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
     }
 
     /**
-     * Delete a verification result and refresh the verifiable's denormalized verification status.
+     * Delete a verification result and refresh the denormalized verification status of its build or addon version.
      */
     public function deleteResult(int $resultId): void
     {
-        $result = VerificationResult::query()->with('verifiable')->find($resultId);
+        $result = VerificationResult::query()->find($resultId);
 
         if ($result === null) {
             Flux::toast(heading: 'Error', text: 'The verification result no longer exists.', variant: 'danger');
@@ -324,13 +353,14 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
             return;
         }
 
-        /** @var ModVersion|AddonVersion|null $verifiable */
-        $verifiable = $result->verifiable;
+        $target = $this->targetOf($result);
 
         $result->delete();
 
-        if ($verifiable instanceof ModVersion || $verifiable instanceof AddonVersion) {
-            $verifiable->refreshVerificationStatus();
+        $target?->refreshVerificationStatus();
+
+        if ($target instanceof ModVersionBuild) {
+            resolve(ModVersionBuildService::class)->syncLegacyColumns($target->modVersion);
         }
 
         if ($this->selectedResultId === $resultId) {
@@ -341,10 +371,14 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
     }
 
     /**
-     * Get the display name for a verifiable entity.
+     * Get the display name for a verifiable entity, naming a mod version's build when the result has one.
      */
     public function getVerifiableName(VerificationResult $result): string
     {
+        if ($result->build !== null) {
+            return $result->build->getTrackingTitle();
+        }
+
         /** @var ModVersion|AddonVersion|null $verifiable */
         $verifiable = $result->verifiable;
 
@@ -400,5 +434,23 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
             'Verification only runs for versions compatible with SPT %s or newer.',
             config()->string('verification.min_spt_version', '4.0.0'),
         );
+    }
+
+    /**
+     * What a result verified: its build, its addon version, or the default build of a version whose run predates builds.
+     */
+    private function targetOf(VerificationResult $result): ModVersionBuild|AddonVersion|null
+    {
+        if ($result->build !== null) {
+            return $result->build;
+        }
+
+        $verifiable = $result->verifiable;
+
+        return match (true) {
+            $verifiable instanceof ModVersion => $verifiable->defaultBuild,
+            $verifiable instanceof AddonVersion => $verifiable,
+            default => null,
+        };
     }
 };

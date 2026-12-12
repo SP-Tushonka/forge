@@ -79,6 +79,20 @@
                 data-test="issue-fixed-version-input"
             />
 
+            <flux:select
+                wire:model="fixedSptLine"
+                variant="listbox"
+                :label="__('SPT line')"
+                badge="Optional"
+                :description="__('Subscribers hear about the fix once the fixed version has a public build for this SPT line. Leave it empty to tell them as soon as that version is out.')"
+                data-test="issue-fixed-spt-line-select"
+            >
+                <flux:select.option value="">{{ __('Any SPT version') }}</flux:select.option>
+                @foreach ($this->sptLines as $line => $label)
+                    <flux:select.option value="{{ $line }}">{{ $label }}</flux:select.option>
+                @endforeach
+            </flux:select>
+
             <flux:button
                 size="sm"
                 type="submit"

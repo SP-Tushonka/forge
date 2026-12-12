@@ -47,8 +47,8 @@
                         <span class="text-zinc-400">#{{ $mod->id }}</span>
                     </flux:heading>
                     <flux:subheading>
-                        {{ $mod->owner?->name ?? __('Unowned') }} ·
-                        {{ $mod->category?->title ?? __('No category') }} ·
+                        {{ $mod->owner?->name ?? __('Unowned') }},
+                        {{ $mod->category?->title ?? __('No category') }},
                         {{ $mod->license?->name ?? __('No license') }}
                     </flux:subheading>
                 </div>
@@ -279,7 +279,7 @@
                         @foreach ($mod->versions as $version)
                             <flux:table.row :key="'version-' . $version->id">
                                 <flux:table.cell class="font-mono text-xs">{{ $version->version }}</flux:table.cell>
-                                <flux:table.cell class="font-mono text-xs">{{ $version->spt_version_constraint }}</flux:table.cell>
+                                <flux:table.cell class="font-mono text-xs">{{ $version->builds->pluck('spt_version_constraint')->implode(' | ') }}</flux:table.cell>
                                 {{-- Always renders a publish state, so the column is never blank. --}}
                                 <flux:table.cell>
                                     <div class="flex flex-wrap gap-1">

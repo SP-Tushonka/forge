@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Enums\ModIssueType;
 use App\Models\ModIssue;
 use App\Models\ModIssueBan;
+use App\Models\ModVersionBuild;
+use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -31,7 +33,7 @@ it('opens a bug against the latest version and lands on the issue', function ():
     Livewire::actingAs($this->member)
         ->test('pages::mod-issue.create', $this->params)
         ->assertSeeHtml('data-test="issue-tracker-beta-notice"')
-        ->assertSet('affectedVersionId', $version->id)
+        ->assertSet('affected', (string) $version->id)
         ->set('title', 'Crash on raid start')
         ->set('body', 'It crashes every time I load into Customs.')
         ->call('save')
@@ -49,9 +51,9 @@ it('needs a version for a bug but none for a feature request', function (): void
         ->test('pages::mod-issue.create', $this->params)
         ->set('title', 'Crash on raid start')
         ->set('body', 'It crashes every time I load into Customs.')
-        ->set('affectedVersionId', null)
+        ->set('affected', '')
         ->call('save')
-        ->assertHasErrors(['affectedVersionId' => 'required'])
+        ->assertHasErrors(['affected' => 'required'])
         ->set('type', ModIssueType::Feature->value)
         ->call('save')
         ->assertHasNoErrors();
@@ -77,7 +79,7 @@ it('lets a question go without a version but makes a compatibility report name o
     Livewire::actingAs($this->member)
         ->test('pages::mod-issue.create', $this->params)
         ->set('type', ModIssueType::Question->value)
-        ->set('affectedVersionId', null)
+        ->set('affected', '')
         ->set('title', 'How do I configure this?')
         ->set('body', 'I cannot work out where the config file lives.')
         ->call('save')
@@ -86,11 +88,11 @@ it('lets a question go without a version but makes a compatibility report name o
     Livewire::actingAs($this->member)
         ->test('pages::mod-issue.create', $this->params)
         ->set('type', ModIssueType::Compatibility->value)
-        ->set('affectedVersionId', null)
+        ->set('affected', '')
         ->set('title', 'Conflicts with another mod')
         ->set('body', 'Both mods patch the same loot table and the raid never loads.')
         ->call('save')
-        ->assertHasErrors(['affectedVersionId' => 'required']);
+        ->assertHasErrors(['affected' => 'required']);
 
     expect(ModIssue::query()->sole()->type)->toBe(ModIssueType::Question);
 });
@@ -117,9 +119,61 @@ it('rejects a version belonging to another mod', function (): void {
         ->test('pages::mod-issue.create', $this->params)
         ->set('title', 'Crash on raid start')
         ->set('body', 'It crashes every time I load into Customs.')
-        ->set('affectedVersionId', $foreign->id)
+        ->set('affected', (string) $foreign->id)
         ->call('save')
-        ->assertHasErrors(['affectedVersionId' => 'in']);
+        ->assertHasErrors(['affected' => 'in']);
+});
+
+/**
+ * Adds a second build to the mod's only version, covering a published SPT version.
+ */
+function addSptBuild(object $test): ModVersionBuild
+{
+    $build = ModVersionBuild::factory()->for($test->mod->versions()->firstOrFail(), 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
+    $build->sptVersions()->sync([SptVersion::factory()->create(['version' => '4.1.2'])->id]);
+
+    return $build;
+}
+
+it('lists one affected entry per build for multi-build versions', function (): void {
+    $version = $this->mod->versions()->firstOrFail();
+    $legacy = $version->builds()->sole();
+    $build = addSptBuild($this);
+    ModVersionBuild::factory()->for($version, 'modVersion')->disabled()->create();
+
+    $page = Livewire::actingAs($this->member)->test('pages::mod-issue.create', $this->params);
+
+    expect($page->instance()->affectedOptions)->toBe([
+        $version->id.':'.$legacy->id => 'v1.0.0 (Legacy)',
+        $version->id.':'.$build->id => 'v1.0.0 (SPT 4.1.2)',
+    ]);
+    $page->assertSet('affected', $version->id.':'.$legacy->id);
+});
+
+it('keeps the single entry for a single-build version', function (): void {
+    $version = $this->mod->versions()->firstOrFail();
+
+    $page = Livewire::actingAs($this->member)->test('pages::mod-issue.create', $this->params);
+
+    expect($page->instance()->affectedOptions)->toBe([(string) $version->id => 'v1.0.0']);
+});
+
+it('stores the build picked from a multi-build version', function (): void {
+    $version = $this->mod->versions()->firstOrFail();
+    $build = addSptBuild($this);
+
+    Livewire::actingAs($this->member)
+        ->test('pages::mod-issue.create', $this->params)
+        ->set('affected', $version->id.':'.$build->id)
+        ->set('title', 'Crash on raid start')
+        ->set('body', 'It crashes every time I load into Customs.')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $issue = ModIssue::query()->sole();
+
+    expect($issue->affected_mod_version_id)->toBe($version->id)
+        ->and($issue->affected_mod_version_build_id)->toBe($build->id);
 });
 
 it('forbids banned members, and every member once issues are off', function (): void {

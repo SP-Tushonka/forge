@@ -8,6 +8,7 @@ use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\ModUserDownload;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\Scopes\PublishedScope;
 use App\Models\User;
 use App\Support\SpeculativeRequest;
@@ -19,7 +20,46 @@ use Illuminate\Support\Facades\RateLimiter;
 
 final class ModVersionController extends Controller
 {
-    public function show(Request $request, int $modId, string $slug, string $version): RedirectResponse
+    public function show(Request $request, int $modId, string $slug, string $version, ?int $buildId = null): RedirectResponse
+    {
+        $build = $buildId === null
+            ? $this->defaultBuild($modId, $slug, $version)
+            : $this->requestedBuild($buildId, $modId, $slug, $version);
+
+        $modVersion = $build->modVersion;
+
+        Gate::authorize('download', $build);
+
+        // A prefetch is the browser guessing, not the visitor downloading. The link is external, so the cross-origin
+        // redirect discards the speculation and the real click returns here to be counted exactly once.
+        if (SpeculativeRequest::isPrefetch($request)) {
+            return redirect($build->link, 307);
+        }
+
+        // Rate limit the downloads to 5 per minute.
+        $rateIdentifier = $request->user()?->id ?: $request->session()->getId();
+        $rateKey = sprintf('mod.version.download.%s.%d', $rateIdentifier, $modId);
+        abort_if(RateLimiter::tooManyAttempts($rateKey, maxAttempts: 5), 429);
+
+        // Track the download event.
+        Track::event(TrackingEventType::MOD_DOWNLOAD, $modVersion, ['build_id' => $build->id, 'spt_line' => $build->sptLine()]);
+
+        // Increment downloads counts in the background.
+        defer(fn () => $build->incrementDownloads());
+
+        $user = $request->user();
+        if ($user instanceof User) {
+            defer(fn () => ModUserDownload::record($user, $modVersion));
+        }
+
+        // Increment the rate limiter.
+        RateLimiter::increment($rateKey);
+
+        // Redirect to the download link, using a 307 status code to prevent browsers from caching.
+        return redirect($build->link, 307);
+    }
+
+    private function defaultBuild(int $modId, string $slug, string $version): ModVersionBuild
     {
         $modVersion = ModVersion::query()
             ->withoutGlobalScope(PublishedScope::class)
@@ -31,34 +71,25 @@ final class ModVersionController extends Controller
             ->with(['mod' => fn (Relation $query): Relation => $query->withoutGlobalScope(PublishedScope::class)])
             ->firstOrFail();
 
-        Gate::authorize('download', $modVersion);
+        // A default build the viewer can't see (unreleased SPT only) is never served while a visible one exists.
+        $build = $modVersion->visibleBuilds()->first() ?? $modVersion->defaultBuild;
+        abort_if($build === null, 404);
 
-        // A prefetch is the browser guessing, not the visitor downloading. The link is external, so the cross-origin
-        // redirect discards the speculation and the real click returns here to be counted exactly once.
-        if (SpeculativeRequest::isPrefetch($request)) {
-            return redirect($modVersion->link, 307);
-        }
+        return $build->setRelation('modVersion', $modVersion);
+    }
 
-        // Rate limit the downloads to 5 per minute.
-        $rateIdentifier = $request->user()?->id ?: $request->session()->getId();
-        $rateKey = sprintf('mod.version.download.%s.%d', $rateIdentifier, $modId);
-        abort_if(RateLimiter::tooManyAttempts($rateKey, maxAttempts: 5), 429);
+    private function requestedBuild(int $buildId, int $modId, string $slug, string $version): ModVersionBuild
+    {
+        $build = ModVersionBuild::query()
+            ->with(['modVersion.mod' => fn (Relation $query): Relation => $query->withoutGlobalScope(PublishedScope::class)])
+            ->findOrFail($buildId);
 
-        // Track the download event.
-        Track::event(TrackingEventType::MOD_DOWNLOAD, $modVersion);
+        $modVersion = $build->modVersion;
+        abort_unless(
+            $modVersion->mod_id === $modId && $modVersion->mod->slug === $slug && $modVersion->version === $version,
+            404,
+        );
 
-        // Increment downloads counts in the background.
-        defer(fn () => $modVersion->incrementDownloads());
-
-        $user = $request->user();
-        if ($user instanceof User) {
-            defer(fn () => ModUserDownload::record($user, $modVersion));
-        }
-
-        // Increment the rate limiter.
-        RateLimiter::increment($rateKey);
-
-        // Redirect to the download link, using a 307 status code to prevent browsers from caching.
-        return redirect($modVersion->link, 307);
+        return $build;
     }
 }

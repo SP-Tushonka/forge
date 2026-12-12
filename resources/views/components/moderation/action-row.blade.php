@@ -121,6 +121,33 @@
                         @endif
                     @endif
                 </div>
+            @elseif ($action->visitable instanceof \App\Models\ModVersionBuild)
+                {{-- Mod Build Target --}}
+                @php($buildMod = $action->visitable->modVersion?->mod)
+                <div class="flex min-w-0 flex-col">
+                    <span class="text-sm font-medium text-gray-100">
+                        v{{ $action->visitable->modVersion?->version }} ({{ $action->visitable->label() }})
+                    </span>
+                    @if ($buildMod)
+                        <a
+                            href="{{ route('mod.show', ['modId' => $buildMod->id, 'slug' => $buildMod->slug]) }}"
+                            class="max-w-48 truncate text-xs text-gray-400 underline hover:text-gray-300"
+                            wire:navigate
+                        >
+                            {{ $buildMod->name }}
+                        </a>
+                        @if ($buildMod->owner)
+                            <span class="text-xs text-gray-500">
+                                by
+                                <a
+                                    href="{{ $buildMod->owner->profile_url }}"
+                                    class="underline hover:text-gray-400"
+                                    wire:navigate
+                                >{{ $buildMod->owner->name }}</a>
+                            </span>
+                        @endif
+                    @endif
+                </div>
             @elseif ($action->visitable instanceof \App\Models\AddonVersion)
                 {{-- Addon Version Target --}}
                 <div class="flex min-w-0 flex-col">

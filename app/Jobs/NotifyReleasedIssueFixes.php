@@ -51,6 +51,15 @@ final class NotifyReleasedIssueFixes implements ShouldQueue
                     $legacy->legacyPubliclyVisible();
                 });
             })
+            ->when($issue->fixed_spt_line !== null, function (Builder $query) use ($issue): void {
+                $query->whereHas('builds', function (Builder $builds) use ($issue): void {
+                    $builds->where('disabled', false)->whereHas('sptVersions', function (Builder $spt) use ($issue): void {
+                        $spt->where('version_major', $issue->fixed_spt_line)
+                            ->whereNotNull('publish_date')
+                            ->where('publish_date', '<=', now());
+                    });
+                });
+            })
             ->exists();
 
         if (! $released) {

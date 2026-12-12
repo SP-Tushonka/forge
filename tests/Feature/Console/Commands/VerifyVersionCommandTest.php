@@ -7,6 +7,7 @@ use App\Enums\VerificationStatus;
 use App\Jobs\RunVerificationJob;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
 use Illuminate\Support\Facades\Queue;
@@ -26,7 +27,31 @@ it('dispatches verification job for a valid mod version', function (): void {
 
     Queue::assertPushedOn('verification', RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(1)
-        ->and(VerificationResult::query()->first())->status->toBe(VerificationStatus::Pending);
+        ->and(VerificationResult::query()->first())
+        ->status->toBe(VerificationStatus::Pending)
+        ->mod_version_build_id->toBe($modVersion->defaultBuild->id);
+});
+
+it('dispatches verification for a build', function (): void {
+    Queue::fake([RunVerificationJob::class]);
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $modVersion = ModVersion::factory()->for($mod)->create([
+        'link' => 'https://example.com/mod.zip',
+        'spt_version_constraint' => '>=4.0.0',
+    ]);
+    $build = ModVersionBuild::factory()->for($modVersion, 'modVersion')->create([
+        'link' => 'https://example.com/mod-41.zip',
+        'spt_version_constraint' => '~4.1.0',
+    ]);
+
+    $this->artisan(VerifyVersionCommand::class, ['type' => 'mod_version_build', 'id' => $build->id])
+        ->expectsOutput(sprintf('Verification job dispatched for mod_version_build #%d.', $build->id))
+        ->assertSuccessful();
+
+    expect(VerificationResult::query()->sole())
+        ->mod_version_build_id->toBe($build->id)
+        ->download_url->toBe('https://example.com/mod-41.zip');
 });
 
 it('fails for non-existent version', function (): void {

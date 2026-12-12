@@ -11,17 +11,20 @@ use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\Comment;
 use App\Models\Conversation;
+use App\Models\ConversationSubscription;
 use App\Models\Message;
 use App\Models\Mod;
 use App\Models\ModClaim;
 use App\Models\ModList;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use LogicException;
@@ -41,6 +44,7 @@ final class ModeratorChatService
         $recipients = match (true) {
             $subject instanceof Mod, $subject instanceof Addon => collect([$subject->owner])->merge($subject->collaborators),
             $subject instanceof ModVersion => $this->recipientsFor($subject->mod),
+            $subject instanceof ModVersionBuild => $this->recipientsFor($subject->modVersion->mod),
             $subject instanceof AddonVersion => $this->recipientsFor($subject->addon),
             $subject instanceof Comment, $subject instanceof ModClaim => collect([$subject->user]),
             $subject instanceof ModList => collect([$subject->owner]),
@@ -90,6 +94,40 @@ final class ModeratorChatService
         ]);
     }
 
+    public function isSubscribed(Conversation $chat, User $staff): bool
+    {
+        return $chat->subscriptions()
+            ->where('user_id', $staff->id)
+            ->where('notifications_enabled', true)
+            ->exists();
+    }
+
+    /**
+     * An unsubscribe keeps its row, so a later action by the same moderator doesn't subscribe them again.
+     */
+    public function setSubscribed(Conversation $chat, User $staff, bool $subscribed): void
+    {
+        $chat->subscriptions()->updateOrCreate(['user_id' => $staff->id], ['notifications_enabled' => $subscribed]);
+    }
+
+    /**
+     * Staff subscriptions to the chat, with their user loaded. Checked at read time, so anyone who has since left staff
+     * drops out. A subscription's updated_at is when it was last turned on.
+     *
+     * @return Collection<int, ConversationSubscription>
+     */
+    public function subscriptionsFor(Conversation $chat): Collection
+    {
+        return $chat->subscriptions()
+            ->where('notifications_enabled', true)
+            ->with('user')
+            ->get()
+            ->filter(fn (ConversationSubscription $subscription): bool => $subscription->user instanceof User
+                && Gate::forUser($subscription->user)->allows('moderate', $chat))
+            ->values()
+            ->toBase();
+    }
+
     /**
      * @param  Collection<int, User>|null  $recipients
      * @return Collection<int, Message>
@@ -114,17 +152,36 @@ final class ModeratorChatService
             ? sprintf('**%s**', $title)
             : sprintf('**%s:** %s', $title, addcslashes($this->itemName($subject), '\\`*_~[]()<>#'));
         $moderator = User::moderatorAccount();
+        $author = $event->visitor_id !== null ? User::query()->find($event->visitor_id) : null;
 
         // Recipients are only ever read by id: callers may pass users loaded with just that column, and strict mode
         // throws on any other attribute.
         return $recipients
             ->reject(fn (User $recipient): bool => $recipient->id === $moderator->id)
             ->values()
-            ->map(fn (User $recipient): Message => $this->send($this->openChat($recipient, $moderator), $moderator, [
-                'content' => $header."\n\n".$userMessage,
-                'author_id' => $event->visitor_id,
-                'tracking_event_id' => $event->id,
-            ]));
+            ->map(function (User $recipient) use ($moderator, $author, $header, $userMessage, $event): Message {
+                $chat = $this->openChat($recipient, $moderator);
+                $message = $this->send($chat, $moderator, [
+                    'content' => $header."\n\n".$userMessage,
+                    'author_id' => $event->visitor_id,
+                    'tracking_event_id' => $event->id,
+                ]);
+                $this->autoSubscribe($chat, $author);
+
+                return $message;
+            });
+    }
+
+    /**
+     * Leaves an existing row alone, so a moderator who unsubscribed stays unsubscribed.
+     */
+    private function autoSubscribe(Conversation $chat, ?User $author): void
+    {
+        if (! $author instanceof User || Gate::forUser($author)->denies('moderate', $chat)) {
+            return;
+        }
+
+        $chat->subscriptions()->firstOrCreate(['user_id' => $author->id], ['notifications_enabled' => true]);
     }
 
     /**

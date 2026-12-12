@@ -29,6 +29,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
@@ -62,6 +64,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property FikaCompatibility $fika_compatibility
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $subscribers_notified_at
+ * @property CarbonImmutable|null $latest_build_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read string $description_html
@@ -72,6 +75,9 @@ use Stevebauman\Purify\Facades\Purify;
  * @property-read SptVersion|null $latestSptVersion
  * @property-read Collection<int, SptVersion> $sptVersions
  * @property-read Collection<int, AddonVersion> $compatibleAddonVersions
+ * @property-read Collection<int, ModVersionBuild> $builds
+ * @property-read Collection<int, ModVersionBuild> $visibleBuilds
+ * @property-read ModVersionBuild|null $defaultBuild
  * @property-read Collection<int, VirusTotalLink> $virusTotalLinks
  * @property-read Collection<int, VerificationResult> $verificationResults
  * @property-read VerificationResult|null $latestVerificationResult
@@ -175,6 +181,58 @@ final class ModVersion extends Model implements Trackable
     }
 
     /**
+     * The relationship between a mod version and its builds.
+     *
+     * @return HasMany<ModVersionBuild, $this>
+     */
+    public function builds(): HasMany
+    {
+        return $this->hasMany(ModVersionBuild::class)->orderBy('id');
+    }
+
+    /**
+     * The builds a player can see.
+     *
+     * @return HasMany<ModVersionBuild, $this>
+     */
+    public function visibleBuilds(): HasMany
+    {
+        return $this->builds()->visible();
+    }
+
+    /**
+     * The oldest enabled build, which version-level links and sizes fall back to.
+     *
+     * @return HasOne<ModVersionBuild, $this>
+     */
+    public function defaultBuild(): HasOne
+    {
+        return $this->hasOne(ModVersionBuild::class)
+            ->ofMany(['id' => 'min'], function (Builder $query): void {
+                $query->where('disabled', false);
+            });
+    }
+
+    /**
+     * Find the visible build covering the newest of the given SPT versions that any visible build covers. Reads the
+     * loaded visibleBuilds.sptVersions.
+     *
+     * @param  array<string>  $sptVersions
+     */
+    public function buildForSptVersions(array $sptVersions): ?ModVersionBuild
+    {
+        foreach (VersionMatcher::rsort($sptVersions) as $sptVersion) {
+            foreach ($this->visibleBuilds as $build) {
+                if ($build->sptVersions->contains('version', $sptVersion)) {
+                    return $build;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The relationship between a mod version and its latest SPT version.
      *
      * @return HasOneThrough<SptVersion, ModVersionSptVersion, $this>
@@ -267,23 +325,6 @@ final class ModVersion extends Model implements Trackable
     }
 
     /**
-     * Recompute the denormalized verification status from the latest completed verification result, clearing it when
-     * no completed results remain.
-     */
-    public function refreshVerificationStatus(): void
-    {
-        $latest = $this->verificationResults()
-            ->whereIn('status', [VerificationStatus::Passed, VerificationStatus::Failed, VerificationStatus::Error])
-            ->latest('id')
-            ->first();
-
-        $this->updateQuietly([
-            'verification_status' => $latest?->status,
-            'last_verified_at' => $latest?->completed_at,
-        ]);
-    }
-
-    /**
      * Build the download URL for this mod version.
      */
     public function downloadUrl(bool $absolute = false): string
@@ -369,21 +410,6 @@ final class ModVersion extends Model implements Trackable
     }
 
     /**
-     * Check if this mod version can be verified. The mod must have a registered GUID and the SPT constraint must be
-     * able to match the minimum SPT version required for file verification.
-     */
-    public function isEligibleForVerification(): bool
-    {
-        if ($this->modGuid() === '') {
-            return false;
-        }
-
-        $minimumSptVersion = config()->string('verification.min_spt_version', '4.0.0');
-
-        return VersionMatcher::intersects($this->spt_version_constraint, '>='.$minimumSptVersion);
-    }
-
-    /**
      * The mod's registered GUID, read without the mod's visibility scopes so unpublished mods resolve too. Empty when
      * no GUID is registered.
      */
@@ -446,6 +472,10 @@ final class ModVersion extends Model implements Trackable
     #[Override]
     protected static function booted(): void
     {
+        self::creating(function (ModVersion $modVersion): void {
+            $modVersion->latest_build_at ??= now();
+        });
+
         self::saving(function (ModVersion $modVersion): void {
             // Strip the "v" prefix from the version string if present.
             $modVersion->version = mb_ltrim($modVersion->version, 'vV');
@@ -486,6 +516,7 @@ final class ModVersion extends Model implements Trackable
             'verification_status' => VerificationStatus::class,
             'last_verified_at' => 'datetime',
             'discord_notification_sent' => 'boolean',
+            'latest_build_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'deleted_at' => 'datetime',

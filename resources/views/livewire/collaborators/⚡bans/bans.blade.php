@@ -46,8 +46,7 @@
                                     <p class="text-xs text-gray-400">
                                         {{ $ban->expires_at
                                             ? __('Until :date', ['date' => $ban->expires_at->setTimezone($timezone)->toFormattedDayDateString()])
-                                            : __('Permanent') }}
-                                        ·
+                                            : __('Permanent') }}.
                                         {{ $ban->bannedBy
                                             ? __('Banned by :name on :date', ['name' => $ban->bannedBy->name, 'date' => $bannedOn])
                                             : __('Banned on :date', ['date' => $bannedOn]) }}

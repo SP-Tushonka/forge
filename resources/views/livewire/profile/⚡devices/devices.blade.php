@@ -29,10 +29,10 @@
                     <div class="min-w-0 flex-1">
                         <flux:heading size="sm">{{ $device->label() }}</flux:heading>
                         <flux:text size="xs">
-                            {{ collect([$device->location(), $device->last_ip])->filter()->implode(' · ') }}
+                            {{ collect([$device->location(), $device->last_ip])->filter()->implode(', ') }}
                         </flux:text>
                         <flux:text size="xs">
-                            {{ __('First seen') }} {{ $device->first_seen_at->toFormattedDateString() }} ·
+                            {{ __('First seen') }} {{ $device->first_seen_at->toFormattedDateString() }}.
                             @if ($device->device_hash === $this->currentHash)
                                 <span class="font-semibold text-green-500">{{ __('This device') }}</span>
                             @else

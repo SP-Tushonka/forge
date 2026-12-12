@@ -8,7 +8,7 @@
 
 <x-slot:header>
     <h2 class="min-w-0 break-words text-xl font-semibold leading-tight text-gray-100">
-        {{ __('Collaborators') }} ·
+        {{ __('Collaborators') }} for
         <a
             href="{{ $this->addon->detail_url }}"
             class="hover:underline"

@@ -9,6 +9,7 @@ use App\Models\Mod;
 use App\Models\ModIssue;
 use App\Models\ModList;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Support\IgnoredContent;
@@ -63,12 +64,20 @@ new class extends Component
             }
         });
 
+        new Collection($events->pluck('visitable')->whereInstanceOf(ModVersionBuild::class)->all())->loadMissing([
+            'modVersion.mod' => function (BelongsTo $relation): void {
+                $relation->getQuery()->withoutGlobalScopes();
+            },
+            'latestSptVersion',
+        ]);
+
         new Collection($events->pluck('visitable')->whereInstanceOf(Comment::class)->all())->loadMissing('commentable');
 
         $viewer = auth()->user();
 
         $subjectOf = fn (TrackingEvent $event): ?Model => match (true) {
             $event->visitable instanceof ModVersion => $event->visitable->mod,
+            $event->visitable instanceof ModVersionBuild => $event->visitable->modVersion->mod,
             $event->visitable instanceof Comment => $event->visitable->commentable,
             default => $event->visitable,
         };
@@ -176,11 +185,13 @@ new class extends Component
         }
 
         // For mod-related events, check if the mod is unpublished
-        if ($event->visitable instanceof ModVersion) {
-            $mod = $event->visitable->mod;
-            if (is_null($mod->published_at) || $mod->published_at > now()) {
-                return true;
-            }
+        $mod = match (true) {
+            $event->visitable instanceof ModVersion => $event->visitable->mod,
+            $event->visitable instanceof ModVersionBuild => $event->visitable->modVersion->mod,
+            default => null,
+        };
+        if ($mod && (is_null($mod->published_at) || $mod->published_at > now())) {
+            return true;
         }
 
         return $event->visitable instanceof Mod && (is_null($event->visitable->published_at) || $event->visitable->published_at > now());

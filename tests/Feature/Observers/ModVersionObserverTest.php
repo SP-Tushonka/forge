@@ -7,158 +7,98 @@ use App\Enums\VerificationTrigger;
 use App\Jobs\RunVerificationJob;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
+use App\Models\VirusTotalLink;
 use Illuminate\Support\Facades\Queue;
 
 beforeEach(function (): void {
+    config()->set('verification.auto_enabled', false);
+
     $this->mod = Mod::factory()->for(User::factory(), 'owner')->create();
 });
 
-describe('upload verification', function (): void {
-    it('dispatches an upload verification when a mod version is created', function (): void {
-        config()->set('verification.auto_enabled', true);
-        Queue::fake();
+describe('legacy columns as a single-build facade', function (): void {
+    it('creates the first build from the version columns', function (): void {
+        $this->freezeSecond();
 
-        $modVersion = ModVersion::factory()->for($this->mod)->create([
-            'link' => 'https://example.com/mod.zip',
-            'disabled' => false,
-            'spt_version_constraint' => '>=4.0.0',
+        $version = ModVersion::factory()->for($this->mod)->create([
+            'link' => 'https://example.com/mod.7z',
+            'content_length' => 4096,
+            'etag' => '"abc"',
+            'last_modified_header' => 'Tue, 01 Dec 2026 10:00:00 GMT',
+            'spt_version_constraint' => '~4.0.0',
+            'downloads' => 42,
+            'created_at' => now()->subWeek(),
         ]);
 
-        Queue::assertPushed(RunVerificationJob::class);
-
-        expect(VerificationResult::query()
-            ->where('verifiable_type', ModVersion::class)
-            ->where('verifiable_id', $modVersion->id)
-            ->where('trigger', VerificationTrigger::Upload)
-            ->where('status', VerificationStatus::Pending)
-            ->exists())->toBeTrue();
+        expect($version->builds()->sole())
+            ->link->toBe('https://example.com/mod.7z')
+            ->content_length->toBe(4096)
+            ->etag->toBe('"abc"')
+            ->last_modified_header->toBe('Tue, 01 Dec 2026 10:00:00 GMT')
+            ->spt_version_constraint->toBe('~4.0.0')
+            ->downloads->toBe(42)
+            ->disabled->toBeFalse()
+            ->created_at->toEqual(now()->subWeek());
     });
 
-    it('does not dispatch when automatic verification is disabled', function (): void {
-        config()->set('verification.auto_enabled', false);
-        Queue::fake();
+    it('moves a link edit on a single-build version to the build and re-verifies it', function (): void {
+        $version = ModVersion::factory()->for($this->mod)->create(['spt_version_constraint' => '~4.0.0']);
+        $build = $version->builds()->sole();
+        $build->updateQuietly(['verification_status' => VerificationStatus::Passed, 'last_verified_at' => now()]);
 
-        ModVersion::factory()->for($this->mod)->create(['link' => 'https://example.com/mod.zip']);
-
-        Queue::assertNotPushed(RunVerificationJob::class);
-        expect(VerificationResult::query()->count())->toBe(0);
-    });
-
-    it('does not dispatch for a version without a download link', function (): void {
         config()->set('verification.auto_enabled', true);
         Queue::fake();
 
-        ModVersion::factory()->for($this->mod)->create(['link' => '']);
+        $version->update(['link' => 'https://example.com/mod-v2.7z']);
 
-        Queue::assertNotPushed(RunVerificationJob::class);
+        expect($build->refresh())
+            ->link->toBe('https://example.com/mod-v2.7z')
+            ->verification_status->toBeNull()
+            ->and($version->refresh())
+            ->link->toBe('https://example.com/mod-v2.7z')
+            ->verification_status->toBeNull();
+
+        expect(VerificationResult::query()->sole())
+            ->mod_version_build_id->toBe($build->id)
+            ->trigger->toBe(VerificationTrigger::LinkUpdated);
+
+        Queue::assertPushed(RunVerificationJob::class, 1);
     });
 
-    it('does not dispatch for a disabled version', function (): void {
-        config()->set('verification.auto_enabled', true);
-        Queue::fake();
-
-        ModVersion::factory()->for($this->mod)->disabled()->create(['link' => 'https://example.com/mod.zip']);
-
-        Queue::assertNotPushed(RunVerificationJob::class);
-    });
-
-    it('does not dispatch for a version only compatible with SPT versions below the minimum', function (): void {
-        config()->set('verification.auto_enabled', true);
-        Queue::fake();
-
-        ModVersion::factory()->for($this->mod)->create([
-            'link' => 'https://example.com/mod.zip',
-            'disabled' => false,
-            'spt_version_constraint' => '~3.9.0',
+    it('does not copy legacy column edits onto a version with two builds', function (): void {
+        $version = ModVersion::factory()->for($this->mod)->create([
+            'spt_version_constraint' => '~3.11.0',
+            'link' => 'https://example.com/spt3.7z',
+        ]);
+        $second = ModVersionBuild::factory()->for($version, 'modVersion')->create([
+            'spt_version_constraint' => '~4.0.0',
+            'link' => 'https://example.com/spt4.7z',
         ]);
 
+        config()->set('verification.auto_enabled', true);
+        Queue::fake();
+
+        $version->update(['link' => 'https://example.com/elsewhere.7z']);
+
+        expect($version->builds()->pluck('link')->all())->toBe(['https://example.com/spt3.7z', $second->link])
+            ->and($version->refresh()->link)->toBe('https://example.com/spt3.7z');
+
         Queue::assertNotPushed(RunVerificationJob::class);
-        expect(VerificationResult::query()->count())->toBe(0);
     });
 });
 
-describe('link change verification', function (): void {
-    beforeEach(function (): void {
-        config()->set('verification.auto_enabled', false);
+it('deletes its builds VirusTotal links with the version', function (): void {
+    $version = ModVersion::factory()->for($this->mod)->create();
+    $second = ModVersionBuild::factory()->for($version, 'modVersion')->create();
+    $second->virusTotalLinks()->create(['url' => 'https://www.virustotal.com/gui/file/abc', 'label' => '']);
 
-        $this->version = ModVersion::factory()->for($this->mod)->create([
-            'link' => 'https://example.com/mod.zip',
-            'disabled' => false,
-            'spt_version_constraint' => '>=4.0.0',
-        ]);
-        $this->version->updateQuietly([
-            'verification_status' => VerificationStatus::Passed,
-            'last_verified_at' => now(),
-        ]);
-    });
+    expect(VirusTotalLink::query()->where('linkable_type', ModVersionBuild::class)->count())->toBe(2);
 
-    it('clears the denormalized status and queues a run when the link changes', function (): void {
-        config()->set('verification.auto_enabled', true);
-        Queue::fake();
+    $version->delete();
 
-        $this->version->update(['link' => 'https://example.com/mod-v2.zip']);
-
-        expect($this->version->refresh())
-            ->verification_status->toBeNull()
-            ->last_verified_at->toBeNull();
-
-        Queue::assertPushed(RunVerificationJob::class);
-
-        expect(VerificationResult::query()
-            ->where('verifiable_type', ModVersion::class)
-            ->where('verifiable_id', $this->version->id)
-            ->where('trigger', VerificationTrigger::LinkUpdated)
-            ->exists())->toBeTrue();
-    });
-
-    it('clears the denormalized status without queueing when automatic verification is disabled', function (): void {
-        Queue::fake();
-
-        $this->version->update(['link' => 'https://example.com/mod-v2.zip']);
-
-        expect($this->version->refresh())
-            ->verification_status->toBeNull()
-            ->last_verified_at->toBeNull();
-
-        Queue::assertNotPushed(RunVerificationJob::class);
-        expect(VerificationResult::query()->count())->toBe(0);
-    });
-
-    it('does not touch the verification status when other fields change', function (): void {
-        config()->set('verification.auto_enabled', true);
-        Queue::fake();
-
-        $this->version->update(['description' => 'Updated description']);
-
-        expect($this->version->refresh())
-            ->verification_status->toBe(VerificationStatus::Passed)
-            ->last_verified_at->not->toBeNull();
-
-        Queue::assertNotPushed(RunVerificationJob::class);
-    });
-
-    it('clears the denormalized status without queueing when the link is emptied', function (): void {
-        config()->set('verification.auto_enabled', true);
-        Queue::fake();
-
-        $this->version->update(['link' => '']);
-
-        expect($this->version->refresh())->verification_status->toBeNull();
-
-        Queue::assertNotPushed(RunVerificationJob::class);
-    });
-
-    it('clears the denormalized status without queueing for a disabled version', function (): void {
-        config()->set('verification.auto_enabled', true);
-        $this->version->updateQuietly(['disabled' => true]);
-        Queue::fake();
-
-        $this->version->update(['link' => 'https://example.com/mod-v2.zip']);
-
-        expect($this->version->refresh())->verification_status->toBeNull();
-
-        Queue::assertNotPushed(RunVerificationJob::class);
-    });
+    expect(VirusTotalLink::query()->where('linkable_type', ModVersionBuild::class)->exists())->toBeFalse()
+        ->and(ModVersionBuild::query()->where('mod_version_id', $version->id)->exists())->toBeFalse();
 });

@@ -9,6 +9,7 @@ use App\Notifications\AccountRecoveryNotification;
 use App\Notifications\ModUpdatesDigestNotification;
 use App\Notifications\NewDeviceLoginNotification;
 use App\Notifications\ResetPassword;
+use App\Notifications\StaffModeratorChatReplyNotification;
 use App\Notifications\VerifyEmail;
 use App\Traits\Livewire\EditsMod;
 use App\Traits\ThrottlesOutboundEmail;
@@ -101,6 +102,7 @@ arch('database notifications implement Presentable')
         ModUpdatesDigestNotification::class, // Mail-only digest; the on-site alert is ModVersionReleasedNotification, one per mod.
         NewDeviceLoginNotification::class, // Mail-only security alert; there is nothing to show in the notification centre.
         ResetPassword::class, // Mail-only; mirrors Laravel parent.
+        StaffModeratorChatReplyNotification::class, // Mail-only; staff already see waiting chats through the shield badge.
         VerifyEmail::class,   // Mail-only; mirrors Laravel parent.
         'App\Notifications\Messages', // Mail message value types, not notifications.
     ]);

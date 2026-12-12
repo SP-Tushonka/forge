@@ -11,7 +11,9 @@ use App\Enums\ModStatsSource;
 use App\Models\Mod;
 use App\Models\ModCountryDailyDownload;
 use App\Models\ModDailyStat;
+use App\Models\ModSptLineDailyDownload;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\ModVersionDailyDownload;
 use App\Models\User;
 use App\Support\DataTransferObjects\StatsRange;
@@ -37,13 +39,14 @@ use Locale;
  * @phpstan-type TrafficPoint array{date: string, label: string, downloads: int|null, views: int|null, partial: bool, release: string|null}
  * @phpstan-type EngagementPoint array{date: string, label: string, reactions: int, comments: int, endorsements: int, list_saves: int}
  * @phpstan-type Versions array{labels: array<string, string>, rows: list<array<string, int|string>>}
+ * @phpstan-type SptLines array{labels: array<string, string>, rows: list<array<string, int|string>>}
  * @phpstan-type Country array{code: string, label: string, downloads: int, share: float}
  * @phpstan-type Downstream array{count: int, top: list<array{name: string, url: string, downloads: int}>}
  * @phpstan-type Since array{downloads: string|null, views: string|null}
  * @phpstan-type IssuePoint array{date: string, label: string, opened: int, closed: int}
  * @phpstan-type IssueBreakdown array{label: string, count: int, share: float}
  * @phpstan-type Issues array{open_now: int, opened: SummaryTile, closed: SummaryTile, median_close: string|null, series: list<IssuePoint>, by_type: list<IssueBreakdown>, by_status: list<IssueBreakdown>}
- * @phpstan-type ModReport array{summary: list<SummaryTile>, traffic: list<TrafficPoint>, versions: Versions, countries: list<Country>, engagement: list<EngagementPoint>, downstream: Downstream, issues: Issues|null, since: Since}
+ * @phpstan-type ModReport array{summary: list<SummaryTile>, traffic: list<TrafficPoint>, versions: Versions, spt_lines: SptLines, countries: list<Country>, engagement: list<EngagementPoint>, downstream: Downstream, issues: Issues|null, since: Since}
  * @phpstan-type OverviewRow array{name: string, url: string, status: string|null, downloads: int, downloads_change: Change|null, views: int, views_change: Change|null, trend: list<array{date: string, downloads: int|null}>}
  * @phpstan-type OverviewReport array{summary: list<SummaryTile>, traffic: list<TrafficPoint>, mods: list<OverviewRow>, since: Since}
  */
@@ -126,6 +129,7 @@ final readonly class ModStatsService
             'summary' => $this->summary($range, $daily, $engagement, $since),
             'traffic' => $this->traffic($range, $daily, $since, $this->releases($mod, $range)),
             'versions' => $this->versions($mod, $range),
+            'spt_lines' => $this->sptLines($mod, $range),
             'countries' => $this->countries($mod, $range),
             'engagement' => $this->engagementSeries($range, $engagement),
             'downstream' => $this->downstreamFor($mod, $range),
@@ -378,7 +382,78 @@ final readonly class ModStatsService
             $releases[$key] = isset($releases[$key]) ? $releases[$key].', '.$version->version : $version->version;
         }
 
+        // A version's first build is its own upload, never a late one.
+        $lateBuilds = ModVersionBuild::query()
+            ->where('disabled', false)
+            ->whereBetween('created_at', [$range->start(), $range->end()->endOfDay()])
+            ->whereNotIn('id', ModVersionBuild::query()->selectRaw('MIN(id)')->groupBy('mod_version_id'))
+            ->whereHas('modVersion', fn (Builder $query): Builder => $query
+                ->withoutGlobalScopes()
+                ->where('mod_id', $mod->id)
+                ->where('disabled', false)
+                ->whereColumn('mod_version_builds.created_at', '>', 'mod_versions.published_at'))
+            ->with(['modVersion', 'latestSptVersion'])
+            ->orderBy('created_at')
+            ->get();
+
+        foreach ($lateBuilds as $build) {
+            $key = $range->bucketKey($build->created_at ?? CarbonImmutable::now('UTC'));
+            $name = $build->modVersion->version.' ('.$build->label().')';
+            $releases[$key] = isset($releases[$key]) ? $releases[$key].', '.$name : $name;
+        }
+
         return $releases;
+    }
+
+    /**
+     * Downloads per SPT major line, newest line first and Legacy last. Lines come from the stored daily rows, so a line
+     * keeps its history after the build that earned it is removed.
+     *
+     * @return SptLines
+     */
+    private function sptLines(Mod $mod, StatsRange $range): array
+    {
+        $rows = ModSptLineDailyDownload::query()
+            ->where('mod_id', $mod->id)
+            ->whereBetween('date', [$range->start()->toDateString(), $range->end()->toDateString()])
+            ->where('downloads', '>', 0)
+            ->get(['date', 'spt_line', 'downloads']);
+
+        $lines = array_values(array_unique($rows->map(fn (ModSptLineDailyDownload $row): int => $row->spt_line)->all()));
+        rsort($lines); // Legacy is 0, so it sorts last.
+
+        $labels = [];
+
+        foreach ($lines as $line) {
+            $labels[$this->sptLineField($line)] = $line === 0 ? 'Legacy' : 'SPT '.$line.'.x';
+        }
+
+        $perBucket = [];
+
+        foreach ($rows as $row) {
+            $key = $range->bucketKey(CarbonImmutable::parse($row->date, 'UTC'));
+            $field = $this->sptLineField($row->spt_line);
+            $perBucket[$key][$field] = ($perBucket[$key][$field] ?? 0) + $row->downloads;
+        }
+
+        $chartRows = [];
+
+        foreach ($range->buckets() as $bucket) {
+            $point = ['date' => $bucket['key'], 'label' => $bucket['label']];
+
+            foreach (array_keys($labels) as $field) {
+                $point[$field] = $perBucket[$bucket['key']][$field] ?? 0;
+            }
+
+            $chartRows[] = $point;
+        }
+
+        return ['labels' => $labels, 'rows' => $chartRows];
+    }
+
+    private function sptLineField(int $line): string
+    {
+        return $line === 0 ? 'legacy' : 'spt'.$line;
     }
 
     /**

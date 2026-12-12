@@ -11,15 +11,20 @@ use App\Models\Mod;
 use App\Models\ModCountryDailyDownload;
 use App\Models\ModDailyStat;
 use App\Models\ModIssue;
+use App\Models\ModSptLineDailyDownload;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\ModVersionDailyDownload;
 use App\Models\SptVersion;
 use App\Models\User;
 use App\Services\ModStatsService;
 use App\Support\DataTransferObjects\StatsRange;
+use App\Support\ModStats\DownloadStatsCollector;
 use App\Support\ModStats\ModStatsState;
+use App\Support\ModStats\ModStatsWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Queue;
+use Tests\Support\ModStatsFixtures;
 
 beforeEach(function (): void {
     Queue::fake();
@@ -119,6 +124,53 @@ it('charts the five newest versions and folds the rest into older versions', fun
 
     expect($versions['labels'])->toBe(['v1' => '2.0.0', 'v2' => '1.4.0', 'v3' => '1.3.0', 'v4' => '1.2.0', 'v5' => '1.1.0', 'older' => 'Older versions'])
         ->and(collect($versions['rows'])->firstWhere('date', '2026-09-17'))->toMatchArray(['v1' => 2, 'v5' => 2, 'older' => 2]);
+});
+
+it('reports spt_lines newest first with Legacy last', function (): void {
+    foreach ([0 => 1, 3 => 2, 5 => 3, 4 => 4] as $line => $downloads) {
+        ModSptLineDailyDownload::query()->forceCreate(['mod_id' => $this->mod->id, 'date' => '2026-09-17', 'spt_line' => $line, 'downloads' => $downloads]);
+    }
+    ModSptLineDailyDownload::query()->forceCreate(['mod_id' => $this->mod->id, 'date' => '2026-06-01', 'spt_line' => 2, 'downloads' => 9]);
+
+    $lines = $this->service->forMod($this->mod, StatsRange::make(7, 'daily'))['spt_lines'];
+
+    expect($lines['labels'])->toBe(['spt5' => 'SPT 5.x', 'spt4' => 'SPT 4.x', 'spt3' => 'SPT 3.x', 'legacy' => 'Legacy'])
+        ->and(collect($lines['rows'])->firstWhere('date', '2026-09-17'))
+        ->toMatchArray(['spt5' => 3, 'spt4' => 4, 'spt3' => 2, 'legacy' => 1])
+        ->and(collect($lines['rows'])->firstWhere('date', '2026-09-16'))
+        ->toMatchArray(['spt5' => 0, 'legacy' => 0]);
+});
+
+it('keeps a removed build history under its line', function (): void {
+    $version = ModVersion::factory()->for($this->mod)->create();
+    $version->defaultBuild->sptVersions()->sync([SptVersion::factory()->create(['version' => '4.1.0'])->id]);
+    ModStatsFixtures::download($version, '2026-09-17 10:00:00', 'DE', 3, 4);
+
+    $day = CarbonImmutable::parse('2026-09-17', 'UTC');
+    resolve(ModStatsWriter::class)->writeDownloads($day, (new DownloadStatsCollector)->forDay($day));
+    $version->defaultBuild->delete();
+
+    $lines = $this->service->forMod($this->mod, StatsRange::make(7, 'daily'))['spt_lines'];
+
+    expect($lines['labels'])->toBe(['spt4' => 'SPT 4.x'])
+        ->and(collect($lines['rows'])->firstWhere('date', '2026-09-17')['spt4'])->toBe(3);
+});
+
+it('marks a late build release as "1.0.0 (SPT 3.11.4)"', function (): void {
+    $version = ModVersion::factory()->for($this->mod)->create(['version' => '1.0.0', 'published_at' => '2026-09-10 10:00:00']);
+    $build = ModVersionBuild::factory()->for($version, 'modVersion')->create([
+        'spt_version_constraint' => '~3.11.0',
+        'created_at' => '2026-09-15 10:00:00',
+    ]);
+    $build->sptVersions()->sync([SptVersion::factory()->create(['version' => '3.11.4'])->id]);
+
+    $version->defaultBuild->forceFill(['created_at' => '2026-09-12 10:00:00'])->saveQuietly();
+
+    $traffic = collect($this->service->forMod($this->mod, StatsRange::make(30, 'daily'))['traffic']);
+
+    expect($traffic->firstWhere('date', '2026-09-10')['release'])->toBe('1.0.0')
+        ->and($traffic->firstWhere('date', '2026-09-12')['release'])->toBeNull()
+        ->and($traffic->firstWhere('date', '2026-09-15')['release'])->toBe('1.0.0 (SPT 3.11.4)');
 });
 
 it('groups small countries into other and never exposes them', function (): void {

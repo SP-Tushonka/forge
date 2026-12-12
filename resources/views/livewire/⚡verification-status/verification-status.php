@@ -5,15 +5,16 @@ declare(strict_types=1);
 use App\Enums\VerificationStatus;
 use App\Facades\CachedGate;
 use App\Models\AddonVersion;
-use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\VerificationResult;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * @property-read ModVersion|AddonVersion|null $version
+ * @property-read ModVersionBuild|AddonVersion|null $version
  * @property-read bool $canManage
  * @property-read VerificationResult|null $latestResult
  * @property-read VerificationStatus|null $displayStatus
@@ -55,12 +56,12 @@ new class extends Component
      */
     public function mount(int $verifiableId, string $verifiableType, string $modalName): void
     {
-        abort_unless(in_array($verifiableType, [ModVersion::class, AddonVersion::class], true), 404);
+        abort_unless(in_array($verifiableType, [ModVersionBuild::class, AddonVersion::class], true), 404);
 
         $this->verifiableId = $verifiableId;
         $this->verifiableType = $verifiableType;
         $this->modalName = $modalName;
-        $this->eventKey = ($verifiableType === ModVersion::class ? 'mod-version-' : 'addon-version-').$verifiableId;
+        $this->eventKey = ($verifiableType === ModVersionBuild::class ? 'mod-version-build-' : 'addon-version-').$verifiableId;
     }
 
     /**
@@ -74,7 +75,7 @@ new class extends Component
 
         // Guests get no Echo instance (registerEcho.js), so declaring the channel would only log a console warning.
         if (Auth::check()) {
-            $slug = $this->verifiableType === ModVersion::class ? 'mod-version' : 'addon-version';
+            $slug = $this->verifiableType === ModVersionBuild::class ? 'mod-version-build' : 'addon-version';
             $listeners[sprintf('echo:verification.%s.%d,VerificationResultUpdated', $slug, $this->verifiableId)] = 'refreshStatus';
         }
 
@@ -93,11 +94,12 @@ new class extends Component
      * Get the verifiable model instance.
      */
     #[Computed]
-    public function version(): ModVersion|AddonVersion|null
+    public function version(): ModVersionBuild|AddonVersion|null
     {
         return match ($this->verifiableType) {
-            ModVersion::class => ModVersion::query()->find($this->verifiableId),
-            default => AddonVersion::query()->find($this->verifiableId),
+            ModVersionBuild::class => ModVersionBuild::query()->find($this->verifiableId),
+            AddonVersion::class => AddonVersion::query()->find($this->verifiableId),
+            default => null,
         };
     }
 
@@ -117,8 +119,11 @@ new class extends Component
     public function latestResult(): ?VerificationResult
     {
         return VerificationResult::query()
-            ->where('verifiable_type', $this->verifiableType)
-            ->where('verifiable_id', $this->verifiableId)
+            ->when(
+                $this->verifiableType === ModVersionBuild::class,
+                fn (Builder $query): Builder => $query->where('mod_version_build_id', $this->verifiableId),
+                fn (Builder $query): Builder => $query->where('verifiable_type', $this->verifiableType)->where('verifiable_id', $this->verifiableId),
+            )
             ->latest('id')
             ->first();
     }
@@ -149,7 +154,7 @@ new class extends Component
     }
 
     /**
-     * Whether the version can be submitted for verification at all (mod versions require a modern SPT constraint).
+     * Whether the version can be submitted for verification at all (builds require a modern SPT range).
      */
     #[Computed]
     public function isEligible(): bool
@@ -160,7 +165,7 @@ new class extends Component
             return false;
         }
 
-        return ! $version instanceof ModVersion || $version->isEligibleForVerification();
+        return ! $version instanceof ModVersionBuild || $version->isEligibleForVerification();
     }
 
     /**

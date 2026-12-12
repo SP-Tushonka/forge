@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Verification;
 
 use App\Models\AddonVersion;
-use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Support\DataTransferObjects\ChangeDetectionResult;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Performs HEAD requests against mod/addon download links to detect file changes.
+ * Performs HEAD requests against build and addon version download links to detect file changes.
  */
 final readonly class ChangeDetectionService
 {
@@ -22,9 +22,9 @@ final readonly class ChangeDetectionService
     ) {}
 
     /**
-     * Check whether the download link for a version has changed since the last check.
+     * Check whether the download link for a build or addon version has changed since the last check.
      */
-    public function check(ModVersion|AddonVersion $version): ChangeDetectionResult
+    public function check(ModVersionBuild|AddonVersion $version): ChangeDetectionResult
     {
         if ($version->link === '' || $version->link === '0') {
             return new ChangeDetectionResult(changed: false, unreachable: true);
@@ -93,7 +93,7 @@ final readonly class ChangeDetectionService
      * A version that has never been verified (all fingerprints null) is considered changed.
      */
     private function hasChanged(
-        ModVersion|AddonVersion $version,
+        ModVersionBuild|AddonVersion $version,
         ?int $newContentLength,
         ?string $newEtag,
         ?string $newLastModified,

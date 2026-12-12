@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Traits\Livewire;
 
 use App\Models\AddonVersion;
-use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Services\Verification\ManualVerificationService;
 use Flux\Flux;
@@ -14,19 +14,20 @@ use Flux\Flux;
 trait SubmitsVerification
 {
     /**
-     * Build the event key suffix that identifies a version in verification status events.
+     * Build the event key suffix that identifies a build or addon version in verification status events.
      */
-    public static function verificationEventKey(ModVersion|AddonVersion $version): string
+    public static function verificationEventKey(ModVersionBuild|AddonVersion $version): string
     {
-        $prefix = $version instanceof ModVersion ? 'mod-version-' : 'addon-version-';
+        $prefix = $version instanceof ModVersionBuild ? 'mod-version-build-' : 'addon-version-';
 
         return $prefix.$version->id;
     }
 
     /**
-     * Authorize and submit a version for manual verification, toast the outcome, and notify status components.
+     * Authorize and submit a build or addon version for manual verification, toast the outcome, and notify status
+     * components.
      */
-    protected function submitVerificationFor(ModVersion|AddonVersion $version): void
+    protected function submitVerificationFor(ModVersionBuild|AddonVersion $version): void
     {
         $this->authorize('submitVerification', $version);
 

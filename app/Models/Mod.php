@@ -387,7 +387,7 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
     }
 
     /**
-     * The relationship between a mod and its last updated version.
+     * The relationship between a mod and its last updated version, counting builds added to it later.
      *
      * @return HasOne<ModVersion, $this>
      */
@@ -398,7 +398,7 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
             ->whereNotNull('published_at')
             ->where('disabled', false)
             ->whereHas('latestSptVersion')
-            ->ofMany('created_at', 'max');
+            ->ofMany('latest_build_at', 'max');
     }
 
     /**
@@ -841,7 +841,7 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
 
     /**
      * Order mods by the given sort. Favourite and endorsement counts break ties by newest creation date. The updated sort
-     * selects the latest compatible version's date as latest_version_created_at.
+     * selects the latest compatible version's latest_build_at as latest_version_updated_at.
      *
      * @param  Builder<Mod>  $query
      * @return Builder<Mod>
@@ -854,8 +854,8 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
         return match ($order) {
             ModSortOrder::Updated => $query
                 ->addSelect([
-                    'latest_version_created_at' => ModVersion::query()
-                        ->select('mod_versions.created_at')
+                    'latest_version_updated_at' => ModVersion::query()
+                        ->select('mod_versions.latest_build_at')
                         ->whereColumn('mod_versions.mod_id', 'mods.id')
                         ->whereNotNull('mod_versions.published_at')
                         ->where('mod_versions.disabled', false)
@@ -867,10 +867,10 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
                                 ->unless($showDisabled, fn (QueryBuilder $q) => $q->whereNotNull('spt_versions.publish_date')
                                     ->where('spt_versions.publish_date', '<=', now()));
                         })
-                        ->latest('mod_versions.created_at')
+                        ->latest('mod_versions.latest_build_at')
                         ->limit(1),
                 ])
-                ->latest('latest_version_created_at')
+                ->latest('latest_version_updated_at')
                 ->latest('mods.created_at'),
             ModSortOrder::Downloaded => $query
                 ->orderByDesc('mods.downloads')

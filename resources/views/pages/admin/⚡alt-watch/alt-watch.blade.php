@@ -107,7 +107,7 @@
                                 title="{{ $indicator->value }}"
                             >{{ $indicator->label ?? $indicator->value }}</span>
                             <span class="shrink-0 text-xs text-gray-400">
-                                {{ $indicator->type->label() }} · {{ $indicator->type->isIdentifier() ? 'identifier' : 'qualifier' }}
+                                {{ $indicator->type->label() }} ({{ $indicator->type->isIdentifier() ? 'identifier' : 'qualifier' }})
                             </span>
                         </li>
                     @endforeach
@@ -128,11 +128,9 @@
                                 class="font-medium text-gray-100 underline hover:text-gray-300"
                             >{{ $match->user->name }}</a>
                             <div class="mt-1 text-xs text-gray-400">
-                                {{ implode(', ', $match->matchedKinds()) }} · first matched
-                                {{ $match->first_matched_at->diffForHumans() }} · last matched
-                                {{ $match->last_matched_at->diffForHumans() }}
-                                @if ($match->review_outcome)
-                                    · {{ $match->review_outcome->label() }} by
+                                {{ implode(', ', $match->matchedKinds()) }}. First matched
+                                {{ $match->first_matched_at->diffForHumans() }}, last matched
+                                {{ $match->last_matched_at->diffForHumans() }}@if ($match->review_outcome). {{ $match->review_outcome->label() }} by
                                     {{ $match->reviewer?->name ?? 'a deleted account' }}
                                 @endif
                             </div>

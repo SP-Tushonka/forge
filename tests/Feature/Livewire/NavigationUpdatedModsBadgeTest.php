@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,25 @@ describe('badge count calculation', function (): void {
         ModVersion::factory()->recycle($oldMod)->create([
             'spt_version_constraint' => '3.11.4',
             'created_at' => now()->subHours(3),
+        ]);
+
+        $component = Livewire::actingAs($user)->test('navigation-updated-mods-badge');
+
+        expect($component->get('updatedCount'))->toBe(1);
+    });
+
+    it('counts a mod whose late build was released since the last view', function (): void {
+        $user = User::factory()->create(['mods_updated_viewed_at' => now()->subHours(2)]);
+        SptVersion::factory()->create(['version' => '3.11.4']);
+        SptVersion::factory()->create(['version' => '4.0.13']);
+
+        $version = ModVersion::factory()->recycle(Mod::factory()->create())->create([
+            'spt_version_constraint' => '~4.0.0',
+            'created_at' => now()->subDays(3),
+        ]);
+        ModVersionBuild::factory()->for($version, 'modVersion')->create([
+            'spt_version_constraint' => '~3.11.0',
+            'created_at' => now()->subHour(),
         ]);
 
         $component = Livewire::actingAs($user)->test('navigation-updated-mods-badge');
@@ -181,6 +201,7 @@ describe('badge rendering', function (): void {
                 ->createQuietly([
                     'spt_version_constraint' => '3.11.4',
                     'created_at' => now()->subHour(),
+                    'latest_build_at' => now()->subHour(),
                 ]);
             $pivotData[] = ['mod_version_id' => $version->id, 'spt_version_id' => $sptVersion->id];
         }

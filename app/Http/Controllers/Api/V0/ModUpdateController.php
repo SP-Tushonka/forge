@@ -13,6 +13,7 @@ use App\Services\DependencyService;
 use App\Support\VersionMatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -206,8 +207,9 @@ final class ModUpdateController extends Controller
         }
 
         // Load installed mod versions with relationships
-        $installedModVersions = ModVersion::with(['mod', 'sptVersions', 'dependencies'])
+        $installedModVersions = ModVersion::with(['mod', 'sptVersions' => $this->onlyPublishedSptVersions(...), 'dependencies'])
             ->whereIn('id', $installedModVersionIds)
+            ->orderBy('id')
             ->get();
 
         $candidates = $this->findCandidateUpdates($installedModVersions, $sptVersionParam);
@@ -277,7 +279,7 @@ final class ModUpdateController extends Controller
         if ($validationResult['valid']) {
             return [
                 'status' => 'update_available',
-                'data' => $this->formatUpdate($currentVersion, $candidate, $isPrerelease),
+                'data' => $this->formatUpdate($currentVersion, $candidate, $isPrerelease, $sptVersion),
             ];
         }
 
@@ -323,7 +325,13 @@ final class ModUpdateController extends Controller
                     });
                 }
             })
-            ->with(['mod', 'dependencies', 'sptVersions'])
+            ->with([
+                'mod',
+                'dependencies',
+                'sptVersions' => $this->onlyPublishedSptVersions(...),
+                'visibleBuilds.sptVersions',
+                'defaultBuild',
+            ])
             ->orderByDesc('version_major')
             ->orderByDesc('version_minor')
             ->orderByDesc('version_patch')
@@ -580,12 +588,25 @@ final class ModUpdateController extends Controller
     }
 
     /**
+     * Constrain a version's eager loaded SPT versions to the ones released to the public.
+     *
+     * @param  Relation<*, *, *>  $relation
+     */
+    private function onlyPublishedSptVersions(Relation $relation): void
+    {
+        $relation->whereNotNull('publish_date')->where('publish_date', '<=', now());
+    }
+
+    /**
      * Format an update recommendation.
      *
      * @return array<string, mixed>
      */
-    private function formatUpdate(ModVersion $currentVersion, ModVersion $recommendedVersion, bool $isPrerelease): array
+    private function formatUpdate(ModVersion $currentVersion, ModVersion $recommendedVersion, bool $isPrerelease, string $sptVersion): array
     {
+        $build = $recommendedVersion->buildForSptVersions([$sptVersion]) ?? $recommendedVersion->defaultBuild;
+        $build?->setRelation('modVersion', $recommendedVersion);
+
         return [
             'current_version' => [
                 'id' => $currentVersion->id,
@@ -598,8 +619,8 @@ final class ModUpdateController extends Controller
             'recommended_version' => [
                 'id' => $recommendedVersion->id,
                 'version' => $recommendedVersion->version,
-                'link' => $recommendedVersion->downloadUrl(absolute: true),
-                'content_length' => $recommendedVersion->content_length,
+                'link' => ($build ?? $recommendedVersion)->downloadUrl(absolute: true),
+                'content_length' => ($build ?? $recommendedVersion)->content_length,
                 'fika_compatibility' => $recommendedVersion->fika_compatibility->value,
                 'spt_versions' => $recommendedVersion->sptVersions->pluck('version')->toArray(),
             ],

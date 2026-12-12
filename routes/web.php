@@ -86,6 +86,10 @@ Route::middleware('reject.banned')->group(function (): void {
         ->where(['mod' => '[0-9]+', 'slug' => '[a-z0-9-]+'])
         ->name('mod.version.download');
 
+    Route::get('/mod/download/{mod}/{slug}/{version}/{build}', [ModVersionController::class, 'show'])
+        ->where(['mod' => '[0-9]+', 'slug' => '[a-z0-9-]+', 'build' => '[0-9]+'])
+        ->name('mod.version.build.download');
+
     Route::livewire('/addon/{addonId}/{slug}', 'pages::addon.show')
         ->where(['addonId' => '[0-9]+', 'slug' => '(?!edit)[a-z0-9-]+'])
         ->name('addon.show');

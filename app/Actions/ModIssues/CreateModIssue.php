@@ -22,7 +22,7 @@ final readonly class CreateModIssue
     /**
      * @throws ValidationException
      */
-    public function execute(User $reporter, Mod $mod, ModIssueType $type, string $title, string $body, ?int $affectedVersionId): ModIssue
+    public function execute(User $reporter, Mod $mod, ModIssueType $type, string $title, string $body, ?int $affectedVersionId, ?int $affectedBuildId = null): ModIssue
     {
         if (! $mod->allowsIssueType($type)) {
             throw ValidationException::withMessages([
@@ -32,7 +32,7 @@ final readonly class CreateModIssue
 
         // ModIssue's creating hook bumps the mod's issue counter. Inside the transaction that increment holds the mod
         // row lock until the insert commits, so a concurrent report waits instead of reading the same number.
-        $issue = DB::transaction(function () use ($reporter, $mod, $type, $title, $body, $affectedVersionId): ModIssue {
+        $issue = DB::transaction(function () use ($reporter, $mod, $type, $title, $body, $affectedVersionId, $affectedBuildId): ModIssue {
             return ModIssue::query()->create([
                 'mod_id' => $mod->id,
                 'user_id' => $reporter->id,
@@ -41,6 +41,7 @@ final readonly class CreateModIssue
                 'title' => $title,
                 'body' => $body,
                 'affected_mod_version_id' => $type->showsAffectedVersion() ? $affectedVersionId : null,
+                'affected_mod_version_build_id' => $type->showsAffectedVersion() ? $affectedBuildId : null,
                 'last_activity_at' => now(),
             ]);
         });

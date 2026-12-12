@@ -7,6 +7,8 @@ use App\Enums\VerificationTrigger;
 use App\Jobs\RunVerificationJob;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
+use App\Models\SptVersion;
 use App\Models\User;
 use App\Models\VerificationResult;
 use Illuminate\Support\Facades\Queue;
@@ -151,9 +153,10 @@ it('falls back to the previous completed result when the latest one is deleted',
     $admin = User::factory()->admin()->create();
 
     $version = ModVersion::factory()->create();
-    VerificationResult::factory()->forModVersion($version)->passed()->create();
-    $failed = VerificationResult::factory()->forModVersion($version)->failed()->create();
-    $version->updateQuietly(['verification_status' => VerificationStatus::Failed, 'last_verified_at' => now()]);
+    $build = $version->builds()->first();
+    VerificationResult::factory()->forBuild($build)->passed()->create();
+    $failed = VerificationResult::factory()->forBuild($build)->failed()->create();
+    $build->updateQuietly(['verification_status' => VerificationStatus::Failed, 'last_verified_at' => now()]);
 
     Livewire::actingAs($admin)
         ->test('pages::admin.file-verification')
@@ -161,26 +164,66 @@ it('falls back to the previous completed result when the latest one is deleted',
         ->assertOk();
 
     expect(VerificationResult::query()->find($failed->id))->toBeNull()
-        ->and($version->refresh())
+        ->and($build->refresh())
         ->verification_status->toBe(VerificationStatus::Passed)
-        ->last_verified_at->not->toBeNull();
+        ->last_verified_at->not->toBeNull()
+        ->and($version->refresh())
+        ->verification_status->toBe(VerificationStatus::Passed);
 });
 
-it('clears the version verification status when its only result is deleted', function (): void {
+it('clears the build verification status and its version mirror when its only result is deleted', function (): void {
     $admin = User::factory()->admin()->create();
 
-    $version = ModVersion::factory()->create();
-    $result = VerificationResult::factory()->forModVersion($version)->passed()->create();
-    $version->updateQuietly(['verification_status' => VerificationStatus::Passed, 'last_verified_at' => now()]);
+    $version = ModVersion::factory()->create(['verification_status' => VerificationStatus::Passed, 'last_verified_at' => now()]);
+    $build = $version->builds()->first();
+    $result = VerificationResult::factory()->forBuild($build)->passed()->create();
 
     Livewire::actingAs($admin)
         ->test('pages::admin.file-verification')
         ->call('deleteResult', $result->id)
         ->assertOk();
 
-    expect($version->refresh())
+    expect($build->refresh())
+        ->verification_status->toBeNull()
+        ->last_verified_at->toBeNull()
+        ->and($version->refresh())
         ->verification_status->toBeNull()
         ->last_verified_at->toBeNull();
+});
+
+it('names admin rows by build', function (): void {
+    $admin = User::factory()->admin()->create();
+    $sptVersion = SptVersion::factory()->create(['version' => '4.1.2']);
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create(['name' => 'Epic Weapons Pack']);
+    $version = ModVersion::factory()->for($mod)->create(['version' => '1.0.0', 'spt_version_constraint' => '~4.1.0']);
+    $build = $version->builds()->first();
+    $build->sptVersions()->sync([$sptVersion->id]);
+    VerificationResult::factory()->forBuild($build)->passed()->create();
+
+    Livewire::actingAs($admin)
+        ->test('pages::admin.file-verification')
+        ->assertSee('Epic Weapons Pack v1.0.0 (SPT 4.1.2)');
+});
+
+it('re-verifies the build a result belongs to', function (): void {
+    Queue::fake();
+
+    $admin = User::factory()->admin()->create();
+    $version = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0']);
+    $sibling = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
+    $result = VerificationResult::factory()->forBuild($sibling)->passed()->create();
+
+    Livewire::actingAs($admin)
+        ->test('pages::admin.file-verification')
+        ->call('reverify', $result->id)
+        ->assertOk();
+
+    Queue::assertPushed(RunVerificationJob::class);
+    expect(VerificationResult::query()->latest('id')->first())
+        ->id->not->toBe($result->id)
+        ->mod_version_build_id->toBe($sibling->id)
+        ->download_url->toBe($sibling->link)
+        ->trigger->toBe(VerificationTrigger::Manual);
 });
 
 it('renders the archive file tree as nested nodes in the modal', function (): void {
@@ -231,13 +274,13 @@ it('queues a manual verification for a selected mod version', function (): void 
         ->assertSee('Epic Weapons Pack')
         ->call('selectQueueMod', $mod->id)
         ->assertSee('v'.$modVersion->version)
-        ->set('queueModVersionId', $modVersion->id)
-        ->call('queueSelectedVersion')
+        ->set('queueBuildId', $modVersion->builds()->first()->id)
+        ->call('queueSelectedBuild')
         ->assertOk()
         ->assertSet('showQueueModal', false)
         ->assertSet('queueSearch', '')
         ->assertSet('queueModId', null)
-        ->assertSet('queueModVersionId', null);
+        ->assertSet('queueBuildId', null);
 
     Queue::assertPushed(RunVerificationJob::class);
 
@@ -259,20 +302,20 @@ it('does not queue a duplicate verification when one is already pending', functi
         'spt_version_constraint' => '>=4.0.0',
     ]);
 
-    VerificationResult::factory()->forModVersion($modVersion)->create([
+    VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
         'status' => VerificationStatus::Pending,
     ]);
 
     Livewire::actingAs($admin)
         ->test('pages::admin.file-verification')
         ->call('selectQueueMod', $mod->id)
-        ->set('queueModVersionId', $modVersion->id)
-        ->call('queueSelectedVersion')
+        ->set('queueBuildId', $modVersion->builds()->first()->id)
+        ->call('queueSelectedBuild')
         ->assertOk()
         ->assertSet('showQueueModal', false)
         ->assertSet('queueSearch', '')
         ->assertSet('queueModId', null)
-        ->assertSet('queueModVersionId', null);
+        ->assertSet('queueBuildId', null);
 
     Queue::assertNotPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->where('verifiable_id', $modVersion->id)->count())->toBe(1);
@@ -291,13 +334,14 @@ it('does not queue a verification for a version only compatible with SPT version
     Livewire::actingAs($admin)
         ->test('pages::admin.file-verification')
         ->call('selectQueueMod', $mod->id)
-        ->set('queueModVersionId', $modVersion->id)
-        ->call('queueSelectedVersion')
+        ->assertSee('Not eligible (below SPT 4.0.0)')
+        ->set('queueBuildId', $modVersion->builds()->first()->id)
+        ->call('queueSelectedBuild')
         ->assertOk()
         ->assertSet('showQueueModal', false)
         ->assertSet('queueSearch', '')
         ->assertSet('queueModId', null)
-        ->assertSet('queueModVersionId', null);
+        ->assertSet('queueBuildId', null);
 
     Queue::assertNotPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->where('verifiable_id', $modVersion->id)->count())->toBe(0);

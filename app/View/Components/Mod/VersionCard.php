@@ -6,6 +6,9 @@ namespace App\View\Components\Mod;
 
 use App\Models\ModIssue;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\Component;
 use Illuminate\View\View;
 
@@ -47,6 +50,49 @@ final class VersionCard extends Component
     public function verificationModalName(): string
     {
         return 'version-verification-'.$this->version->id;
+    }
+
+    /**
+     * The builds the viewer sees: the team gets all of them, disabled ones included, everyone else only the visible
+     * ones. Newest SPT first, builds no player can see yet after the released ones, legacy last.
+     *
+     * @return Collection<int, ModVersionBuild>
+     */
+    public function builds(): Collection
+    {
+        $builds = $this->version->builds;
+
+        if (! Gate::check('update', $this->version)) {
+            $builds = $builds->filter(fn (ModVersionBuild $build): bool => $build->isVisible());
+        }
+
+        return ModVersionBuild::newestSptFirst($builds);
+    }
+
+    /**
+     * Team members always get the builds table, everyone else only when there is a choice to make.
+     */
+    public function showBuildsTable(): bool
+    {
+        return Gate::check('update', $this->version) || $this->builds()->count() > 1;
+    }
+
+    /**
+     * The build a single-build card describes.
+     */
+    public function primaryBuild(): ?ModVersionBuild
+    {
+        return $this->builds()->first(fn (ModVersionBuild $build): bool => $build->isVisible());
+    }
+
+    public function buildModalName(ModVersionBuild $build): string
+    {
+        return 'build-download-'.$build->id;
+    }
+
+    public function buildVerificationModalName(ModVersionBuild $build): string
+    {
+        return 'build-verification-'.$build->id;
     }
 
     /**

@@ -243,7 +243,7 @@
         <div class="space-y-6">
             <div>
                 <flux:heading size="lg">Queue Verification</flux:heading>
-                <flux:subheading>Select a mod, then choose which version to verify.</flux:subheading>
+                <flux:subheading>Select a mod, then choose which build to verify.</flux:subheading>
             </div>
 
             @if ($this->queueSelectedMod === null)
@@ -290,28 +290,29 @@
                 </div>
 
                 @if ($this->queueModVersions->isEmpty())
-                    <p class="text-sm text-gray-400">This mod has no versions with a download link.</p>
+                    <p class="text-sm text-gray-400">This mod has no builds with a download link.</p>
                 @else
                     <div>
                         <flux:label
-                            for="queueModVersionId"
+                            for="queueBuildId"
                             class="text-xs"
-                        >Version</flux:label>
+                        >Build</flux:label>
                         <flux:select
-                            wire:model.live="queueModVersionId"
-                            id="queueModVersionId"
+                            wire:model.live="queueBuildId"
+                            id="queueBuildId"
                             size="sm"
                             variant="listbox"
-                            placeholder="Select a version..."
+                            placeholder="Select a build..."
                         >
                             @foreach ($this->queueModVersions as $modVersion)
-                                <flux:select.option
-                                    wire:key="queue-mod-version-{{ $modVersion->id }}"
-                                    value="{{ $modVersion->id }}"
-                                >
-                                    v{{ $modVersion->version }}
-                                    ({{ $modVersion->verification_status?->label() ?? 'Unverified' }})
-                                </flux:select.option>
+                                @foreach ($modVersion->builds as $build)
+                                    <flux:select.option
+                                        wire:key="queue-build-{{ $build->id }}"
+                                        value="{{ $build->id }}"
+                                    >
+                                        v{{ $modVersion->version }} ({{ $build->label() }}): {{ $this->queueBuildStatus($build) }}
+                                    </flux:select.option>
+                                @endforeach
                             @endforeach
                         </flux:select>
                     </div>
@@ -322,10 +323,10 @@
 
             <div class="flex gap-2">
                 <flux:button
-                    wire:click="queueSelectedVersion"
+                    wire:click="queueSelectedBuild"
                     variant="primary"
                     icon="plus"
-                    :disabled="$queueModVersionId === null"
+                    :disabled="$queueBuildId === null"
                 >
                     Queue Verification
                 </flux:button>

@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\SptVersion;
 use App\Support\Api\V0\QueryBuilder\ModDependencyTreeQueryBuilder;
 use App\Support\DataTransferObjects\DependencyTreeNode;
 use App\Support\DataTransferObjects\QueriedVersion;
@@ -42,6 +43,13 @@ final class DependencyService
      * @var array<string, EloquentCollection<int, Mod>>
      */
     private array $dependencyModsByModIds = [];
+
+    /**
+     * Per-instance memo of SPT version strings by ID.
+     *
+     * @var array<int, string|null>
+     */
+    private array $sptVersionStrings = [];
 
     /**
      * Parse mod identifier:version pairs from query parameter.
@@ -452,6 +460,11 @@ final class DependencyService
 
         $picksByModId = $this->computeGlobalPicks($candidatesByModId, $constraintsByModId);
 
+        new EloquentCollection(array_map(
+            fn (array $candidate): ModVersion => $candidate['version'],
+            array_merge(...array_values($candidatesByModId)),
+        ))->loadMissing('visibleBuilds.sptVersions');
+
         $groups = [];
 
         foreach ($queriedVersions as $queriedVersion) {
@@ -562,6 +575,7 @@ final class DependencyService
     {
         $nodes = [];
         $renderedModIds = [];
+        $sptVersion = $this->sptVersionString($sptVersionId);
 
         foreach ($rows as $row) {
             $modId = is_numeric($row->dependent_mod_id) ? (int) $row->dependent_mod_id : 0;
@@ -603,10 +617,30 @@ final class DependencyService
                 );
             }
 
-            $nodes[] = new DependencyTreeNode($mod, $version, $conflict, $dependencies);
+            $build = null;
+            if ($version instanceof ModVersion) {
+                $version->loadMissing('visibleBuilds.sptVersions');
+                $build = $sptVersion === null ? null : $version->buildForSptVersions([$sptVersion]);
+                $build?->setRelation('modVersion', $version);
+            }
+
+            $nodes[] = new DependencyTreeNode($mod, $version, $conflict, $dependencies, $build);
         }
 
         return $nodes;
+    }
+
+    /**
+     * Resolve an SPT version ID to its version string, once per ID for the lifetime of the service.
+     */
+    private function sptVersionString(int $sptVersionId): ?string
+    {
+        if (! array_key_exists($sptVersionId, $this->sptVersionStrings)) {
+            $version = SptVersion::query()->whereKey($sptVersionId)->value('version');
+            $this->sptVersionStrings[$sptVersionId] = is_string($version) ? $version : null;
+        }
+
+        return $this->sptVersionStrings[$sptVersionId];
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\ModVersion;
+use App\Models\Scopes\PublishedSptVersionScope;
 use App\Models\SptVersion;
 use App\Support\VersionMatcher;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -12,40 +13,53 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-final class SptVersionService
+/**
+ * The only writer of the build and version SPT pivots. The version pivot is the union of its enabled builds' pivots.
+ */
+final readonly class SptVersionService
 {
+    public function __construct(private ModVersionBuildService $modVersionBuildService) {}
+
     /**
-     * Resolve dependencies for the given mod version.
+     * Resolve the SPT versions of every build of the given mod version, then link the version to their union.
      */
     public function resolve(ModVersion $modVersion): void
     {
-        $satisfyingVersionIds = $this->satisfyConstraint($modVersion->spt_version_constraint, $this->getAvailableVersions());
+        $builds = $modVersion->builds()->get();
 
-        // Preserve existing pivot data (like pinned_to_spt_publish) when syncing
-        $pivotData = [];
-        foreach ($satisfyingVersionIds as $versionId) {
-            $pivotData[$versionId] = ['pinned_to_spt_publish' => false];
+        // Only versions created by old code during a swap-back lack builds; the reconciler gives them one.
+        if ($builds->isEmpty()) {
+            return;
         }
 
-        // Preserve any existing pinned_to_spt_publish values
-        $existingPivots = $modVersion->sptVersions()
-            ->whereIn('spt_version_id', $satisfyingVersionIds)
-            ->get()
-            ->pluck('pivot');
+        $availableVersions = $this->getAvailableVersions();
+        $union = [];
 
-        foreach ($existingPivots as $pivot) {
-            /** @var object{pinned_to_spt_publish: bool, spt_version_id: int} $pivot */
-            if ($pivot->pinned_to_spt_publish) {
-                $pivotData[$pivot->spt_version_id]['pinned_to_spt_publish'] = true;
+        foreach ($builds as $build) {
+            $sptVersionIds = $this->satisfyConstraint($build->spt_version_constraint, $availableVersions);
+            $build->sptVersions()->sync($sptVersionIds);
+
+            if (! $build->disabled) {
+                $union = [...$union, ...$sptVersionIds];
             }
+        }
+
+        $pinned = array_flip($modVersion->sptVersions()
+            ->wherePivot('pinned_to_spt_publish', true)
+            ->pluck('spt_versions.id')
+            ->all());
+
+        $pivotData = [];
+        foreach (array_unique($union) as $sptVersionId) {
+            $pivotData[$sptVersionId] = ['pinned_to_spt_publish' => isset($pinned[$sptVersionId])];
         }
 
         $modVersion->sptVersions()->sync($pivotData);
     }
 
     /**
-     * Resolve the SPT versions for every mod version using batched reads and writes, caching the satisfying version
-     * IDs per distinct constraint and reconciling the pivot table with diffed bulk inserts and deletes.
+     * Resolve the SPT versions for every mod version's builds using batched reads and writes, caching the satisfying
+     * version IDs per distinct constraint and reconciling both pivot tables with diffed bulk inserts and deletes.
      */
     public function resolveAll(): void
     {
@@ -55,51 +69,75 @@ final class SptVersionService
         $satisfyingIdsByConstraint = [];
 
         ModVersion::query()
-            ->select(['id', 'spt_version_constraint'])
+            ->select(['id'])
+            ->with('builds:id,mod_version_id,spt_version_constraint,disabled')
             ->chunkById(500, function (EloquentCollection $modVersions) use ($availableVersions, &$satisfyingIdsByConstraint): void {
-                $desired = [];
+                $desiredByBuild = [];
+                $desiredByVersion = [];
 
                 /** @var ModVersion $modVersion */
                 foreach ($modVersions as $modVersion) {
-                    $constraint = $modVersion->spt_version_constraint;
-                    $satisfyingIdsByConstraint[$constraint] ??= $this->satisfyConstraint($constraint, $availableVersions);
-                    $desired[$modVersion->id] = $satisfyingIdsByConstraint[$constraint];
+                    if ($modVersion->builds->isEmpty()) {
+                        continue;
+                    }
+
+                    $union = [];
+
+                    foreach ($modVersion->builds as $build) {
+                        $constraint = $build->spt_version_constraint;
+                        $satisfyingIdsByConstraint[$constraint] ??= $this->satisfyConstraint($constraint, $availableVersions);
+                        $desiredByBuild[$build->id] = $satisfyingIdsByConstraint[$constraint];
+
+                        if (! $build->disabled) {
+                            $union = [...$union, ...$satisfyingIdsByConstraint[$constraint]];
+                        }
+                    }
+
+                    $desiredByVersion[$modVersion->id] = array_values(array_unique($union));
                 }
 
-                $this->reconcilePivots($desired);
+                $this->reconcilePivots('mod_version_build_spt_version', 'mod_version_build_id', $desiredByBuild);
+                $this->reconcilePivots('mod_version_spt_version', 'mod_version_id', $desiredByVersion, ['pinned_to_spt_publish' => false]);
             });
+
+        $this->modVersionBuildService->refreshAllLatestBuildAt();
     }
 
     /**
-     * Reconcile the mod_version_spt_version pivot table with the desired state: bulk-insert missing rows and delete
-     * stale rows, leaving matching rows (and their pinned_to_spt_publish values) untouched.
+     * Reconcile a pivot table with the desired state: bulk-insert missing rows and delete stale rows, leaving matching
+     * rows (and their pinned_to_spt_publish values) untouched.
      *
-     * @param  array<int, array<int>>  $desired  Satisfying SPT version IDs keyed by mod version ID.
+     * @param  array<int, array<int>>  $desired  Satisfying SPT version IDs keyed by parent ID.
+     * @param  array<string, mixed>  $insertDefaults  Extra columns for inserted rows.
      */
-    private function reconcilePivots(array $desired): void
+    private function reconcilePivots(string $table, string $parentKey, array $desired, array $insertDefaults = []): void
     {
-        $existingByModVersion = [];
-        $existingRows = DB::table('mod_version_spt_version')
-            ->whereIn('mod_version_id', array_keys($desired))
-            ->get(['mod_version_id', 'spt_version_id']);
+        if ($desired === []) {
+            return;
+        }
+
+        $existingByParent = [];
+        $existingRows = DB::table($table)
+            ->whereIn($parentKey, array_keys($desired))
+            ->get([$parentKey.' as parent_id', 'spt_version_id']);
 
         foreach ($existingRows as $row) {
-            /** @var object{mod_version_id: int, spt_version_id: int} $row */
-            $existingByModVersion[$row->mod_version_id][] = $row->spt_version_id;
+            /** @var object{parent_id: int, spt_version_id: int} $row */
+            $existingByParent[$row->parent_id][] = $row->spt_version_id;
         }
 
         $now = now();
         $inserts = [];
-        $staleByModVersion = [];
+        $staleByParent = [];
 
-        foreach ($desired as $modVersionId => $sptVersionIds) {
-            $existing = $existingByModVersion[$modVersionId] ?? [];
+        foreach ($desired as $parentId => $sptVersionIds) {
+            $existing = $existingByParent[$parentId] ?? [];
 
             foreach (array_diff($sptVersionIds, $existing) as $sptVersionId) {
                 $inserts[] = [
-                    'mod_version_id' => $modVersionId,
+                    $parentKey => $parentId,
                     'spt_version_id' => $sptVersionId,
-                    'pinned_to_spt_publish' => false,
+                    ...$insertDefaults,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
@@ -107,20 +145,20 @@ final class SptVersionService
 
             $stale = array_diff($existing, $sptVersionIds);
             if ($stale !== []) {
-                $staleByModVersion[$modVersionId] = array_values($stale);
+                $staleByParent[$parentId] = array_values($stale);
             }
         }
 
         foreach (array_chunk($inserts, 500) as $insertChunk) {
-            DB::table('mod_version_spt_version')->insertOrIgnore($insertChunk);
+            DB::table($table)->insertOrIgnore($insertChunk);
         }
 
-        if ($staleByModVersion !== []) {
-            DB::table('mod_version_spt_version')
-                ->where(function (Builder $query) use ($staleByModVersion): void {
-                    foreach ($staleByModVersion as $modVersionId => $sptVersionIds) {
+        if ($staleByParent !== []) {
+            DB::table($table)
+                ->where(function (Builder $query) use ($parentKey, $staleByParent): void {
+                    foreach ($staleByParent as $parentId => $sptVersionIds) {
                         $query->orWhere(fn (Builder $subQuery): Builder => $subQuery
-                            ->where('mod_version_id', $modVersionId)
+                            ->where($parentKey, $parentId)
                             ->whereIn('spt_version_id', $sptVersionIds));
                     }
                 })
@@ -163,7 +201,9 @@ final class SptVersionService
     }
 
     /**
-     * Get all available SPT versions as a collection.
+     * Get all SPT versions, released or not, as a collection. Pivots must not depend on who triggered the resolve:
+     * readers hide unreleased SPT versions through PublishedSptVersionScope, and a scheduled release fires no event
+     * that would re-resolve a build saved before it.
      *
      * @return Collection<string, int>
      */
@@ -171,6 +211,7 @@ final class SptVersionService
     {
         /** @var Collection<string, int> */
         return SptVersion::query()
+            ->withoutGlobalScope(PublishedSptVersionScope::class)
             ->orderBy('version', 'desc')
             ->pluck('id', 'version');
     }

@@ -35,6 +35,38 @@ describe('details', function (): void {
             ->and($this->issue->events()->sole()->type)->toBe(ModIssueEventType::FixedVersionChanged);
     });
 
+    it('records SPT line changes in the issue log', function (): void {
+        $this->issue->update(['fixed_version' => '1.0.1', 'fix_notified_at' => now()]);
+
+        resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->owner, ModIssueType::Bug, '1.0.1', 3);
+        resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->owner, ModIssueType::Bug, '1.0.1', 3);
+
+        $event = $this->issue->events()->sole();
+
+        expect($this->issue->fixed_spt_line)->toBe(3)
+            ->and($this->issue->fix_notified_at)->toBeNull()
+            ->and($event->type)->toBe(ModIssueEventType::FixedSptLineChanged)
+            ->and($event->from)->toBeNull()
+            ->and($event->to)->toBe('3');
+
+        resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->owner, ModIssueType::Bug, '1.0.1', null);
+
+        expect($this->issue->fixed_spt_line)->toBeNull()
+            ->and($this->issue->events()->count())->toBe(2);
+    });
+
+    it('ignores the SPT line without a fixed version', function (): void {
+        resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->owner, ModIssueType::Bug, null, 3);
+
+        expect($this->issue->fixed_spt_line)->toBeNull()
+            ->and($this->issue->events()->where('type', ModIssueEventType::FixedSptLineChanged)->exists())->toBeFalse();
+    });
+
+    it('rejects an SPT line out of range', function (): void {
+        expect(fn () => resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->owner, ModIssueType::Bug, '1.0.1', 100))
+            ->toThrow(ValidationException::class);
+    });
+
     it('rejects a fixed version that is not semver', function (): void {
         expect(fn () => resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->owner, ModIssueType::Bug, 'soon'))
             ->toThrow(ValidationException::class);

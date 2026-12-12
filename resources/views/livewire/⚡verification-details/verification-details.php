@@ -5,11 +5,12 @@ declare(strict_types=1);
 use App\Enums\VerificationStatus;
 use App\Facades\CachedGate;
 use App\Models\AddonVersion;
-use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\VerificationResult;
 use App\Support\DataTransferObjects\FileTreeNode;
 use App\Support\DataTransferObjects\VerificationCheck;
 use App\Traits\Livewire\SubmitsVerification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Number;
 use Livewire\Attributes\Computed;
@@ -40,7 +41,7 @@ new #[Lazy] class extends Component
      */
     public function mount(int $verifiableId, string $verifiableType): void
     {
-        abort_unless(in_array($verifiableType, [ModVersion::class, AddonVersion::class], true), 404);
+        abort_unless(in_array($verifiableType, [ModVersionBuild::class, AddonVersion::class], true), 404);
 
         $this->verifiableId = $verifiableId;
         $this->verifiableType = $verifiableType;
@@ -58,7 +59,7 @@ new #[Lazy] class extends Component
             return [];
         }
 
-        $slug = $this->verifiableType === ModVersion::class ? 'mod-version' : 'addon-version';
+        $slug = $this->verifiableType === ModVersionBuild::class ? 'mod-version-build' : 'addon-version';
 
         return [
             sprintf('echo:verification.%s.%d,VerificationResultUpdated', $slug, $this->verifiableId) => 'refreshDetails',
@@ -93,11 +94,12 @@ new #[Lazy] class extends Component
      * Get the verifiable model instance.
      */
     #[Computed]
-    public function verifiable(): ModVersion|AddonVersion|null
+    public function verifiable(): ModVersionBuild|AddonVersion|null
     {
         return match ($this->verifiableType) {
-            ModVersion::class => ModVersion::query()->find($this->verifiableId),
-            default => AddonVersion::query()->find($this->verifiableId),
+            ModVersionBuild::class => ModVersionBuild::query()->find($this->verifiableId),
+            AddonVersion::class => AddonVersion::query()->find($this->verifiableId),
+            default => null,
         };
     }
 
@@ -108,8 +110,11 @@ new #[Lazy] class extends Component
     public function activeResult(): ?VerificationResult
     {
         $latest = VerificationResult::query()
-            ->where('verifiable_type', $this->verifiableType)
-            ->where('verifiable_id', $this->verifiableId)
+            ->when(
+                $this->verifiableType === ModVersionBuild::class,
+                fn (Builder $query): Builder => $query->where('mod_version_build_id', $this->verifiableId),
+                fn (Builder $query): Builder => $query->where('verifiable_type', $this->verifiableType)->where('verifiable_id', $this->verifiableId),
+            )
             ->latest('id')
             ->first();
 
@@ -150,7 +155,7 @@ new #[Lazy] class extends Component
             return false;
         }
 
-        if ($verifiable instanceof ModVersion && ! $verifiable->isEligibleForVerification()) {
+        if ($verifiable instanceof ModVersionBuild && ! $verifiable->isEligibleForVerification()) {
             return false;
         }
 

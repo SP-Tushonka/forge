@@ -69,7 +69,7 @@ it('detaches all spt versions when the constraint no longer matches anything', f
 
     expect($modVersion->sptVersions()->count())->toBe(1);
 
-    $modVersion->updateQuietly(['spt_version_constraint' => '^9.9.9']);
+    $modVersion->builds()->sole()->updateQuietly(['spt_version_constraint' => '^9.9.9']);
 
     (new ResolveSptVersionsJob)->handle(resolve(SptVersionService::class));
 

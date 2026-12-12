@@ -11,6 +11,7 @@ use App\Models\Mod;
 use App\Models\ModIssue;
 use App\Models\ModList;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 
 enum TrackingEventType: string
@@ -59,6 +60,13 @@ enum TrackingEventType: string
     case VERSION_PUBLISH = 'version_publish';
 
     case VERSION_UNPUBLISH = 'version_unpublish';
+
+    /** Mod build events */
+    case BUILD_DISABLE = 'build_disable';
+
+    case BUILD_ENABLE = 'build_enable';
+
+    case BUILD_DELETE = 'build_delete';
 
     /** Addon-related events */
     case ADDON_DOWNLOAD = 'addon_download';
@@ -289,6 +297,9 @@ enum TrackingEventType: string
             self::VERSION_DELETE => 'Deleted mod version',
             self::VERSION_DISABLE => 'Disabled mod version',
             self::VERSION_ENABLE => 'Enabled mod version',
+            self::BUILD_DISABLE => 'Disabled mod build',
+            self::BUILD_ENABLE => 'Enabled mod build',
+            self::BUILD_DELETE => 'Deleted mod build',
             self::VERSION_PUBLISH => 'Published mod version',
             self::VERSION_UNPUBLISH => 'Unpublished mod version',
             self::ADDON_DOWNLOAD => 'Downloaded addon',
@@ -400,6 +411,9 @@ enum TrackingEventType: string
             self::VERSION_DELETE => 'User deleted a mod version',
             self::VERSION_DISABLE => 'Moderator disabled a mod version',
             self::VERSION_ENABLE => 'Moderator enabled a mod version',
+            self::BUILD_DISABLE => 'Moderator disabled a mod build',
+            self::BUILD_ENABLE => 'Moderator enabled a mod build',
+            self::BUILD_DELETE => 'User deleted a mod build',
             self::VERSION_PUBLISH => 'Moderator published a mod version',
             self::VERSION_UNPUBLISH => 'Moderator unpublished a mod version',
             self::ADDON_DOWNLOAD => 'User downloaded an addon',
@@ -500,6 +514,7 @@ enum TrackingEventType: string
         return match ($this) {
             self::MOD_CREATE, self::MOD_EDIT, self::MOD_DELETE, self::MOD_REPORT, self::MOD_REACT, self::MOD_UNREACT, self::MOD_FEATURE, self::MOD_UNFEATURE, self::MOD_DISABLE, self::MOD_ENABLE, self::MOD_PUBLISH, self::MOD_UNPUBLISH, self::MOD_CLAIM_INITIATED, self::MOD_CLAIM_VERIFIED, self::MOD_CLAIM_REJECTED, self::MOD_OWNERSHIP_TRANSFER, self::MOD_OWNERSHIP_CLEARED => Mod::class,
             self::MOD_DOWNLOAD, self::VERSION_CREATE, self::VERSION_EDIT, self::VERSION_DELETE, self::VERSION_DISABLE, self::VERSION_ENABLE, self::VERSION_PUBLISH, self::VERSION_UNPUBLISH => ModVersion::class,
+            self::BUILD_DISABLE, self::BUILD_ENABLE, self::BUILD_DELETE => ModVersionBuild::class,
             self::ADDON_CREATE, self::ADDON_EDIT, self::ADDON_DELETE, self::ADDON_REPORT, self::ADDON_REACT, self::ADDON_UNREACT, self::ADDON_ATTACH, self::ADDON_DETACH, self::ADDON_DISABLE, self::ADDON_ENABLE, self::ADDON_PUBLISH, self::ADDON_UNPUBLISH => Addon::class,
             self::ADDON_DOWNLOAD, self::ADDON_VERSION_CREATE, self::ADDON_VERSION_EDIT, self::ADDON_VERSION_DELETE, self::ADDON_VERSION_DISABLE, self::ADDON_VERSION_ENABLE, self::ADDON_VERSION_PUBLISH, self::ADDON_VERSION_UNPUBLISH => AddonVersion::class,
             self::COMMENT_CREATE, self::COMMENT_EDIT, self::COMMENT_SOFT_DELETE, self::COMMENT_HARD_DELETE, self::COMMENT_LIKE, self::COMMENT_UNLIKE, self::COMMENT_REPORT, self::COMMENT_PIN, self::COMMENT_UNPIN, self::COMMENT_RESTORE, self::COMMENT_MARK_SPAM, self::COMMENT_MARK_CLEAN => Comment::class,
@@ -549,6 +564,9 @@ enum TrackingEventType: string
             self::VERSION_DELETE => 'x-circle',
             self::VERSION_DISABLE => 'eye-slash',
             self::VERSION_ENABLE => 'eye',
+            self::BUILD_DISABLE => 'eye-slash',
+            self::BUILD_ENABLE => 'eye',
+            self::BUILD_DELETE => 'x-circle',
             self::VERSION_PUBLISH => 'globe-alt',
             self::VERSION_UNPUBLISH => 'eye-slash',
             self::ADDON_DOWNLOAD => 'arrow-down-tray',
@@ -659,6 +677,9 @@ enum TrackingEventType: string
             self::VERSION_DELETE => 'red',
             self::VERSION_DISABLE => 'red',
             self::VERSION_ENABLE => 'green',
+            self::BUILD_DISABLE => 'red',
+            self::BUILD_ENABLE => 'green',
+            self::BUILD_DELETE => 'red',
             self::VERSION_PUBLISH => 'blue',
             self::VERSION_UNPUBLISH => 'gray',
 
@@ -800,6 +821,9 @@ enum TrackingEventType: string
             self::VERSION_DISABLE => 'Mod version disabled',
             self::VERSION_ENABLE => 'Mod version re-enabled',
             self::VERSION_DELETE => 'Mod version deleted',
+            self::BUILD_DISABLE => 'Mod build disabled',
+            self::BUILD_ENABLE => 'Mod build re-enabled',
+            self::BUILD_DELETE => 'Mod build deleted',
             self::ADDON_VERSION_DISABLE => 'Addon version disabled',
             self::ADDON_VERSION_ENABLE => 'Addon version re-enabled',
             self::ADDON_VERSION_DELETE => 'Addon version deleted',
@@ -857,11 +881,14 @@ enum TrackingEventType: string
             self::MOD_DELETE,
             self::ADDON_DELETE,
             self::VERSION_DELETE,
+            self::BUILD_DELETE,
             self::ADDON_VERSION_DELETE,
             self::MOD_CLAIM_VERIFIED,
             self::MOD_CLAIM_REJECTED,
             self::VERSION_DISABLE,
             self::VERSION_ENABLE,
+            self::BUILD_DISABLE,
+            self::BUILD_ENABLE,
             self::VERSION_PUBLISH,
             self::VERSION_UNPUBLISH,
             self::ADDON_DISABLE,
@@ -950,6 +977,9 @@ enum TrackingEventType: string
             self::VERSION_PUBLISH,
             self::VERSION_UNPUBLISH,
             self::VERSION_DELETE,
+            self::BUILD_DISABLE,
+            self::BUILD_ENABLE,
+            self::BUILD_DELETE,
             self::ADDON_VERSION_DISABLE,
             self::ADDON_VERSION_ENABLE,
             self::ADDON_VERSION_PUBLISH,

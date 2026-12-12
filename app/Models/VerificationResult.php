@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Override;
 
@@ -26,6 +27,7 @@ use Override;
  * @property int $id
  * @property string $verifiable_type
  * @property int $verifiable_id
+ * @property int|null $mod_version_build_id
  * @property VerificationStatus $status
  * @property VerificationTrigger $trigger
  * @property string $download_url
@@ -43,6 +45,7 @@ use Override;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read Model $verifiable
+ * @property-read ModVersionBuild|null $build
  */
 #[ObservedBy([VerificationResultObserver::class])]
 #[Table(name: 'verification_results')]
@@ -53,18 +56,24 @@ final class VerificationResult extends Model
 
     /**
      * Create a pending verification result and dispatch the verification job.
-     * Skips dispatch for mod versions that are not eligible for verification, and when an active (non-stale) pending
-     * or running verification already exists for this version.
+     * Skips dispatch for builds that are not eligible for verification, and when an active (non-stale) pending or
+     * running verification already exists for the target. A build's run is recorded against its version plus the build
+     * id, so old code reading `verifiable` keeps working.
      */
-    public static function dispatchFor(ModVersion|AddonVersion $version, VerificationTrigger $trigger): ?self
+    public static function dispatchFor(ModVersionBuild|AddonVersion $target, VerificationTrigger $trigger): ?self
     {
-        if ($version instanceof ModVersion && ! $version->isEligibleForVerification()) {
+        $build = $target instanceof ModVersionBuild ? $target : null;
+
+        if ($build !== null && ! $build->isEligibleForVerification()) {
             return null;
         }
 
         $hasActive = self::query()
-            ->where('verifiable_type', $version::class)
-            ->where('verifiable_id', $version->id)
+            ->when(
+                $build !== null,
+                fn (Builder $query): Builder => $query->where('mod_version_build_id', $target->id),
+                fn (Builder $query): Builder => $query->where('verifiable_type', AddonVersion::class)->where('verifiable_id', $target->id),
+            )
             ->where(function (Builder $query): void {
                 $query
                     ->where(function (Builder $query): void {
@@ -83,11 +92,12 @@ final class VerificationResult extends Model
         }
 
         $result = self::query()->create([
-            'verifiable_type' => $version::class,
-            'verifiable_id' => $version->id,
+            'verifiable_type' => $build !== null ? ModVersion::class : $target::class,
+            'verifiable_id' => $build !== null ? $build->mod_version_id : $target->id,
+            'mod_version_build_id' => $build?->id,
             'status' => VerificationStatus::Pending,
             'trigger' => $trigger,
-            'download_url' => $version->link,
+            'download_url' => $target->link,
         ]);
 
         dispatch(new RunVerificationJob($result))
@@ -107,6 +117,16 @@ final class VerificationResult extends Model
     public function verifiable(): MorphTo
     {
         return $this->morphTo()->withoutGlobalScope(PublishedScope::class);
+    }
+
+    /**
+     * The build this run verified, when the run was started for one.
+     *
+     * @return BelongsTo<ModVersionBuild, $this>
+     */
+    public function build(): BelongsTo
+    {
+        return $this->belongsTo(ModVersionBuild::class, 'mod_version_build_id');
     }
 
     /**
@@ -149,6 +169,7 @@ final class VerificationResult extends Model
     {
         return [
             'verifiable_id' => 'integer',
+            'mod_version_build_id' => 'integer',
             'status' => VerificationStatus::class,
             'trigger' => VerificationTrigger::class,
             'download_ok' => 'boolean',

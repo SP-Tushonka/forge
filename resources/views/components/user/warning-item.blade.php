@@ -8,7 +8,6 @@
 <div class="flex flex-col gap-1 text-sm">
     <div class="flex flex-wrap items-center gap-x-2 text-xs text-gray-400">
         <span>{{ __('Issued :date', ['date' => $warning->created_at->format('M j, Y')]) }}</span>
-        <span>&middot;</span>
         <span>
             {{ $expired
                 ? __('Expired :date', ['date' => $warning->expires_at->format('M j, Y')])

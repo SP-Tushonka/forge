@@ -8,6 +8,7 @@ use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
 use Illuminate\Support\Facades\Queue;
@@ -17,10 +18,11 @@ use Livewire\Livewire;
 describe('verification details', function (): void {
     it('renders passed verification details', function (): void {
         $version = ModVersion::factory()->create();
-        $result = VerificationResult::factory()->forModVersion($version)->passed()->create();
+        $build = $version->builds()->first();
+        $result = VerificationResult::factory()->forBuild($build)->passed()->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('File Verification')
             ->assertSee('Passed')
             ->assertSee($result->download_url)
@@ -34,13 +36,14 @@ describe('verification details', function (): void {
 
     it('renders the per-check results', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->withChecks([
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->withChecks([
             ['name' => 'archive_extraction', 'status' => 'passed', 'report_only' => false, 'message' => null, 'data' => []],
             ['name' => 'manifest_present', 'status' => 'failed', 'report_only' => true, 'message' => 'No manifest found', 'data' => []],
         ], '4')->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Checks')
             ->assertSee('Archive Extraction')
             ->assertSee('archive_extraction')
@@ -54,10 +57,11 @@ describe('verification details', function (): void {
 
     it('shows a passed file download check when the result has no stored checks', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Checks')
             ->assertSee('File Download')
             ->assertSee('file_download')
@@ -66,21 +70,23 @@ describe('verification details', function (): void {
 
     it('shows the file download check first among the stored checks', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->withChecks()->create(['download_ok' => true]);
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->withChecks()->create(['download_ok' => true]);
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSeeInOrder(['file_download', 'archive_extraction'])
             ->assertSuccessful();
     });
 
     it('shows the latest failed result to guests even when an older run passed', function (): void {
         $version = ModVersion::factory()->create();
-        $passed = VerificationResult::factory()->forModVersion($version)->passed()->create();
-        VerificationResult::factory()->forModVersion($version)->failed('Internal failure diagnostics')->create();
+        $build = $version->builds()->first();
+        $passed = VerificationResult::factory()->forBuild($build)->passed()->create();
+        VerificationResult::factory()->forBuild($build)->failed('Internal failure diagnostics')->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Failed')
             ->assertSee('Internal failure diagnostics')
             ->assertDontSee($passed->downloaded_sha256)
@@ -89,11 +95,12 @@ describe('verification details', function (): void {
 
     it('keeps the completed result visible to guests when a newer pending run exists', function (): void {
         $version = ModVersion::factory()->create();
-        $passed = VerificationResult::factory()->forModVersion($version)->passed()->create();
-        VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        $passed = VerificationResult::factory()->forBuild($build)->passed()->create();
+        VerificationResult::factory()->forBuild($build)->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Passed')
             ->assertSee($passed->downloaded_sha256)
             ->assertSee('A new verification run is queued at position 1.')
@@ -102,11 +109,12 @@ describe('verification details', function (): void {
 
     it('shows an in-progress banner with the completed result while a re-run is running', function (): void {
         $version = ModVersion::factory()->create();
-        $passed = VerificationResult::factory()->forModVersion($version)->passed()->create();
-        VerificationResult::factory()->forModVersion($version)->running()->create();
+        $build = $version->builds()->first();
+        $passed = VerificationResult::factory()->forBuild($build)->passed()->create();
+        VerificationResult::factory()->forBuild($build)->running()->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Passed')
             ->assertSee($passed->downloaded_sha256)
             ->assertSee('A new verification run is in progress.')
@@ -117,13 +125,14 @@ describe('verification details', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->create();
-        VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->create();
+        VerificationResult::factory()->forBuild($build)->create();
 
         $this->actingAs($owner);
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Passed')
             ->assertDontSee('Resubmit Verification')
             ->assertSuccessful();
@@ -131,11 +140,12 @@ describe('verification details', function (): void {
 
     it('shows the pending run instead of a completed result for a different download link', function (): void {
         $version = ModVersion::factory()->create();
-        $passed = VerificationResult::factory()->forModVersion($version)->passed()->create(['download_url' => 'https://example.com/old-file.zip']);
-        VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        $passed = VerificationResult::factory()->forBuild($build)->passed()->create(['download_url' => 'https://example.com/old-file.zip']);
+        VerificationResult::factory()->forBuild($build)->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Pending')
             ->assertSee('This panel updates automatically.')
             ->assertDontSee($passed->downloaded_sha256)
@@ -144,21 +154,23 @@ describe('verification details', function (): void {
 
     it('shows a fallback message when no results exist', function (): void {
         $version = ModVersion::factory()->create();
+        $build = $version->builds()->first();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Verification details are currently unavailable.')
             ->assertSuccessful();
     });
 
     it('shows the failed result to regular users', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->failed('Download returned HTTP 404')->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->failed('Download returned HTTP 404')->create();
 
         $this->actingAs(User::factory()->create());
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Failed')
             ->assertSee('Download returned HTTP 404')
             ->assertSuccessful();
@@ -168,12 +180,13 @@ describe('verification details', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)->failed('Download returned HTTP 404')->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->failed('Download returned HTTP 404')->create();
 
         $this->actingAs($owner);
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Failed')
             ->assertSee('Checks')
             ->assertSee('File Download')
@@ -187,14 +200,15 @@ describe('verification details', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)
             ->failed('Downloaded file is not a ZIP or 7z archive')
             ->create(['download_ok' => true, 'archive_ok' => false]);
 
         $this->actingAs($owner);
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Downloaded file is not a ZIP or 7z archive')
             ->assertSeeInOrder(['file_download', 'archive_extraction'])
             ->assertSuccessful();
@@ -204,7 +218,8 @@ describe('verification details', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)
             ->failed('mod_structure: No mod files found')
             ->withChecks([
                 ['name' => 'archive_extraction', 'status' => 'passed', 'report_only' => false, 'message' => null, 'data' => []],
@@ -215,7 +230,7 @@ describe('verification details', function (): void {
         $this->actingAs($owner);
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('No mod files found')
             ->assertSeeInOrder(['file_download', 'archive_extraction', 'mod_structure'])
             ->assertSuccessful();
@@ -226,24 +241,26 @@ describe('verification details', function (): void {
         $mod = Mod::factory()->create();
         $mod->addCollaborator($author);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)->failed()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->failed()->create();
 
         $this->actingAs($author);
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Failed')
             ->assertSuccessful();
     });
 
     it('shows the failed result to moderators', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->failed()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->failed()->create();
 
         $this->actingAs(User::factory()->moderator()->create());
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Failed')
             ->assertSuccessful();
     });
@@ -252,13 +269,14 @@ describe('verification details', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        $passed = VerificationResult::factory()->forModVersion($version)->passed()->create();
-        VerificationResult::factory()->forModVersion($version)->failed('Download returned HTTP 404')->create();
+        $build = $version->builds()->first();
+        $passed = VerificationResult::factory()->forBuild($build)->passed()->create();
+        VerificationResult::factory()->forBuild($build)->failed('Download returned HTTP 404')->create();
 
         $this->actingAs($owner);
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Failed')
             ->assertSee('Download returned HTTP 404')
             ->assertDontSee($passed->downloaded_sha256)
@@ -267,27 +285,52 @@ describe('verification details', function (): void {
 
     it('shows a message when the file tree is empty', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->create(['file_tree' => []]);
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->create(['file_tree' => []]);
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('No file listing available.')
             ->assertSuccessful();
     });
 
-    it('rejects unsupported verifiable types', function (): void {
-        $user = User::factory()->create();
+    it('shows the result of its own build, not a newer one of a sibling build', function (): void {
+        $version = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0']);
+        $sibling = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
+        $own = VerificationResult::factory()->forBuild($sibling)->passed()->create();
+        $other = VerificationResult::factory()->forBuild($version->builds()->first())->passed()->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $user->id, 'verifiableType' => User::class])
+            ->test('verification-details', ['verifiableId' => $sibling->id, 'verifiableType' => ModVersionBuild::class])
+            ->assertSee($own->downloaded_sha256)
+            ->assertSee($sibling->link)
+            ->assertDontSee($other->downloaded_sha256)
+            ->assertSuccessful();
+    });
+
+    it('rejects unsupported verifiable types', function (string $type): void {
+        Livewire::withoutLazyLoading()
+            ->test('verification-details', ['verifiableId' => 1, 'verifiableType' => $type])
             ->assertNotFound();
+    })->with(['User' => User::class, 'ModVersion' => ModVersion::class]);
+
+    it('resolves no version for a ModVersion type kept in a snapshot from before builds', function (): void {
+        $addonVersion = AddonVersion::factory()->create();
+
+        $component = Livewire::withoutLazyLoading()
+            ->test('verification-details', ['verifiableId' => $addonVersion->id, 'verifiableType' => AddonVersion::class])
+            ->instance();
+        $component->verifiableType = ModVersion::class;
+
+        expect($component->verifiable())->toBeNull();
     });
 
     it('displays a placeholder while lazy loading', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->passed()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->create();
 
-        $component = Livewire::test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+        $component = Livewire::test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->instance();
         $placeholder = $component->placeholder();
 
@@ -340,17 +383,18 @@ describe('live progress', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
+        $build = $version->builds()->first();
         VerificationResult::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->create();
+        VerificationResult::factory()->forBuild($build)->create();
 
         Livewire::actingAs($owner)
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Pending')
             ->assertSee('Position in queue')
             ->assertSee('This panel updates automatically.')
             ->assertSeeHtml('data-test="verification-progress"')
-            ->assertSeeHtml('echo:verification.mod-version.'.$version->id.',VerificationResultUpdated')
+            ->assertSeeHtml('echo:verification.mod-version-build.'.$build->id.',VerificationResultUpdated')
             ->assertDontSeeHtml('data-test="verification-submit-button"')
             ->assertSuccessful();
     });
@@ -359,15 +403,16 @@ describe('live progress', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)->running()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->running()->create();
 
         Livewire::actingAs($owner)
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Running')
             ->assertSee('Started')
             ->assertDontSee('Position in queue')
-            ->assertSeeHtml('echo:verification.mod-version.'.$version->id.',VerificationResultUpdated')
+            ->assertSeeHtml('echo:verification.mod-version-build.'.$build->id.',VerificationResultUpdated')
             ->assertSuccessful();
     });
 
@@ -375,13 +420,14 @@ describe('live progress', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create();
-        VerificationResult::factory()->forModVersion($version)->errored()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->errored()->create();
 
         Livewire::actingAs($owner)
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Error')
-            ->assertSeeHtml('echo:verification.mod-version.'.$version->id.',VerificationResultUpdated')
+            ->assertSeeHtml('echo:verification.mod-version-build.'.$build->id.',VerificationResultUpdated')
             ->assertSuccessful();
     });
 
@@ -389,12 +435,13 @@ describe('live progress', function (): void {
     // would just log "Laravel Echo cannot be found".
     it('shows active runs to guests without declaring the web socket channel', function (): void {
         $version = ModVersion::factory()->create();
-        VerificationResult::factory()->forModVersion($version)->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSee('Pending')
-            ->assertDontSeeHtml('echo:verification.mod-version.'.$version->id.',VerificationResultUpdated')
+            ->assertDontSeeHtml('echo:verification.mod-version-build.'.$build->id.',VerificationResultUpdated')
             ->assertSuccessful();
     });
 });
@@ -404,11 +451,12 @@ describe('manual submission from the flyout', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '>=4.0.0']);
-        VerificationResult::factory()->forModVersion($version)->passed()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->create();
 
         Livewire::actingAs($owner)
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSeeHtml('data-test="verification-submit-button"')
             ->assertSee('Resubmit Verification')
             ->assertSuccessful();
@@ -418,10 +466,11 @@ describe('manual submission from the flyout', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '>=4.0.0']);
+        $build = $version->builds()->first();
 
         Livewire::actingAs($owner)
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertSeeHtml('data-test="verification-submit-button"')
             ->assertSee('Submit for Verification')
             ->assertSuccessful();
@@ -429,15 +478,16 @@ describe('manual submission from the flyout', function (): void {
 
     it('hides the submit button from guests and regular users', function (): void {
         $version = ModVersion::factory()->create(['spt_version_constraint' => '>=4.0.0']);
-        VerificationResult::factory()->forModVersion($version)->passed()->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->forBuild($build)->passed()->create();
 
         Livewire::withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertDontSeeHtml('data-test="verification-submit-button"');
 
         Livewire::actingAs(User::factory()->create())
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertDontSeeHtml('data-test="verification-submit-button"');
     });
 
@@ -445,10 +495,11 @@ describe('manual submission from the flyout', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '~3.9.0']);
+        $build = $version->builds()->first();
 
         Livewire::actingAs($owner)
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->assertDontSeeHtml('data-test="verification-submit-button"');
     });
 
@@ -457,12 +508,13 @@ describe('manual submission from the flyout', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '>=4.0.0']);
+        $build = $version->builds()->first();
 
         Livewire::actingAs($owner)
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->call('submit')
-            ->assertDispatched('verification-submitted.mod-version-'.$version->id)
+            ->assertDispatched('verification-submitted.mod-version-build-'.$build->id)
             ->assertSee('Pending')
             ->assertSee('This panel updates automatically.');
 
@@ -471,6 +523,7 @@ describe('manual submission from the flyout', function (): void {
         expect(VerificationResult::query()
             ->where('verifiable_type', ModVersion::class)
             ->where('verifiable_id', $version->id)
+            ->where('mod_version_build_id', $build->id)
             ->where('trigger', VerificationTrigger::Manual)
             ->exists())->toBeTrue();
     });
@@ -483,10 +536,11 @@ describe('manual submission from the flyout', function (): void {
             'published_at' => null,
             'spt_version_constraint' => '>=4.0.0',
         ]);
+        $build = $version->builds()->first();
 
         Livewire::actingAs($owner)
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->call('submit');
 
         expect(VerificationResult::query()->count())->toBe(1);
@@ -513,10 +567,11 @@ describe('manual submission from the flyout', function (): void {
     it('forbids submission from users who are not authors', function (): void {
         Queue::fake();
         $version = ModVersion::factory()->create(['spt_version_constraint' => '>=4.0.0']);
+        $build = $version->builds()->first();
 
         Livewire::actingAs(User::factory()->create())
             ->withoutLazyLoading()
-            ->test('verification-details', ['verifiableId' => $version->id, 'verifiableType' => ModVersion::class])
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
             ->call('submit')
             ->assertForbidden();
 

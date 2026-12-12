@@ -60,8 +60,7 @@
                                 @if ($chat->lastMessage)
                                     <div class="truncate text-xs text-gray-400">
                                         @if ($chat->lastMessage->user_id === $this->moderatorId)
-                                            {{ __('Moderator') }} ·
-                                            {{ $chat->lastMessage->author?->name ?? __('former staff') }}:
+                                            {{ __('Moderator') }} ({{ $chat->lastMessage->author?->name ?? __('former staff') }}):
                                         @endif
                                         {{ Str::limit($chat->lastMessage->content, 50) }}
                                     </div>
@@ -108,6 +107,26 @@
                             </a>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            @unless ($this->selected->isClosed())
+                                <flux:button
+                                    size="sm"
+                                    variant="ghost"
+                                    :icon="$this->isSubscribed ? 'bell-slash' : 'bell'"
+                                    wire:click="toggleSubscription"
+                                    data-test="subscribe-button"
+                                >{{ $this->isSubscribed ? __('Unsubscribe') : __('Subscribe') }}</flux:button>
+                                @if ($this->moderationEmailsOff)
+                                    <flux:tooltip>
+                                        <flux:icon.exclamation-triangle
+                                            variant="mini"
+                                            class="text-amber-400"
+                                        />
+                                        <flux:tooltip.content class="max-w-xs">
+                                            {{ __("Your moderation emails are turned off in your notification settings, so subscribing won't email you.") }}
+                                        </flux:tooltip.content>
+                                    </flux:tooltip>
+                                @endif
+                            @endunless
                             @if ($this->selected->isWaitingOnStaff($this->moderatorId))
                                 <flux:button
                                     size="sm"
@@ -139,7 +158,7 @@
                                     class="flex flex-col items-end"
                                 >
                                     <div class="mb-1 px-2 text-xs text-gray-400">
-                                        {{ __('Moderator') }} · {{ $message->author?->name ?? __('former staff') }}
+                                        {{ __('Moderator') }} ({{ $message->author?->name ?? __('former staff') }})
                                     </div>
                                     @if ($message->tracking_event_id)
                                         <div

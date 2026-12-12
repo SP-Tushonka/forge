@@ -6,8 +6,12 @@ namespace App\Http\Resources\Api\V0;
 
 use App\Http\Resources\Api\V0\Collections\ModDependencyResolvedCollection;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
+use App\Models\SptVersion;
 use App\Support\Api\V0\QueryBuilder\AbstractQueryBuilder;
 use App\Support\Api\V0\QueryBuilder\ModVersionQueryBuilder;
+use App\Support\VersionMatcher;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Override;
@@ -88,12 +92,20 @@ final class ModVersionResource extends JsonResource
                 : $this->resource->description;
         }
 
+        $matchingBuild = $this->matchingBuild($request);
+        $standInBuild = $this->standInBuild();
+        $sizedBuild = $matchingBuild ?? $standInBuild;
+
         if ($this->shouldInclude('link')) {
-            $data['link'] = $this->resource->downloadUrl(absolute: true);
+            $data['link'] = $matchingBuild instanceof ModVersionBuild
+                ? $matchingBuild->downloadUrl(absolute: true)
+                : $this->resource->downloadUrl(absolute: true);
         }
 
         if ($this->shouldInclude('content_length')) {
-            $data['content_length'] = $this->resource->content_length;
+            $data['content_length'] = $sizedBuild instanceof ModVersionBuild
+                ? $sizedBuild->content_length
+                : $this->resource->content_length;
         }
 
         if ($this->shouldInclude('spt_version_constraint')) {
@@ -124,11 +136,74 @@ final class ModVersionResource extends JsonResource
             $this->whenLoaded('dependenciesResolved')
         );
 
+        $data['builds'] = $this->whenLoaded('visibleBuilds', fn (): array => $this->resource->visibleBuilds
+            ->map(fn (ModVersionBuild $build): array => [
+                'id' => $build->id,
+                'link' => $this->withParent($build)->downloadUrl(absolute: true),
+                'content_length' => $build->content_length,
+                'spt_version_constraint' => $build->spt_version_constraint,
+                'verification_status' => $build->verification_status?->value,
+            ])
+            ->values()
+            ->all());
+
         $data['virus_total_links'] = VirusTotalLinkResource::collection(
-            $this->whenLoaded('virusTotalLinks')
+            $this->whenLoaded('virusTotalLinks', fn (Collection $links): Collection => $standInBuild instanceof ModVersionBuild && $standInBuild->relationLoaded('virusTotalLinks')
+                ? $standInBuild->virusTotalLinks
+                : $links)
         );
 
         return $data;
+    }
+
+    /**
+     * The viewer's first visible build when the default build is hidden from them (e.g. it covers only unreleased SPT
+     * versions), as the three-segment URL serves. Null otherwise, leaving the version's mirror of the default build.
+     */
+    private function standInBuild(): ?ModVersionBuild
+    {
+        if (! $this->resource->relationLoaded('visibleBuilds') || ! $this->resource->relationLoaded('defaultBuild')) {
+            return null;
+        }
+
+        $first = $this->resource->visibleBuilds->first();
+
+        return $first !== null && $first->id !== $this->resource->defaultBuild?->id ? $first : null;
+    }
+
+    /**
+     * The build covering the newest SPT version that satisfies the spt_version filter, if any.
+     */
+    private function matchingBuild(Request $request): ?ModVersionBuild
+    {
+        $filter = $request->input('filter.spt_version');
+
+        if (! is_string($filter) || $filter === '' || ! $this->resource->relationLoaded('visibleBuilds')) {
+            return null;
+        }
+
+        $attribute = 'matching_spt_versions:'.$filter;
+
+        if (! $request->attributes->has($attribute)) {
+            $request->attributes->set($attribute, VersionMatcher::satisfiedBy(SptVersion::allValidVersions(), $filter));
+        }
+
+        /** @var array<int, string> $matching */
+        $matching = $request->attributes->get($attribute);
+
+        $build = $this->resource->buildForSptVersions($matching);
+
+        return $build instanceof ModVersionBuild ? $this->withParent($build) : null;
+    }
+
+    /**
+     * Hand the build its already-loaded parent so building the download URL does not lazy load it.
+     */
+    private function withParent(ModVersionBuild $build): ModVersionBuild
+    {
+        $build->setRelation('modVersion', $this->resource);
+
+        return $build;
     }
 
     /**

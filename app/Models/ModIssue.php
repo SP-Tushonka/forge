@@ -51,7 +51,9 @@ use Stevebauman\Purify\Facades\Purify;
  * @property string $title
  * @property string $body
  * @property int|null $affected_mod_version_id
+ * @property int|null $affected_mod_version_build_id
  * @property string|null $fixed_version
+ * @property int|null $fixed_spt_line
  * @property CarbonImmutable|null $fix_notified_at
  * @property int|null $duplicate_of_id
  * @property CarbonImmutable|null $closed_at
@@ -68,6 +70,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property-read Mod $mod
  * @property-read User $user
  * @property-read ModVersion|null $affectedVersion
+ * @property-read ModVersionBuild|null $affectedBuild
  * @property-read ModIssue|null $duplicateOf
  * @property-read Collection<int, ModIssueEvent> $events
  *
@@ -115,6 +118,28 @@ final class ModIssue extends Model implements Commentable, Reactable, Reportable
     public function affectedVersion(): BelongsTo
     {
         return $this->belongsTo(ModVersion::class, 'affected_mod_version_id')->withoutGlobalScope(PublishedScope::class);
+    }
+
+    /**
+     * @return BelongsTo<ModVersionBuild, $this>
+     */
+    public function affectedBuild(): BelongsTo
+    {
+        return $this->belongsTo(ModVersionBuild::class, 'affected_mod_version_build_id');
+    }
+
+    /**
+     * "1.0.1 for SPT 3.x", or just "1.0.1" when the fix targets no SPT line.
+     */
+    public function fixedVersionLabel(): ?string
+    {
+        if ($this->fixed_version === null) {
+            return null;
+        }
+
+        return $this->fixed_spt_line === null
+            ? $this->fixed_version
+            : $this->fixed_version.' for SPT '.$this->fixed_spt_line.'.x';
     }
 
     /**
@@ -447,6 +472,8 @@ final class ModIssue extends Model implements Commentable, Reactable, Reportable
             'type' => ModIssueType::class,
             'status' => ModIssueStatus::class,
             'affected_mod_version_id' => 'integer',
+            'affected_mod_version_build_id' => 'integer',
+            'fixed_spt_line' => 'integer',
             'fix_notified_at' => 'datetime',
             'duplicate_of_id' => 'integer',
             'closed_at' => 'datetime',

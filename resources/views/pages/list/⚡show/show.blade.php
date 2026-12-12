@@ -137,24 +137,29 @@
                         </flux:badge>
                     @endif
                 </div>
-                <p class="mt-1 text-sm text-gray-400">
-                    {{ __('by') }}
-                    <a
-                        href="{{ $modList->owner?->profile_url }}"
-                        wire:navigate
-                        class="font-medium hover:underline"
-                    >
-                        {{ $modList->owner?->name ?? __('Unknown') }}
-                    </a>
-                    <span aria-hidden="true">·</span>
-                    <x-time :datetime="$modList->updated_at" />
-                    @if ($itemCounts['mods'] > 0)
-                        <span aria-hidden="true">·</span>
-                        {{ trans_choice(':count mod|:count mods', $itemCounts['mods'], ['count' => $itemCounts['mods']]) }}
-                    @endif
-                    @if ($itemCounts['addons'] > 0)
-                        <span aria-hidden="true">·</span>
-                        {{ trans_choice(':count addon|:count addons', $itemCounts['addons'], ['count' => $itemCounts['addons']]) }}
+                <p class="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-gray-400">
+                    <span>
+                        {{ __('by') }}
+                        <a
+                            href="{{ $modList->owner?->profile_url }}"
+                            wire:navigate
+                            class="font-medium hover:underline"
+                        >
+                            {{ $modList->owner?->name ?? __('Unknown') }}
+                        </a>
+                    </span>
+                    <span class="inline-flex items-center gap-1">
+                        <flux:icon.clock class="size-4" />
+                        <span>{{ __('Updated') }} <x-time :datetime="$modList->updated_at" /></span>
+                    </span>
+                    @if ($itemCounts['mods'] > 0 || $itemCounts['addons'] > 0)
+                        <span class="inline-flex items-center gap-1">
+                            <flux:icon.list-bullet class="size-4" />
+                            {{ collect([
+                                $itemCounts['mods'] > 0 ? trans_choice(':count mod|:count mods', $itemCounts['mods'], ['count' => $itemCounts['mods']]) : null,
+                                $itemCounts['addons'] > 0 ? trans_choice(':count addon|:count addons', $itemCounts['addons'], ['count' => $itemCounts['addons']]) : null,
+                            ])->filter()->implode(' '.__('and').' ') }}
+                        </span>
                     @endif
                 </p>
                 @if ($modList->forked_from_list_id)

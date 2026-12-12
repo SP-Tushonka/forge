@@ -59,7 +59,16 @@ final class ModVersionController extends Controller
      *              "fika_compatibility": "unknown",
      *              "published_at": "2024-05-09T10:49:41.000000Z",
      *              "created_at": "2024-12-19T04:49:41.000000Z",
-     *              "updated_at": "2025-02-18T11:49:41.000000Z"
+     *              "updated_at": "2025-02-18T11:49:41.000000Z",
+     *              "builds": [
+     *                  {
+     *                      "id": 31,
+     *                      "link": "https://forge.sp-mod.com/mod/download/1/example-mod/0.2.9/31",
+     *                      "content_length": 52428800,
+     *                      "spt_version_constraint": "^1.0.0",
+     *                      "verification_status": "passed"
+     *                  }
+     *              ]
      *          },
      *          {
      *              "id": 660,
@@ -181,7 +190,16 @@ final class ModVersionController extends Controller
      *              ],
      *              "published_at": "2024-05-09T10:49:41.000000Z",
      *              "created_at": "2024-12-19T04:49:41.000000Z",
-     *              "updated_at": "2025-02-18T11:49:41.000000Z"
+     *              "updated_at": "2025-02-18T11:49:41.000000Z",
+     *              "builds": [
+     *                  {
+     *                      "id": 31,
+     *                      "link": "https://forge.sp-mod.com/mod/download/1/example-mod/0.2.9/31",
+     *                      "content_length": 52428800,
+     *                      "spt_version_constraint": "^1.0.0",
+     *                      "verification_status": "passed"
+     *                  }
+     *              ]
      *          },
      *          {
      *              "id": 660,
@@ -308,7 +326,7 @@ final class ModVersionController extends Controller
             return ApiResponse::error('Resource not found.', Response::HTTP_NOT_FOUND, ApiErrorCode::NOT_FOUND);
         }
 
-        $verification = $modVersion->verificationResults()
+        $verification = $modVersion->defaultBuild?->verificationResults()
             ->where('status', VerificationStatus::Passed)
             ->whereNotNull('file_tree')
             ->latest('id')

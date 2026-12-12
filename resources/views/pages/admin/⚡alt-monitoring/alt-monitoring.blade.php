@@ -58,7 +58,7 @@
                                 class="font-medium text-gray-100 underline hover:text-gray-300"
                             >{{ $match->watch->watchedName() }}</a>
                             <div class="mt-1 text-xs text-gray-400">
-                                {{ implode(', ', $match->matchedKinds()) }} · {{ $match->first_matched_at->diffForHumans() }}
+                                {{ implode(', ', $match->matchedKinds()) }} ({{ $match->first_matched_at->diffForHumans() }})
                             </div>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">

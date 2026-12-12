@@ -15,15 +15,17 @@ use Illuminate\Support\Facades\DB;
 final class ModStatsFixtures
 {
     /**
-     * Record download events the way ModVersionController's tracking would, without the factory's side models.
+     * Record download events the way ModVersionController's tracking would, without the factory's side models. Without
+     * an SPT line the event is shaped like one recorded before the builds release.
      */
-    public static function download(ModVersion $version, string $at, ?string $country = 'US', int $times = 1): void
+    public static function download(ModVersion $version, string $at, ?string $country = 'US', int $times = 1, ?int $sptLine = null): void
     {
         DB::table('tracking_events')->insert(array_fill(0, $times, [
             'event_name' => TrackingEventType::MOD_DOWNLOAD->value,
             'visitable_type' => $version->getMorphClass(),
             'visitable_id' => $version->id,
             'country_code' => $country,
+            'event_data' => $sptLine === null ? null : json_encode(['build_id' => 1, 'spt_line' => $sptLine]),
             'is_moderation_action' => false,
             'created_at' => $at,
             'updated_at' => $at,
