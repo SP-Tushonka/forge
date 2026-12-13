@@ -179,6 +179,18 @@
                                             href="{{ route('mod-claims') }}"
                                             wire:navigate
                                         >{{ __('Mod Claims') }}</flux:navmenu.item>
+                                        @if (config('discord-panel.enabled'))
+                                            <flux:navmenu.item
+                                                icon="chat-bubble-left-right"
+                                                href="{{ route('approvals') }}"
+                                                wire:navigate
+                                            >
+                                                <span class="flex w-full items-center justify-between gap-2">
+                                                    {{ __('Approvals') }}
+                                                    <livewire:navigation-approvals-badge />
+                                                </span>
+                                            </flux:navmenu.item>
+                                        @endif
 
                                         @if (auth()->user()->isAdmin())
                                             {{-- Staff --}}
@@ -564,6 +576,18 @@
                                 {{ __('Mod Claims') }}
                             </span>
                         </x-responsive-nav-link>
+                        @if (config('discord-panel.enabled'))
+                            <x-responsive-nav-link
+                                href="{{ route('approvals') }}"
+                                :active="request()->routeIs('approvals')"
+                            >
+                                <span class="flex items-center gap-2">
+                                    <flux:icon.chat-bubble-left-right class="h-5 w-5" />
+                                    {{ __('Approvals') }}
+                                    <livewire:navigation-approvals-badge />
+                                </span>
+                            </x-responsive-nav-link>
+                        @endif
                     </div>
                 @endif
 

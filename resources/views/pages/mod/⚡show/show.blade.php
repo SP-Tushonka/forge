@@ -609,6 +609,13 @@
                 </div>
             @endif
 
+            @if (config('discord-panel.enabled') && $this->hasDiscordThread)
+                <livewire:mod.discord-thread-panel
+                    wire:key="discord-thread-panel-{{ $mod->id }}"
+                    :mod-id="$mod->id"
+                />
+            @endif
+
             @unless ($mod->owner)
                 <div class="rounded-xl bg-gray-950 p-4 shadow-md shadow-gray-950 drop-shadow-2xl sm:p-6">
                     <h2 class="text-2xl font-bold text-gray-100">{{ __('Unclaimed') }}</h2>

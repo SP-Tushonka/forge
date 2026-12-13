@@ -68,4 +68,9 @@ describe('static pages', function (): void {
         $this->get('/privacy-policy')
             ->assertSee('A warning counts toward automatic bans for 2 years');
     });
+
+    it('discloses Discord threads on mod pages', function (): void {
+        $this->get('/privacy-policy')
+            ->assertSee('Discord threads on mod pages');
+    });
 });

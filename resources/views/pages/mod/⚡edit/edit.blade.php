@@ -512,5 +512,21 @@
                 </form>
             </div>
         </div>
+
+        @if (config('discord-panel.enabled'))
+            @can('request', [App\Models\ModDiscordThread::class, $mod])
+                <div class="mt-4 md:grid md:grid-cols-3 md:gap-6">
+                    <div class="px-4 sm:px-0">
+                        <h3 class="text-lg font-medium text-gray-100">{{ __('Discord thread') }}</h3>
+                        <p class="my-2 text-sm/6 text-gray-400">
+                            {{ __('Show a thread from the Discord server on your mod page. A moderator reviews each request before it goes live.') }}
+                        </p>
+                    </div>
+                    <div class="mt-5 md:col-span-2 md:mt-0">
+                        <livewire:mod.discord-thread-request :mod-id="$mod->id" />
+                    </div>
+                </div>
+            @endcan
+        @endif
     </div>
 </div>

@@ -1041,7 +1041,7 @@ describe('Mod Version Create Form', function (): void {
                 ->set('version', '1.0.0')
                 ->set('description', 'Test version')
                 ->set('link', 'https://example.com/mod.zip')
-                ->set('sptVersionConstraint', '>=4.0.0') // Targeting SPT 4.0.0+
+                ->set('sptVersionConstraint', '~4.0.0') // Targeting SPT 4.0
                 ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/test');
 
             // Component should detect GUID is required
@@ -1070,7 +1070,7 @@ describe('Mod Version Create Form', function (): void {
                 ->set('version', '1.0.0')
                 ->set('description', 'Test version')
                 ->set('link', 'https://example.com/mod.zip')
-                ->set('sptVersionConstraint', '>=4.0.0') // Targeting SPT 4.0.0+
+                ->set('sptVersionConstraint', '~4.0.0') // Targeting SPT 4.0
                 ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/test');
 
             // Component should detect GUID exists
@@ -1187,7 +1187,7 @@ describe('Mod Version Create Form', function (): void {
                 ->set('honeypotData.nameFieldName', 'name')
                 ->set('honeypotData.validFromFieldName', 'valid_from')
                 ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
-                ->set('sptVersionConstraint', '>=4.0.0') // Targeting SPT 4.0.0+
+                ->set('sptVersionConstraint', '~4.0.0') // Targeting SPT 4.0
                 ->set('newModGuid', 'com.test.savedguid');
 
             // Component should detect GUID is required
@@ -1230,7 +1230,7 @@ describe('Mod Version Create Form', function (): void {
                 ->set('honeypotData.nameFieldName', 'name')
                 ->set('honeypotData.validFromFieldName', 'valid_from')
                 ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
-                ->set('sptVersionConstraint', '>=4.0.0');
+                ->set('sptVersionConstraint', '~4.0.0');
 
             // Test invalid format
             $component->set('newModGuid', 'Invalid GUID Format')
@@ -1274,7 +1274,7 @@ describe('Mod Version Create Form', function (): void {
                 ->set('version', '1.0.0')
                 ->set('description', 'Test version with GUID')
                 ->set('link', 'https://example.com/mod.zip')
-                ->set('sptVersionConstraint', '>=4.0.0') // Targeting SPT 4.0.0+
+                ->set('sptVersionConstraint', '~4.0.0') // Targeting SPT 4.0
                 ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/test')
                 ->set('newModGuid', 'com.test.newmod'); // Provide the new GUID
 
@@ -1296,7 +1296,40 @@ describe('Mod Version Create Form', function (): void {
 
             $version = $mod->versions()->first();
             expect($version->version)->toBe('1.0.0')
-                ->and($version->spt_version_constraint)->toBe('>=4.0.0');
+                ->and($version->spt_version_constraint)->toBe('~4.0.0');
+        });
+
+        it('rejects a new version whose range reaches past one minor version', function (): void {
+            $this->actingAs($this->user);
+
+            Http::fake([
+                'https://example.com/mod.zip' => Http::response('', 200, [
+                    'content-type' => 'application/octet-stream',
+                    'content-disposition' => 'attachment; filename="mod.zip"',
+                    'content-length' => '1048576',
+                ]),
+            ]);
+
+            $mod = Mod::factory()->create([
+                'owner_id' => $this->user->id,
+                'guid' => 'com.test.openrange',
+                'license_id' => $this->license->id,
+                'category_id' => $this->category->id,
+            ]);
+
+            Livewire::test('pages::mod-version.create', ['mod' => $mod])
+                ->set('honeypotData.nameFieldName', 'name')
+                ->set('honeypotData.validFromFieldName', 'valid_from')
+                ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
+                ->set('version', '1.0.0')
+                ->set('description', 'Test version with an open range')
+                ->set('link', 'https://example.com/mod.zip')
+                ->set('sptVersionConstraint', '>=4.1.0')
+                ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/test')
+                ->call('save')
+                ->assertHasErrors(['sptVersionConstraint']);
+
+            expect($mod->versions()->count())->toBe(0);
         });
 
         it('validates GUID format and uniqueness when provided inline', function (): void {
@@ -1333,7 +1366,7 @@ describe('Mod Version Create Form', function (): void {
                 ->set('version', '1.0.0')
                 ->set('description', 'Test version')
                 ->set('link', 'https://example.com/mod.zip')
-                ->set('sptVersionConstraint', '>=4.0.0')
+                ->set('sptVersionConstraint', '~4.0.0')
                 ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/test');
 
             // Test invalid format
@@ -1380,7 +1413,7 @@ describe('Mod Version Create Form', function (): void {
                 ->set('honeypotData.nameFieldName', 'name')
                 ->set('honeypotData.validFromFieldName', 'valid_from')
                 ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
-                ->set('sptVersionConstraint', '>=4.0.0')
+                ->set('sptVersionConstraint', '~4.0.0')
                 ->set('newModGuid', 'com.test.inlinesave');
 
             // Save GUID inline first

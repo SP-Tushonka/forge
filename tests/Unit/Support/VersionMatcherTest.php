@@ -125,3 +125,32 @@ describe('VersionMatcher::isNewer', function (): void {
             ->and(VersionMatcher::isNewer('1.0.0', 'not-a-version'))->toBeFalse();
     });
 });
+
+describe('VersionMatcher::lowerBound', function (): void {
+    it('returns the lowest version a constraint can match', function (string $constraint, string $expected): void {
+        expect(VersionMatcher::lowerBound($constraint))->toBe($expected);
+    })->with([
+        ['>=4.1.3', '4.1.3'],
+        ['>= 4.1.3', '4.1.3'],
+        ['>4.1.3', '4.1.3'],
+        ['~4.1', '4.1.0'],
+        ['^4.0.0', '4.0.0'],
+        ['4.1.6', '4.1.6'],
+        ['~4.0.0 || ~4.1.0', '4.0.0'],
+        ["\t4.1.6", '4.1.6'],
+    ]);
+
+    it('returns null without a lower bound or for unparsable input', function (string $constraint): void {
+        expect(VersionMatcher::lowerBound($constraint))->toBeNull();
+    })->with(['*', '<4.1.5', 'not-a-constraint', '']);
+});
+
+describe('VersionMatcher::withinOneMinorVersion', function (): void {
+    it('accepts constraints that stay inside one minor line', function (string $constraint): void {
+        expect(VersionMatcher::withinOneMinorVersion($constraint))->toBeTrue();
+    })->with(['~4.1.0', '~4.1.3', '4.1.6', '>=4.1.3 <4.1.5', '>4.1.3 <4.2.0', '4.1.x', '4.1.*', '~5.0.0', '4.1.3 || 4.1.5']);
+
+    it('rejects constraints that can reach another minor or major line', function (string $constraint): void {
+        expect(VersionMatcher::withinOneMinorVersion($constraint))->toBeFalse();
+    })->with(['~4.1', '>=4.1.3', '^4.1.0', '4.x', '~4', '*', '<4.1.5', '>4.0 <4.2', '>=4.0.13 <4.2.0', '~4.0.0 || ~4.1.0', 'not-a-constraint']);
+});

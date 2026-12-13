@@ -18,6 +18,8 @@
                 Automatically</x-table-of-contents-subitem>
             <x-table-of-contents-subitem href="#third-party-authentication">Signing In With
                 Discord</x-table-of-contents-subitem>
+            <x-table-of-contents-subitem href="#discord-threads">Discord Threads on Mod
+                Pages</x-table-of-contents-subitem>
         </x-table-of-contents-item>
         <x-table-of-contents-item
             href="#how-we-use-information"
@@ -65,7 +67,7 @@
         />
     </x-slot>
 
-    <p><strong>Effective Date:</strong> September 27, 2026<br><strong>Last Updated:</strong> December 4, 2026</p>
+    <p><strong>Effective Date:</strong> September 27, 2026<br><strong>Last Updated:</strong> December 13, 2026</p>
 
     <h2 id="introduction">1. Introduction</h2>
 
@@ -156,6 +158,25 @@
         address (if Discord shares it) and whether you use multi-factor authentication on Discord. We do not keep the
         sign-in tokens Discord issues, so we cannot access your Discord account.</p>
 
+    <h3 id="discord-threads">2.4 Discord threads on mod pages</h3>
+
+    <p>A mod's page can show a thread from our Discord server. The page only shows a thread after our moderators
+        approve it, and only to signed-in members who can see that channel in Discord. To do this we store:</p>
+    <ul>
+        <li>Copies of the messages in approved threads: their text, attachment details and links, embeds (the link
+            previews and cards shown under a message), mentions and reactions</li>
+        <li>For the authors of those messages: Discord ID, display name, avatar, name colour, and the name and icon of
+            their highest Discord role that has an icon</li>
+        <li>An index of the public threads in that channel: their names, the Discord ID of the member who started each
+            one, and their state</li>
+        <li>The Discord IDs of the members who can see that channel, and nothing else about them</li>
+    </ul>
+    <p>Message and author copies are kept only while a thread is approved. They are deleted within seconds when Discord
+        deletes the message or the thread, and within 15 seconds when the approval ends. Backups do not include them.
+        See section 6.7 for how long deleted rows can linger.</p>
+    <p>Images in these threads load from Discord's servers, so your browser contacts Discord when the page shows
+        them.</p>
+
     <h2 id="how-we-use-information">3. How We Use Your Information</h2>
 
     <ul>
@@ -199,6 +220,7 @@
         <li>Activity records, to understand and improve how the site is used</li>
         <li>Announcing newly published mods and addons on our Discord server</li>
         <li>Keeping our moderation team informed of moderation actions through a private staff channel on our Discord server</li>
+        <li>Showing a mod's approved Discord thread on its mod page to members who can see that thread on our Discord server</li>
     </ul>
     <p>You can object to processing based on legitimate interests (see section 8).</p>
 
@@ -239,6 +261,8 @@
             an announcement including your username is posted to our Discord server. When staff take a moderation
             action, a notice naming the member involved and the reason is posted to a private, staff-only channel on
             our Discord server</li>
+        <li><strong>Discord's image servers:</strong> images in Discord threads shown on mod pages (see section 2.4)
+            load straight from Discord, which sees your IP address and browser details</li>
         <li><strong>Anthropic:</strong> comment translation. When it is switched on, comment text is sent to
             Anthropic to be translated. It is currently switched off</li>
         <li><strong>Akismet (Automattic):</strong> spam checking. When it is switched on, a new comment's text and
@@ -320,6 +344,20 @@
         <li><strong>Backups:</strong> kept for no more than 12 months. If a backup is ever restored, anything past
             the limits above is deleted again the next day</li>
     </ul>
+
+    <h3 id="6-6-discord-threads">6.6 Discord Threads</h3>
+    <ul>
+        <li>Copies of Discord messages and their authors (section 2.4) are deleted within seconds when Discord deletes
+            the message or the thread, and within 15 seconds when a thread's approval ends</li>
+        <li>A thread's entry in the thread index is deleted when the thread is deleted in Discord. Ending an approval
+            does not remove it</li>
+        <li>A member's entry in the list of members who can see the channel is deleted when they leave or are removed
+            from our Discord server, or can no longer see that channel</li>
+    </ul>
+
+    <h3 id="6-7-database-log">6.7 Database Log</h3>
+    <p>Our database keeps a log of its changes. Rows deleted from it, including the Discord copies above, can stay in
+        that log for up to 30 days.</p>
 
     <h2 id="data-security">7. Data Security</h2>
 

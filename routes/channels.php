@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Conversation;
 use App\Models\User;
+use App\Services\DiscordPanelService;
 use Illuminate\Support\Facades\Broadcast;
 
 /*
@@ -50,3 +51,8 @@ Broadcast::channel('presence.conversation.{conversationHashId}', function (User 
  * Private channel for file verification administration
  */
 Broadcast::channel('admin.verification', fn (User $user): bool => $user->isAdmin());
+
+/*
+ * Private channel for the bot's change signals on one Discord thread
+ */
+Broadcast::channel('discord-thread.{threadId}', fn (User $user, string $threadId): bool => app(DiscordPanelService::class)->canSubscribe($user, $threadId));

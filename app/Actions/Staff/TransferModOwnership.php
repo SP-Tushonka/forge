@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Staff;
 
+use App\Actions\DiscordThreads\EndModDiscordThreads;
 use App\Enums\ModOwnershipChange;
 use App\Enums\TrackingEventType;
 use App\Exceptions\StaffActionException;
@@ -44,6 +45,8 @@ final class TransferModOwnership
 
             $mod->owner_id = $newOwner->id;
             $mod->save();
+
+            resolve(EndModDiscordThreads::class)->execute($mod);
 
             // A user is either the owner or a member, never both.
             $mod->memberships()->where('user_id', $newOwner->id)->delete();
