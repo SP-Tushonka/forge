@@ -22,6 +22,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +55,7 @@ final class RewriteOpenSptConstraintsCommand extends Command
         $skipped = [];
 
         ModVersionBuild::query()
-            ->with(['modVersion' => fn ($query) => $query->withoutGlobalScopes()])
+            ->with(['modVersion' => fn (Relation $query): Relation => $query->withoutGlobalScopes()])
             ->chunkById(500, function (EloquentCollection $builds) use ($lines, $pinnedTo5, &$rewrites, &$skipped): void {
                 /** @var ModVersionBuild $build */
                 foreach ($builds as $build) {
