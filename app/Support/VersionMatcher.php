@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Composer\Semver\Comparator;
+use Composer\Semver\Interval;
 use Composer\Semver\Intervals;
 use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
@@ -122,6 +123,50 @@ final class VersionMatcher
             Semver::satisfiedBy(['1.0.0'], $constraint);
 
             return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * The lowest version a constraint can match, as X.Y.Z (also for an exclusive bound such as ">4.1.3"), or null when
+     * it has no lower bound, matches nothing or does not parse.
+     */
+    public static function lowerBound(string $constraint): ?string
+    {
+        try {
+            $first = Intervals::get((new VersionParser)->parseConstraints($constraint))['numeric'][0] ?? null;
+        } catch (Throwable) {
+            return null;
+        }
+
+        if ($first === null || $first->getStart()->getVersion() === Interval::fromZero()->getVersion()) {
+            return null;
+        }
+
+        return implode('.', array_slice(explode('.', Str::before($first->getStart()->getVersion(), '-')), 0, 3));
+    }
+
+    /**
+     * Determine whether everything a constraint can match lies inside the minor line of its lowest version.
+     */
+    public static function withinOneMinorVersion(string $constraint): bool
+    {
+        $lower = self::lowerBound($constraint);
+
+        if ($lower === null) {
+            return false;
+        }
+
+        [$major, $minor] = array_map(intval(...), explode('.', $lower));
+
+        try {
+            $parser = new VersionParser;
+
+            return Intervals::isSubsetOf(
+                $parser->parseConstraints($constraint),
+                $parser->parseConstraints(sprintf('>=%d.%d.0 <%d.%d.0', $major, $minor, $major, $minor + 1)),
+            );
         } catch (Throwable) {
             return false;
         }
