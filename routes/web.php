@@ -19,6 +19,7 @@ use App\Http\Middleware\ForcePublicViewpoint;
 use App\Models\Comment;
 use App\Models\Mod;
 use App\Models\ModClaim;
+use App\Models\ModDiscordThread;
 use App\Models\ModList;
 use App\Models\Report;
 use Illuminate\Contracts\View\Factory;
@@ -281,6 +282,10 @@ Route::middleware('reject.banned')->group(function (): void {
         Route::livewire('/mod-claims', 'pages::admin.mod-claims')
             ->can('viewAny', ModClaim::class)
             ->name('mod-claims');
+
+        Route::livewire('/approvals', 'pages::admin.approvals')
+            ->can('viewAny', ModDiscordThread::class)
+            ->name('approvals');
 
         Route::livewire('/spam-review', 'pages::admin.spam-review')
             ->can('reviewSpam', Comment::class)

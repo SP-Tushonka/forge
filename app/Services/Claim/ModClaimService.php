@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Claim;
 
+use App\Actions\DiscordThreads\EndModDiscordThreads;
 use App\Enums\ClaimAttemptOutcome;
 use App\Enums\ClaimVerificationMethod;
 use App\Enums\ModClaimStatus;
@@ -84,6 +85,8 @@ final readonly class ModClaimService
 
             $mod->owner_id = $claim->user_id;
             $mod->saveQuietly();
+
+            resolve(EndModDiscordThreads::class)->execute($mod);
 
             // Nobody is both owner and member.
             $mod->memberships()->where('user_id', $claim->user_id)->delete();

@@ -7,7 +7,6 @@ use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
 use App\Models\User;
-use App\Models\UserRole;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
@@ -67,9 +66,7 @@ describe('lazy tab authorization', function () use ($tabs): void {
     })->with($tabs);
 
     it('serves a disabled mod to a moderator', function (string $tab): void {
-        $moderator = User::factory()->create([
-            'user_role_id' => UserRole::factory()->create(['name' => 'moderator'])->id,
-        ]);
+        $moderator = User::factory()->moderator()->create();
 
         Livewire::withoutLazyLoading()
             ->actingAs($moderator)

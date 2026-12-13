@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Staff;
 
+use App\Actions\DiscordThreads\EndModDiscordThreads;
 use App\Enums\TrackingEventType;
 use App\Exceptions\StaffActionException;
 use App\Facades\Track;
@@ -45,6 +46,8 @@ final class ClearModOwnership
 
             $mod->owner_id = null;
             $mod->save();
+
+            resolve(EndModDiscordThreads::class)->execute($mod);
 
             if ($keepPreviousAsAuthor && $previousOwner instanceof User) {
                 $mod->addCollaborator($previousOwner);

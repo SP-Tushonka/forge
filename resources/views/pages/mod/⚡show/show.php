@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -285,6 +286,15 @@ new #[Layout('layouts::base')] class extends Component
     public function requiresCheatNotice(): bool
     {
         return $this->mod->cheat_notice;
+    }
+
+    /**
+     * Mods without an approved Discord thread skip the panel and its lazy request.
+     */
+    #[Computed]
+    public function hasDiscordThread(): bool
+    {
+        return $this->mod->approvedDiscordThread()->exists();
     }
 
     /**

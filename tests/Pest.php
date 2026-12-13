@@ -5,8 +5,12 @@ declare(strict_types=1);
 use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\CollaboratorInvitation;
+use App\Models\DiscordThread;
 use App\Models\Mod;
+use App\Models\ModDiscordThread;
 use App\Models\ModVersion;
+use App\Models\OAuthConnection;
+use App\Models\SptVersion;
 use App\Models\User;
 use App\Services\DeviceService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -56,6 +60,38 @@ function waitForWrite(AwaitableWebpage $page, Closure $landed, float $seconds = 
     while (! $landed() && microtime(true) < $deadline) {
         $page->wait(0.1);
     }
+}
+
+function visibleMod(): Mod
+{
+    $mod = Mod::factory()->create(['disabled' => false, 'published_at' => now()->subHour()]);
+    $sptVersion = SptVersion::factory()->create();
+    ModVersion::factory()->for($mod)->create([
+        'disabled' => false,
+        'published_at' => now()->subHour(),
+        'spt_version_constraint' => $sptVersion->version,
+    ]);
+
+    return $mod;
+}
+
+function panelMod(array $thread = [], string $state = 'approved'): Mod
+{
+    $mod = visibleMod();
+    $row = ModDiscordThread::factory()->for($mod)->for(DiscordThread::factory()->create($thread), 'thread');
+    ($state === 'approved' ? $row->approved() : $row)->create(['status' => $state]);
+
+    return $mod;
+}
+
+function discordUser(int ...$ids): User
+{
+    $user = User::factory()->create();
+    foreach ($ids as $id) {
+        OAuthConnection::factory()->for($user)->create(['provider' => 'discord', 'provider_id' => (string) $id]);
+    }
+
+    return $user;
 }
 
 /**
