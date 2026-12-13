@@ -10,6 +10,7 @@ use App\Models\Scopes\PublishedSptVersionScope;
 use App\Models\SptVersion;
 use App\Rules\DirectDownloadLink;
 use App\Rules\SemverConstraint as SemverConstraintRule;
+use App\Rules\SingleMinorVersionRange;
 use App\Support\VersionMatcher;
 use Exception;
 use Flux\Flux;
@@ -177,7 +178,7 @@ trait ManagesBuildFields
             'virusTotalLinks' => 'required|array|min:1',
             'virusTotalLinks.*.url' => 'required|string|url|starts_with:https://www.virustotal.com/',
             'virusTotalLinks.*.label' => 'nullable|string|max:255',
-            'sptVersionConstraint' => ['required', 'string', 'max:75', new SemverConstraintRule()],
+            'sptVersionConstraint' => ['required', 'string', 'max:75', new SemverConstraintRule(), new SingleMinorVersionRange()],
             // Capped at the link column size (varchar 255): an over-long signed asset URL would otherwise pass
             // validation and 500 at insert. bail skips the network HEAD check once a cheaper rule fails.
             'link' => ['bail', 'required', 'string', 'max:255', 'url', 'starts_with:https://,http://', $this->downloadLinkRule],

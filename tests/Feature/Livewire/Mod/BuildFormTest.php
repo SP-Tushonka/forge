@@ -113,6 +113,24 @@ it('edits a build and re-verifies only that build', function (): void {
     Queue::assertNotPushed(RunVerificationJob::class, fn (RunVerificationJob $job): bool => $job->verificationResult->mod_version_build_id === $other->id);
 });
 
+it('rejects saving an old build with a range past one minor version until it is fixed', function (): void {
+    $version = buildFormVersion($this->mod, '~4.1');
+    $build = $version->builds()->sole();
+
+    $component = Livewire::actingAs($this->owner)
+        ->test('mod.build-form', ['modId' => $this->mod->id])
+        ->dispatch('open-build-form', versionId: $version->id, buildId: $build->id)
+        ->set('link', 'https://example.com/spt41-v2.7z')
+        ->call('save')
+        ->assertHasErrors(['sptVersionConstraint' => 'A range can only cover one SPT minor version. Use ~4.1.0 to cover 4.1.0 and later 4.1 patches.']);
+
+    $component->set('sptVersionConstraint', '~4.1.0')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($build->refresh()->spt_version_constraint)->toBe('~4.1.0');
+});
+
 it('refuses a second build on a legacy version', function (): void {
     $legacy = buildFormVersion($this->mod, '');
 
@@ -159,7 +177,7 @@ it('asks for a GUID when the range reaches SPT 4.0 and the mod has none', functi
         ->test('mod.build-form', ['modId' => $this->mod->id])
         ->dispatch('open-build-form', versionId: $version->id)
         ->set('link', 'https://example.com/spt4.7z')
-        ->set('sptVersionConstraint', '>=4.0.0')
+        ->set('sptVersionConstraint', '~4.0.0')
         ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/spt4');
 
     expect($component->get('modGuidRequired'))->toBeTrue();

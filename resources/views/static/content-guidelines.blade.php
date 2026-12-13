@@ -267,9 +267,11 @@ public override SemanticVersioning.Range SptVersion { get; } = new("4.0.0");</co
         versions.</p>
     <h4 id="practical-application-in-mod-development">Practical Application in Mod Development:</h4>
     <p>When specifying SPT compatibility, use constraints that reflect the actual compatibility testing you have
-        performed. If your mod has been tested with SPT 3.11 and you expect it to work with future patch releases, use
-        <code>~3.11.0</code>. If your mod uses features introduced in SPT 4.0 but should work with future minor
-        releases, use <code>^4.0.0</code>.
+        performed. An SPT range can only cover the patch releases of one minor version, because a minor SPT release can
+        break mods. If your mod has been tested with SPT 4.1.3 and you expect it to work with later 4.1 patches, use
+        <code>~4.1.3</code>. The Forge rejects ranges that reach a later minor or major version, such as
+        <code>^4.0.0</code> or <code>&gt;=4.1.0</code>. If your mod works on more than one minor version, add a
+        separate build for each one.
     </p>
     <p>For mod dependencies, consider the stability and development practices of the dependencies you rely on.
         Well-maintained mods with consistent APIs may safely use caret constraints, while experimental or

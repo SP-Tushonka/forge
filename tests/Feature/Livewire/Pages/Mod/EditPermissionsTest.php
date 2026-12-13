@@ -84,7 +84,7 @@ it('asks an uploader without Edit details to have a teammate set the GUID', func
 
     Livewire::actingAs($uploader)
         ->test('pages::mod-version.create', ['mod' => $mod])
-        ->set('sptVersionConstraint', '>=4.0.0')
+        ->set('sptVersionConstraint', '~4.0.0')
         ->assertSee('Ask a teammate with Edit details to set the GUID.')
         ->set('newModGuid', 'com.uploader.guid')
         ->call('save')
