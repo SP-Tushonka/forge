@@ -11,6 +11,7 @@ use App\Contracts\Trackable;
 use App\Contracts\VersionedCommentable;
 use App\Enums\EmojiSurface;
 use App\Enums\FikaCompatibility;
+use App\Enums\ModDiscordThreadStatus;
 use App\Enums\ModIssueType;
 use App\Enums\ModSortOrder;
 use App\Enums\VersionChange;
@@ -156,6 +157,26 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
     public function claims(): HasMany
     {
         return $this->hasMany(ModClaim::class);
+    }
+
+    /**
+     * Every request to show a Discord thread on this mod, whatever its outcome
+     *
+     * @return HasMany<ModDiscordThread, $this>
+     */
+    public function discordThreadRequests(): HasMany
+    {
+        return $this->hasMany(ModDiscordThread::class);
+    }
+
+    /**
+     * The request currently showing a Discord thread on this mod
+     *
+     * @return HasOne<ModDiscordThread, $this>
+     */
+    public function approvedDiscordThread(): HasOne
+    {
+        return $this->hasOne(ModDiscordThread::class)->where('status', ModDiscordThreadStatus::Approved);
     }
 
     /**

@@ -201,6 +201,12 @@ enum TrackingEventType: string
 
     case MOD_OWNERSHIP_CLEARED = 'mod_ownership_cleared';
 
+    case DISCORD_THREAD_APPROVED = 'discord_thread_approved';
+
+    case DISCORD_THREAD_DENIED = 'discord_thread_denied';
+
+    case DISCORD_THREAD_REVOKED = 'discord_thread_revoked';
+
     case COMMENT_PIN = 'comment_pin';
 
     case COMMENT_UNPIN = 'comment_unpin';
@@ -362,6 +368,9 @@ enum TrackingEventType: string
             self::MOD_UNPUBLISH => 'Unpublished mod',
             self::MOD_OWNERSHIP_TRANSFER => 'Transferred mod ownership',
             self::MOD_OWNERSHIP_CLEARED => 'Cleared mod ownership',
+            self::DISCORD_THREAD_APPROVED => 'Approved Discord thread',
+            self::DISCORD_THREAD_DENIED => 'Denied Discord thread',
+            self::DISCORD_THREAD_REVOKED => 'Revoked Discord thread',
             self::COMMENT_PIN => 'Pinned comment',
             self::COMMENT_UNPIN => 'Unpinned comment',
             self::COMMENT_RESTORE => 'Restored comment',
@@ -476,6 +485,9 @@ enum TrackingEventType: string
             self::MOD_UNPUBLISH => 'Moderator unpublished a mod',
             self::MOD_OWNERSHIP_TRANSFER => 'Moderator transferred a mod to a different owner',
             self::MOD_OWNERSHIP_CLEARED => 'Moderator removed a mod owner, returning the mod to the claimable pool',
+            self::DISCORD_THREAD_APPROVED => 'Moderator approved a Discord thread for a mod',
+            self::DISCORD_THREAD_DENIED => 'Moderator denied a Discord thread request for a mod',
+            self::DISCORD_THREAD_REVOKED => 'Moderator revoked the Discord thread shown on a mod',
             self::COMMENT_PIN => 'Moderator pinned a comment',
             self::COMMENT_UNPIN => 'Moderator unpinned a comment',
             self::COMMENT_RESTORE => 'Moderator restored a deleted comment',
@@ -512,7 +524,7 @@ enum TrackingEventType: string
     public function getTrackableModel(): ?string
     {
         return match ($this) {
-            self::MOD_CREATE, self::MOD_EDIT, self::MOD_DELETE, self::MOD_REPORT, self::MOD_REACT, self::MOD_UNREACT, self::MOD_FEATURE, self::MOD_UNFEATURE, self::MOD_DISABLE, self::MOD_ENABLE, self::MOD_PUBLISH, self::MOD_UNPUBLISH, self::MOD_CLAIM_INITIATED, self::MOD_CLAIM_VERIFIED, self::MOD_CLAIM_REJECTED, self::MOD_OWNERSHIP_TRANSFER, self::MOD_OWNERSHIP_CLEARED => Mod::class,
+            self::MOD_CREATE, self::MOD_EDIT, self::MOD_DELETE, self::MOD_REPORT, self::MOD_REACT, self::MOD_UNREACT, self::MOD_FEATURE, self::MOD_UNFEATURE, self::MOD_DISABLE, self::MOD_ENABLE, self::MOD_PUBLISH, self::MOD_UNPUBLISH, self::MOD_CLAIM_INITIATED, self::MOD_CLAIM_VERIFIED, self::MOD_CLAIM_REJECTED, self::MOD_OWNERSHIP_TRANSFER, self::MOD_OWNERSHIP_CLEARED, self::DISCORD_THREAD_APPROVED, self::DISCORD_THREAD_DENIED, self::DISCORD_THREAD_REVOKED => Mod::class,
             self::MOD_DOWNLOAD, self::VERSION_CREATE, self::VERSION_EDIT, self::VERSION_DELETE, self::VERSION_DISABLE, self::VERSION_ENABLE, self::VERSION_PUBLISH, self::VERSION_UNPUBLISH => ModVersion::class,
             self::BUILD_DISABLE, self::BUILD_ENABLE, self::BUILD_DELETE => ModVersionBuild::class,
             self::ADDON_CREATE, self::ADDON_EDIT, self::ADDON_DELETE, self::ADDON_REPORT, self::ADDON_REACT, self::ADDON_UNREACT, self::ADDON_ATTACH, self::ADDON_DETACH, self::ADDON_DISABLE, self::ADDON_ENABLE, self::ADDON_PUBLISH, self::ADDON_UNPUBLISH => Addon::class,
@@ -621,6 +633,9 @@ enum TrackingEventType: string
             self::MOD_UNPUBLISH => 'eye-slash',
             self::MOD_OWNERSHIP_TRANSFER => 'arrows-right-left',
             self::MOD_OWNERSHIP_CLEARED => 'user-minus',
+            self::DISCORD_THREAD_APPROVED => 'check-circle',
+            self::DISCORD_THREAD_DENIED => 'x-circle',
+            self::DISCORD_THREAD_REVOKED => 'no-symbol',
             self::COMMENT_PIN => 'bookmark',
             self::COMMENT_UNPIN => 'bookmark',
             self::COMMENT_RESTORE => 'arrow-uturn-left',
@@ -746,6 +761,9 @@ enum TrackingEventType: string
             self::MOD_UNPUBLISH => 'gray',
             self::MOD_OWNERSHIP_TRANSFER => 'blue',
             self::MOD_OWNERSHIP_CLEARED => 'red',
+            self::DISCORD_THREAD_APPROVED => 'green',
+            self::DISCORD_THREAD_DENIED => 'red',
+            self::DISCORD_THREAD_REVOKED => 'red',
             self::COMMENT_PIN => 'blue',
             self::COMMENT_UNPIN => 'gray',
             self::COMMENT_RESTORE => 'green',
@@ -875,6 +893,9 @@ enum TrackingEventType: string
             self::MOD_UNPUBLISH,
             self::MOD_OWNERSHIP_TRANSFER,
             self::MOD_OWNERSHIP_CLEARED,
+            self::DISCORD_THREAD_APPROVED,
+            self::DISCORD_THREAD_DENIED,
+            self::DISCORD_THREAD_REVOKED,
             // Staff edits and deletions are already flagged on the row by the Moderates* traits and the
             // staff tool; without these the moderation log filtered them straight back out.
             self::MOD_EDIT,
@@ -965,6 +986,9 @@ enum TrackingEventType: string
             self::MOD_UNFEATURE,
             self::MOD_OWNERSHIP_TRANSFER,
             self::MOD_OWNERSHIP_CLEARED,
+            self::DISCORD_THREAD_APPROVED,
+            self::DISCORD_THREAD_DENIED,
+            self::DISCORD_THREAD_REVOKED,
             self::MOD_CLAIM_VERIFIED,
             self::MOD_CLAIM_REJECTED,
             self::ADDON_DISABLE,

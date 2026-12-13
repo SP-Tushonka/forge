@@ -6,6 +6,7 @@ Alpine.plugin(focus);
 Alpine.plugin(collapse);
 
 // Register Alpine components before Livewire starts
+import './discordThreadPanel';
 import './registerGuidInput';
 import './registerImageCropper';
 import './registerMarkdownEditor';
