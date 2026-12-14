@@ -78,14 +78,22 @@ it('asks a guest to log in with Discord', function (): void {
         ->assertDontSee('Realism support');
 });
 
-it('explains linking to a signed-in user without a Discord connection, with no buttons', function (): void {
+it('offers the link flow to a signed-in user without a Discord connection', function (): void {
     config(['discord-panel.invite_url' => 'https://discord.gg/test-invite']);
 
     ($this->panel)(User::factory()->create())
-        ->assertSee('using the same email address as your Forge account')
+        ->assertSee('To read it here, link your Discord account.')
+        ->assertSeeHtml('href="'.e(route('discord.link', ['return' => $this->mod->detail_url])).'"')
+        ->assertSeeHtml('data-test="discord-panel-link"')
         ->assertDontSeeHtml('data-test="discord-panel-login"')
         ->assertDontSeeHtml('data-test="discord-panel-join"')
         ->assertDontSee('Realism support');
+});
+
+it('sends a member without a password to the profile section instead of the link route', function (): void {
+    ($this->panel)(User::factory()->create(['password' => null]))
+        ->assertSeeHtml('href="'.e(route('profile.show').'#connected-accounts').'"')
+        ->assertDontSeeHtml('href="'.e(route('discord.link', ['return' => $this->mod->detail_url])).'"');
 });
 
 it('shows the role name and invite link to a linked user who is not a viewer', function (): void {

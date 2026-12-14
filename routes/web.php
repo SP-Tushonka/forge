@@ -185,6 +185,10 @@ Route::middleware('reject.banned')->group(function (): void {
         // Profile routes
         Route::get('/user/profile', fn (): Factory|View => view('profile.show'))->name('profile.show');
 
+        Route::get('/user/discord/link', [SocialiteController::class, 'link'])
+            ->middleware(['password.confirm', 'throttle:10,1'])
+            ->name('discord.link');
+
         Route::livewire('/mod/guidelines', 'pages::mod.guidelines-acknowledgment')
             ->name('mod.guidelines');
 
