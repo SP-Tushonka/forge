@@ -85,7 +85,7 @@
                     @if ($access === \App\Enums\DiscordPanelAccess::Guest)
                         {{ __('Log in with Discord to read it here.') }}
                     @elseif ($access === \App\Enums\DiscordPanelAccess::NotLinked)
-                        {{ __('To read it here, link your Discord account. Log in with Discord using the same email address as your Forge account and it is linked automatically.') }}
+                        {{ __('To read it here, link your Discord account.') }}
                     @elseif (config('discord-panel.access_role_name'))
                         {{ __('Your linked Discord account cannot see it yet. Join the server and get the :role role to read it here.', ['role' => config('discord-panel.access_role_name')]) }}
                     @else
@@ -93,9 +93,8 @@
                     @endif
                 </p>
 
-                {{-- A signed-in member without a Discord link gets no buttons: logging in with Discord could switch them to another account. --}}
                 @php($joinUrl = $access === \App\Enums\DiscordPanelAccess::NotLinked ? null : config('discord-panel.invite_url'))
-                @if ($access === \App\Enums\DiscordPanelAccess::Guest || $joinUrl)
+                @if ($access === \App\Enums\DiscordPanelAccess::Guest || $access === \App\Enums\DiscordPanelAccess::NotLinked || $joinUrl)
                     <div class="mt-4 flex flex-wrap gap-2 border-t border-gray-800 pt-4">
                         @if ($access === \App\Enums\DiscordPanelAccess::Guest)
                             <flux:button
@@ -106,6 +105,17 @@
                             >
                                 <x-discord.icon class="size-5" />
                                 {{ __('Log in with Discord') }}
+                            </flux:button>
+                        @endif
+                        @if ($access === \App\Enums\DiscordPanelAccess::NotLinked)
+                            <flux:button
+                                href="{{ auth()->user()->password === null ? route('profile.show').'#connected-accounts' : route('discord.link', ['return' => $this->mod->detail_url]) }}"
+                                variant="primary"
+                                class="flex-1 bg-cyan-700 text-white hover:bg-cyan-600"
+                                data-test="discord-panel-link"
+                            >
+                                <x-discord.icon class="size-5" />
+                                {{ __('Link Discord account') }}
                             </flux:button>
                         @endif
                         @if ($joinUrl)
