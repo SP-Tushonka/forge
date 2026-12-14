@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Jobs\DownloadUserAvatar;
+use App\Models\Mod;
+use App\Models\OAuthConnection;
 use App\Models\User;
+use App\Services\DiscordLinkService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Fortify\Features;
@@ -182,6 +185,143 @@ describe('OAuth callback authentication', function (): void {
         $this->get('/login/discord/callback');
 
         Queue::assertNotPushed(DownloadUserAvatar::class);
+    });
+
+    it('logs into the bound account even when another account has the Discord email', function (): void {
+        $bound = User::factory()->create(['email' => 'a@example.com']);
+        OAuthConnection::factory()->for($bound)->create(['provider' => 'discord', 'provider_id' => 'provider-user-id']);
+        User::factory()->create(['email' => 'b@example.com']);
+
+        mockDiscordUser('b@example.com');
+
+        $this->get('/login/discord/callback');
+
+        $this->assertAuthenticatedAs($bound);
+    });
+});
+
+describe('Discord account linking', function (): void {
+    beforeEach(function (): void {
+        $this->member = User::factory()->create(['email' => 'member@example.com', 'password' => Hash::make('password123')]);
+        $this->actingAs($this->member)->withSession(['auth.password_confirmed_at' => time()]);
+        $this->profile = route('profile.show').'#connected-accounts';
+        $this->intent = fn (?string $return = null): array => [
+            DiscordLinkService::INTENT => ['user_id' => $this->member->getKey(), 'return' => $return],
+        ];
+    });
+
+    it('asks for the password before starting', function (): void {
+        $this->withSession(['auth.password_confirmed_at' => null]);
+
+        $this->get(route('discord.link'))->assertRedirect(route('password.confirm'));
+    });
+
+    it('refuses to start when a Discord account is linked', function (): void {
+        $linked = discordUser(1);
+        $this->actingAs($linked);
+
+        $this->get(route('discord.link'))
+            ->assertRedirect($this->profile)
+            ->assertSessionHas(DiscordLinkService::STATUS, ['variant' => 'danger', 'message' => DiscordLinkService::ACCOUNT_HAS_DISCORD]);
+    });
+
+    it('stores the intent and sends the member to Discord', function (): void {
+        Socialite::shouldReceive('driver->scopes->redirect')->andReturn(redirect('https://discord.com/oauth2/authorize'));
+
+        $this->get(route('discord.link'))
+            ->assertRedirect('https://discord.com/oauth2/authorize')
+            ->assertSessionHas(DiscordLinkService::INTENT, ['user_id' => $this->member->getKey(), 'return' => null]);
+    });
+
+    it('drops a stale link intent when a login redirect starts', function (): void {
+        Socialite::shouldReceive('driver->scopes->redirect')->andReturn(redirect('https://discord.com/oauth2/authorize'));
+
+        $this->withSession(($this->intent)())
+            ->get(route('login.socialite', ['provider' => 'discord']))
+            ->assertRedirect('https://discord.com/oauth2/authorize')
+            ->assertSessionMissing(DiscordLinkService::INTENT);
+    });
+
+    it('keeps a same-site return URL', function (): void {
+        Socialite::shouldReceive('driver->scopes->redirect')->andReturn(redirect('https://discord.com/oauth2/authorize'));
+        $url = Mod::factory()->create()->detail_url;
+
+        $this->get(route('discord.link', ['return' => $url]))
+            ->assertSessionHas(DiscordLinkService::INTENT, ['user_id' => $this->member->getKey(), 'return' => $url]);
+    });
+
+    it('drops an off-site return URL', function (string $return): void {
+        Socialite::shouldReceive('driver->scopes->redirect')->andReturn(redirect('https://discord.com/oauth2/authorize'));
+
+        $this->get(route('discord.link', ['return' => $return]))
+            ->assertSessionHas(DiscordLinkService::INTENT, ['user_id' => $this->member->getKey(), 'return' => null]);
+    })->with([
+        'other host' => 'https://evil.example/x',
+        'scheme-relative' => '//evil.example/x',
+        'host suffix' => fn (): string => mb_rtrim(url('/'), '/').'.evil.example/x',
+    ]);
+
+    it('links at once when the emails match', function (): void {
+        mockDiscordUser('MEMBER@example.com');
+
+        $this->withSession(($this->intent)())->get('/login/discord/callback')
+            ->assertRedirect($this->profile)
+            ->assertSessionHas(DiscordLinkService::STATUS, ['variant' => 'success', 'message' => DiscordLinkService::LINKED]);
+
+        expect($this->member->oAuthConnections()->where('provider', 'discord')->where('provider_id', 'provider-user-id')->exists())->toBeTrue();
+        $this->assertAuthenticatedAs($this->member);
+    });
+
+    it('returns to the given page after a matching link', function (): void {
+        mockDiscordUser('member@example.com');
+        $url = Mod::factory()->create()->detail_url;
+
+        $this->withSession(($this->intent)($url))->get('/login/discord/callback')->assertRedirect($url);
+    });
+
+    it('holds a mismatched link for confirmation', function (): void {
+        mockDiscordUser('other@example.com');
+
+        $this->withSession(($this->intent)())->get('/login/discord/callback')
+            ->assertRedirect($this->profile)
+            ->assertSessionHas(DiscordLinkService::PENDING, fn (array $pending): bool => $pending['identity']['email'] === 'other@example.com');
+
+        expect($this->member->oAuthConnections()->exists())->toBeFalse();
+    });
+
+    it('reports a refusal from the callback', function (): void {
+        discordUser(7);
+        mockDiscordUser('member@example.com', providerId: '7');
+
+        $this->withSession(($this->intent)())->get('/login/discord/callback')
+            ->assertRedirect($this->profile)
+            ->assertSessionHas(DiscordLinkService::STATUS, ['variant' => 'danger', 'message' => DiscordLinkService::ALREADY_LINKED_ELSEWHERE]);
+
+        expect($this->member->oAuthConnections()->exists())->toBeFalse();
+        $this->assertAuthenticatedAs($this->member);
+    });
+
+    it('sends a cancelled link back to the profile signed in', function (): void {
+        Socialite::shouldReceive('driver->user')->andThrow(new Exception('cancelled'));
+
+        $this->withSession(($this->intent)())->get('/login/discord/callback')
+            ->assertRedirect($this->profile)
+            ->assertSessionHas(DiscordLinkService::STATUS, ['variant' => 'danger', 'message' => DiscordLinkService::FAILED]);
+
+        $this->assertAuthenticatedAs($this->member);
+    });
+
+    it('ignores an intent stored for another member', function (): void {
+        $other = User::factory()->create(['email' => 'other@example.com']);
+        mockDiscordUser('other@example.com');
+
+        $this->withSession([DiscordLinkService::INTENT => ['user_id' => $other->getKey() + 1000, 'return' => null]])
+            ->get('/login/discord/callback')
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionMissing(DiscordLinkService::STATUS);
+
+        $this->assertAuthenticatedAs($other);
+        expect($this->member->oAuthConnections()->exists())->toBeFalse();
     });
 });
 

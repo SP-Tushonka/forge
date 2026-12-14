@@ -20,7 +20,20 @@
                 class="mt-3"
             >
                 <flux:callout.text>
-                    {{ __('Before you can remove a connection you must have an account password set.') }}
+                    {{ __('Before you can link or remove a connection you must have an account password set.') }}
+                </flux:callout.text>
+            </flux:callout>
+        @endif
+
+        @if ($linkStatus !== null)
+            <flux:callout
+                :icon="$linkStatus['variant'] === 'success' ? 'check-circle' : 'exclamation-triangle'"
+                :color="$linkStatus['variant'] === 'success' ? 'green' : 'red'"
+                inline
+                class="mt-3"
+            >
+                <flux:callout.text>
+                    {{ $linkStatus['message'] }}
                 </flux:callout.text>
             </flux:callout>
         @endif
@@ -87,6 +100,15 @@
                 @endforelse
             </div>
 
+            @if ($user->password !== null && ! $user->oauthConnections->contains('provider', 'discord'))
+                <div class="mt-4">
+                    <flux:button :href="route('discord.link')">
+                        <x-discord.icon class="size-5" />
+                        {{ __('Link Discord account') }}
+                    </flux:button>
+                </div>
+            @endif
+
             {{-- Confirmation Modal --}}
             <flux:modal
                 wire:model="confirmingConnectionDeletion"
@@ -140,6 +162,65 @@
                             class="bg-red-600 text-white hover:bg-red-700"
                         >
                             {{ __('Remove') }}
+                        </flux:button>
+                    </div>
+                </div>
+            </flux:modal>
+
+            {{-- Email Mismatch Modal --}}
+            <flux:modal
+                wire:model="confirmingDiscordLink"
+                wire:close="cancelDiscordLink"
+                class="md:w-[500px] lg:w-[600px]"
+            >
+                <div class="space-y-0">
+                    <div class="mb-6 border-b border-gray-700 pb-6">
+                        <div class="flex items-center gap-3">
+                            <flux:icon
+                                name="exclamation-triangle"
+                                class="h-8 w-8 text-amber-500"
+                            />
+                            <flux:heading
+                                size="xl"
+                                class="text-gray-100"
+                            >
+                                {{ __("Email addresses don't match") }}
+                            </flux:heading>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
+                            <div>
+                                <flux:text size="xs">{{ __('Discord account') }}</flux:text>
+                                <flux:heading size="sm">{{ $pendingDiscordName }} ({{ $pendingDiscordEmail }})</flux:heading>
+                            </div>
+                            <div>
+                                <flux:text size="xs">{{ __('Forge account') }}</flux:text>
+                                <flux:heading size="sm">{{ $user->email }}</flux:heading>
+                            </div>
+                        </div>
+                        <flux:text class="text-sm text-gray-300">
+                            {{ __('Logging in with this Discord account will open this Forge account.') }}
+                        </flux:text>
+                    </div>
+
+                    <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
+                        <flux:button
+                            wire:click="cancelDiscordLink"
+                            wire:loading.attr="disabled"
+                            variant="outline"
+                            size="sm"
+                        >
+                            {{ __('Cancel') }}
+                        </flux:button>
+                        <flux:button
+                            wire:click="linkDiscordAnyway"
+                            wire:loading.attr="disabled"
+                            variant="primary"
+                            size="sm"
+                        >
+                            {{ __('Link anyway') }}
                         </flux:button>
                     </div>
                 </div>

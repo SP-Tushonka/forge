@@ -38,7 +38,10 @@
             @endif
 
             {{-- OAuth Management --}}
-            <div class="mt-10 sm:mt-0">
+            <div
+                id="connected-accounts"
+                class="mt-10 sm:mt-0"
+            >
                 @livewire('profile.manage-oauth-connections')
             </div>
             <x-section-border />
