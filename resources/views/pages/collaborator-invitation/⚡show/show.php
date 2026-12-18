@@ -10,6 +10,7 @@ use App\Models\Addon;
 use App\Models\Collaborator;
 use App\Models\CollaboratorInvitation;
 use App\Models\Mod;
+use App\Models\User;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -70,7 +71,7 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         try {
-            resolve(AcceptCollaboratorInvitation::class)->execute($invitation, Auth::user());
+            resolve(AcceptCollaboratorInvitation::class)->execute($invitation, $this->viewer());
         } catch (CollaboratorActionException $collaboratorActionException) {
             Flux::toast(text: $collaboratorActionException->getMessage(), variant: 'danger');
             unset($this->invitation, $this->permissions);
@@ -94,7 +95,7 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         try {
-            resolve(DeclineCollaboratorInvitation::class)->execute($invitation, Auth::user());
+            resolve(DeclineCollaboratorInvitation::class)->execute($invitation, $this->viewer());
         } catch (CollaboratorActionException $collaboratorActionException) {
             Flux::toast(text: $collaboratorActionException->getMessage(), variant: 'danger');
             unset($this->invitation, $this->permissions);
@@ -112,5 +113,14 @@ new #[Layout('layouts::base')] class extends Component
         return $subject instanceof Mod
             ? route('mod.collaborators', ['modId' => $subject->id, 'slug' => $subject->slug])
             : route('addon.collaborators', ['addonId' => $subject->id, 'slug' => $subject->slug]);
+    }
+
+    private function viewer(): User
+    {
+        $user = Auth::user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 };

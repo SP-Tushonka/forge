@@ -70,7 +70,7 @@ final class Collaborator extends Model
     {
         $grants = $this->relationLoaded('grants') ? $this->grants : $this->grants()->get();
 
-        return $grants->map(fn (CollaboratorGrant $grant): CollaboratorPermission => $grant->permission)->values()->all();
+        return array_values($grants->map(fn (CollaboratorGrant $grant): CollaboratorPermission => $grant->permission)->all());
     }
 
     public function isManager(): bool

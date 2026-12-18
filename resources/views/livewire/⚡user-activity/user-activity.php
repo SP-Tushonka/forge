@@ -15,7 +15,7 @@ use App\Models\User;
 use App\Support\IgnoredContent;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -57,7 +57,7 @@ new class extends Component
         $events->each(function (TrackingEvent $event): void {
             if ($event->visitable instanceof ModVersion && ! $event->visitable->relationLoaded('mod')) {
                 $event->visitable->loadMissing([
-                    'mod' => function (BelongsTo $relation): void {
+                    'mod' => function (Relation $relation): void {
                         $relation->getQuery()->withoutGlobalScopes();
                     },
                 ]);
@@ -65,7 +65,7 @@ new class extends Component
         });
 
         new Collection($events->pluck('visitable')->whereInstanceOf(ModVersionBuild::class)->all())->loadMissing([
-            'modVersion.mod' => function (BelongsTo $relation): void {
+            'modVersion.mod' => function (Relation $relation): void {
                 $relation->getQuery()->withoutGlobalScopes();
             },
             'latestSptVersion',

@@ -221,7 +221,7 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
             ->where('system_key', self::MODERATOR_KEY)
             ->value('id');
 
-        return $id === null ? null : (int) $id;
+        return is_numeric($id) ? (int) $id : null;
     }
 
     /**

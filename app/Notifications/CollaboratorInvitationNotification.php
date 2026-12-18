@@ -113,9 +113,8 @@ final class CollaboratorInvitationNotification extends Notification implements P
      */
     private function permissionLabels(): array
     {
-        return $this->invitation->permissions
+        return array_values($this->invitation->permissions
             ->map(fn (CollaboratorPermission $permission): string => $permission->label())
-            ->values()
-            ->all();
+            ->all());
     }
 }

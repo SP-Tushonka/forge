@@ -129,12 +129,13 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
                     return $hidden[$id];
                 }
 
-                $row = $rows[$id];
-                $parentId = $row->parent_id ?? ($id === $rootId ? null : $rootId);
+                $storedParentId = $rows->get($id)?->parent_id;
+                $fallbackParentId = $id === $rootId ? null : $rootId;
+                $parentId = is_numeric($storedParentId) ? (int) $storedParentId : $fallbackParentId;
                 $parent = $parentId === null ? null : $rows->get($parentId);
 
                 return $hidden[$id] = $parent !== null
-                    && ($parent->deleted_at !== null || $resolve((int) $parentId));
+                    && ($parent->deleted_at !== null || $resolve($parentId));
             };
 
             $hide = [];

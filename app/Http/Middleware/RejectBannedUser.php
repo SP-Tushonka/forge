@@ -11,6 +11,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class RejectBannedUser
 {
+    /**
+     * @param  Closure(Request): (Response)  $next
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();

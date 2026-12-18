@@ -35,7 +35,7 @@ final class CancelCollaboratorInvitation
         });
 
         $this->record(TrackingEventType::COLLABORATOR_CANCEL, $invitation->authorable, $invitation->user, [
-            'permissions' => self::permissionValues($invitation->permissions->values()->all()),
+            'permissions' => self::permissionValues(array_values($invitation->permissions->all())),
         ], $moderation);
     }
 }

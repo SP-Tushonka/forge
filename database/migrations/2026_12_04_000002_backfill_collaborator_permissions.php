@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Addon;
 use App\Models\Mod;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
@@ -26,18 +27,21 @@ return new class extends Migration
         foreach (self::TYPES as $type => $permissions) {
             $ids = DB::table('collaborators')
                 ->where('authorable_type', $type)
-                ->whereNotExists(fn ($q) => $q->select(DB::raw(1))
+                ->whereNotExists(fn (Builder $q): Builder => $q->select(DB::raw(1))
                     ->from('collaborator_permissions')
                     ->whereColumn('collaborator_permissions.collaborator_id', 'collaborators.id'))
                 ->pluck('id');
 
             foreach ($ids->chunk(200) as $chunk) {
-                DB::table('collaborator_permissions')->insert(
-                    $chunk->flatMap(fn (int|string $id): array => array_map(
-                        fn (string $permission): array => ['collaborator_id' => (int) $id, 'permission' => $permission],
-                        $permissions,
-                    ))->all(),
-                );
+                $rows = [];
+
+                foreach ($chunk as $id) {
+                    foreach ($permissions as $permission) {
+                        $rows[] = ['collaborator_id' => $id, 'permission' => $permission];
+                    }
+                }
+
+                DB::table('collaborator_permissions')->insert($rows);
             }
         }
     }

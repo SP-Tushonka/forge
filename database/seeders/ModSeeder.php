@@ -155,10 +155,13 @@ final class ModSeeder extends Seeder
         $users = User::query()->whereIn('id', $userIds)->get(['id']);
 
         foreach (Mod::query()->withoutGlobalScopes()->whereIn('id', $modIds)->get(['id', 'owner_id']) as $mod) {
-            $candidates = $users->where('id', '!=', $mod->owner_id)->values()->all();
+            $candidates = array_values($users->where('id', '!=', $mod->owner_id)->all());
             $count = min(random_int(0, 2), count($candidates));
-
             if ($count === 0) {
+                continue;
+            }
+
+            if ($candidates === []) {
                 continue;
             }
 

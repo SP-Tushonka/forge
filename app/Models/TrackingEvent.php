@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Override;
 
 /**
@@ -129,14 +130,18 @@ final class TrackingEvent extends Model
                 'moderatorMessages.conversation.user2:id,name,system_key',
             ])
             ->with([
-                'visitable' => fn (MorphTo $morphTo) => $morphTo->morphWith([ // @phpstan-ignore argument.type
-                    Mod::class => ['owner:id,name'],
-                    Addon::class => ['owner:id,name'],
-                    ModVersion::class => ['mod:id,name,slug,owner_id', 'mod.owner:id,name'],
-                    ModVersionBuild::class => ['modVersion.mod:id,name,slug,owner_id', 'modVersion.mod.owner:id,name', 'latestSptVersion'],
-                    AddonVersion::class => ['addon:id,name,slug,owner_id', 'addon.owner:id,name'],
-                    Comment::class => ['user:id,name'],
-                ]),
+                'visitable' => function (Relation $relation): void {
+                    if ($relation instanceof MorphTo) {
+                        $relation->morphWith([
+                            Mod::class => ['owner:id,name'],
+                            Addon::class => ['owner:id,name'],
+                            ModVersion::class => ['mod:id,name,slug,owner_id', 'mod.owner:id,name'],
+                            ModVersionBuild::class => ['modVersion.mod:id,name,slug,owner_id', 'modVersion.mod.owner:id,name', 'latestSptVersion'],
+                            AddonVersion::class => ['addon:id,name,slug,owner_id', 'addon.owner:id,name'],
+                            Comment::class => ['user:id,name'],
+                        ]);
+                    }
+                },
             ]);
     }
 

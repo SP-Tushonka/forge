@@ -12,7 +12,6 @@ use BackedEnum;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 final class ModVersionBuildService
@@ -91,11 +90,13 @@ final class ModVersionBuildService
      */
     public function reconcile(): array
     {
-        $unattached = DB::table('verification_results')
-            ->whereNull('mod_version_build_id')
-            ->where('verifiable_type', ModVersion::class)
-            ->pluck('id')
-            ->all();
+        $unattached = [];
+
+        foreach (DB::table('verification_results')->whereNull('mod_version_build_id')->where('verifiable_type', ModVersion::class)->pluck('id') as $id) {
+            if (is_numeric($id)) {
+                $unattached[] = (int) $id;
+            }
+        }
 
         $created = ModVersionBuildBackfill::run();
         $pulled = $this->pullSingleBuildVersions();
@@ -179,7 +180,7 @@ final class ModVersionBuildService
                 $buildId = $row->mod_version_build_id
                     ?? DB::table('mod_version_builds')->where('mod_version_id', $row->verifiable_id)->min('id');
 
-                if ($buildId === null) {
+                if (! is_numeric($buildId)) {
                     continue;
                 }
 
@@ -211,7 +212,7 @@ final class ModVersionBuildService
     private function comparable(string $column, mixed $value): mixed
     {
         return match (true) {
-            in_array($column, ['content_length', 'downloads'], true) => $value === null ? null : (int) $value,
+            in_array($column, ['content_length', 'downloads'], true) => is_numeric($value) ? (int) $value : null,
             $value instanceof CarbonInterface => $value->format('Y-m-d H:i:s'),
             $value instanceof BackedEnum => $value->value,
             default => $value,
@@ -240,7 +241,7 @@ final class ModVersionBuildService
      */
     private function linkPairs(Collection $links): array
     {
-        return $links->map(fn (VirusTotalLink $link): array => [$link->url, $link->label])->sort()->values()->all();
+        return array_values($links->map(fn (VirusTotalLink $link): array => [$link->url, $link->label])->sort()->all());
     }
 
     /**
@@ -256,7 +257,7 @@ final class ModVersionBuildService
 
         DB::table('mod_versions')
             ->where('id', $version->id)
-            ->update(Arr::only($version->getAttributes(), array_keys($attributes)));
+            ->update(array_intersect_key($version->getAttributes(), $attributes));
 
         $version->syncOriginalAttributes(array_keys($attributes));
     }

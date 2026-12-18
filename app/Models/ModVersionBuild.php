@@ -256,7 +256,7 @@ final class ModVersionBuild extends Model implements Trackable
             return 'Legacy';
         }
 
-        return $this->latestSptVersion?->version_formatted ?? 'SPT '.$this->spt_version_constraint;
+        return $this->latestSptVersion->version_formatted ?? 'SPT '.$this->spt_version_constraint;
     }
 
     /**

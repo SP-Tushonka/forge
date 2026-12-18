@@ -683,7 +683,7 @@ new #[Layout('layouts::base')] class extends Component
         $subject = $report->reportable;
 
         if ($subject === null || in_array($this->selectedAction, ['ban_user', 'unban_user'], true)) {
-            return collect();
+            return new SupportCollection;
         }
 
         return resolve(ModeratorChatService::class)->recipientsFor($subject);

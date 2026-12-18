@@ -21,7 +21,7 @@ return new class extends Migration
             ->get(['id', 'event_name', 'visitor_id', 'visitable_id', 'created_at']);
 
         foreach ($events as $event) {
-            $loggedAt = CarbonImmutable::parse($event->created_at);
+            $loggedAt = CarbonImmutable::parse(is_string($event->created_at) ? $event->created_at : null);
 
             $reason = $event->event_name === 'user_ban'
                 ? DB::table('bans')

@@ -126,14 +126,14 @@ final class NotifyModSubscribers implements ShouldBeUnique, ShouldQueue
             ->whereNull('subscribers_notified_at')
             ->where('disabled', false)
             ->whereHas('latestSptVersion')
-            ->whereHas('modVersion', fn (Builder $version): Builder => $version
-                ->whereNotNull('subscribers_notified_at')
-                ->publiclyVisible()
-                ->whereHas('mod', fn (Builder $mod): Builder => $mod
+            ->whereHas('modVersion', function (Builder $version): void {
+                $version->whereNotNull('subscribers_notified_at')->scopes('publiclyVisible');
+                $version->whereHas('mod', fn (Builder $mod): Builder => $mod
                     ->withoutGlobalScope(PublishedScope::class)
                     ->where('disabled', false)
                     ->whereNotNull('published_at')
-                    ->where('published_at', '<=', now())))
+                    ->where('published_at', '<=', now()));
+            })
             ->with(['latestSptVersion', 'modVersion.mod'])
             ->orderBy('id')
             ->get()

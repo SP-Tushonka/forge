@@ -17,6 +17,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
+use ReflectionProperty;
 
 /**
  * Tells a mod's subscribers, on-site, that a new version, or a build added to an announced version, is public. Carries
@@ -52,9 +53,9 @@ final class ModVersionReleasedNotification extends Notification implements Prese
             modUrl: $mod->detail_url,
             version: $version->version,
             sptVersion: $version->latestSptVersion?->version_formatted,
-            sptVersions: ModVersionBuild::newestSptFirst($version->visibleBuilds)
+            sptVersions: array_values(ModVersionBuild::newestSptFirst($version->visibleBuilds)
                 ->map(fn (ModVersionBuild $build): string => $build->label())
-                ->all(),
+                ->all()),
         );
     }
 
@@ -74,7 +75,7 @@ final class ModVersionReleasedNotification extends Notification implements Prese
      * The SPT versions a release names: every build's for a version with several builds, else its newest one.
      * Payloads stored before builds existed carry only spt_version.
      *
-     * @param  array{spt_version?: string|null, spt_versions?: list<string>}  $release
+     * @param  array{spt_version?: string|null, spt_versions?: list<string>, ...}  $release
      */
     public static function sptSummary(array $release): ?string
     {
@@ -142,8 +143,8 @@ final class ModVersionReleasedNotification extends Notification implements Prese
             'version' => $this->version,
             'spt_version' => $this->sptVersion,
             // A payload queued before builds existed unserializes with these two uninitialised.
-            'spt_versions' => $this->sptVersions ?? [],
-            'is_build' => $this->isBuild ?? false,
+            'spt_versions' => $this->isInitialised('sptVersions') ? $this->sptVersions : [],
+            'is_build' => $this->isInitialised('isBuild') && $this->isBuild,
         ];
     }
 
@@ -153,5 +154,10 @@ final class ModVersionReleasedNotification extends Notification implements Prese
     public function toArray(object $notifiable): array
     {
         return $this->release();
+    }
+
+    private function isInitialised(string $property): bool
+    {
+        return new ReflectionProperty($this, $property)->isInitialized($this);
     }
 }

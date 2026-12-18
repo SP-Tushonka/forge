@@ -31,7 +31,7 @@ final class AcceptCollaboratorInvitation
         $subject = $invitation->authorable;
         $sender = $invitation->invitedBy;
 
-        if (! $subject instanceof Model || ! $sender instanceof User) {
+        if (! $sender instanceof User) {
             return [];
         }
 
@@ -42,10 +42,9 @@ final class AcceptCollaboratorInvitation
             return [];
         }
 
-        return $invitation->permissions
+        return array_values($invitation->permissions
             ->filter(fn (CollaboratorPermission $permission): bool => $gate->allows('grant', [Collaborator::class, $subject, $permission]))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function execute(CollaboratorInvitation $invitation, User $invitee): Collaborator
@@ -90,12 +89,19 @@ final class AcceptCollaboratorInvitation
             return null;
         }
 
+        if (! $subject instanceof Model) {
+            $invitation->delete();
+
+            return null;
+        }
+
         $invitation->setRelation('authorable', $subject)->load('invitedBy');
 
         $permissions = self::survivingPermissions($invitation);
         $subject = $invitation->authorable;
+        $sender = $invitation->invitedBy;
 
-        if ($permissions === [] || $invitee->id === $subject->owner_id || $subject->membershipFor($invitee) instanceof Collaborator) {
+        if ($permissions === [] || ! $sender instanceof User || $invitee->id === $subject->owner_id || $subject->membershipFor($invitee) instanceof Collaborator) {
             $invitation->delete();
 
             return null;
@@ -117,6 +123,6 @@ final class AcceptCollaboratorInvitation
         $membership = $subject->addCollaborator($invitee, $permissions);
         $invitation->delete();
 
-        return [$membership->setRelation('authorable', $subject), $invitation->invitedBy];
+        return [$membership->setRelation('authorable', $subject), $sender];
     }
 }

@@ -77,7 +77,7 @@ final class ModeratorChatService
         } catch (Throwable $throwable) {
             report($throwable);
 
-            return collect();
+            return new Collection;
         }
     }
 
@@ -122,8 +122,7 @@ final class ModeratorChatService
             ->where('notifications_enabled', true)
             ->with('user')
             ->get()
-            ->filter(fn (ConversationSubscription $subscription): bool => $subscription->user instanceof User
-                && Gate::forUser($subscription->user)->allows('moderate', $chat))
+            ->filter(fn (ConversationSubscription $subscription): bool => Gate::forUser($subscription->user)->allows('moderate', $chat))
             ->values()
             ->toBase();
     }
@@ -139,13 +138,13 @@ final class ModeratorChatService
         $title = $event->getEventType()?->moderatorChatTitle();
 
         if ($title === null) {
-            return collect();
+            return new Collection;
         }
 
         $recipients ??= $this->recipientsFor($subject);
 
         if ($recipients->isEmpty()) {
-            return collect();
+            return new Collection;
         }
 
         $header = $subject instanceof User

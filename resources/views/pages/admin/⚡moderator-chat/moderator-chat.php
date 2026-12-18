@@ -142,7 +142,7 @@ new #[Layout('layouts::base')] #[Title('Moderator Chats - The Forge')] class ext
     #[Computed]
     public function moderationEmailsOff(): bool
     {
-        return ! (Auth::user()?->email_moderation_notifications_enabled ?? true);
+        return ! (Auth::user()->email_moderation_notifications_enabled ?? true);
     }
 
     public function toggleSubscription(): void

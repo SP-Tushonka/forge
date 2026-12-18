@@ -10,7 +10,7 @@ use App\Models\ModIssue;
 use App\Models\Scopes\PublishedScope;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -107,7 +107,7 @@ new #[Layout('layouts::base')] class extends Component
      * "{versionId}:{buildId}" per build. Staff and the mod's team may file against versions that are not public yet,
      * and see every enabled build.
      *
-     * @return array<string, string>
+     * @return array<int|string, string>
      */
     #[Computed]
     public function affectedOptions(): array
@@ -123,25 +123,23 @@ new #[Layout('layouts::base')] class extends Component
                     });
                 });
             })
-            ->with(['builds' => function (HasMany $builds) use ($isTeamOrStaff): void {
-                if ($isTeamOrStaff) {
-                    $builds->where('disabled', false);
-                } else {
-                    $builds->visible();
-                }
-            }, 'builds.latestSptVersion'])
+            ->with($isTeamOrStaff
+                ? ['builds' => fn (Relation $builds) => $builds->where('disabled', false), 'builds.latestSptVersion']
+                : ['visibleBuilds.latestSptVersion'])
             ->get(['id', 'version']);
 
         $options = [];
 
         foreach ($versions as $version) {
-            if ($version->builds->count() < 2) {
-                $options[(string) $version->id] = 'v'.$version->version;
+            $builds = $isTeamOrStaff ? $version->builds : $version->visibleBuilds;
+
+            if ($builds->count() < 2) {
+                $options[$version->id] = 'v'.$version->version;
 
                 continue;
             }
 
-            foreach ($version->builds as $build) {
+            foreach ($builds as $build) {
                 $options[$version->id.':'.$build->id] = 'v'.$version->version.' ('.$build->label().')';
             }
         }

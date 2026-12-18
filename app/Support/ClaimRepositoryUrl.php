@@ -39,10 +39,10 @@ final class ClaimRepositoryUrl
         /** @var list<string> $branches */
         $branches = config('claim.branches', ['main', 'master']);
 
-        return array_values(array_map(
+        return array_map(
             static fn (string $branch): string => self::rawUrl($method, $owner, $repo, $branch, $file),
             $branches,
-        ));
+        );
     }
 
     /**
@@ -97,7 +97,7 @@ final class ClaimRepositoryUrl
     {
         $parts = parse_url(mb_trim($url));
 
-        if ($parts === false || $parts === null) {
+        if ($parts === false) {
             return null;
         }
 

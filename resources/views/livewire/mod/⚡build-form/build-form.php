@@ -8,10 +8,12 @@ use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\Scopes\PublishedScope;
+use App\Models\VirusTotalLink;
 use App\Rules\NoBuildOverlap;
 use App\Services\ModVersionBuildService;
 use App\Traits\Livewire\ManagesBuildFields;
 use Flux\Flux;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
@@ -79,7 +81,7 @@ new class extends Component
             $this->link = $build->link;
             $this->sptVersionConstraint = $build->spt_version_constraint;
             $this->virusTotalLinks = $build->virusTotalLinks
-                ->map(fn ($virusTotalLink): array => ['url' => $virusTotalLink->url, 'label' => $virusTotalLink->label ?? ''])
+                ->map(fn (VirusTotalLink $virusTotalLink): array => ['url' => $virusTotalLink->url, 'label' => $virusTotalLink->label ?? ''])
                 ->values()
                 ->all() ?: $this->virusTotalLinks;
         }
@@ -130,24 +132,24 @@ new class extends Component
         }
 
         $rules = $this->buildFieldRules();
-        $rules['sptVersionConstraint'][] = new NoBuildOverlap($version, $build?->id);
+        $rules['sptVersionConstraint'] = [...Arr::wrap($rules['sptVersionConstraint'] ?? []), new NoBuildOverlap($version, $build?->id)];
 
         if ($needsGuid) {
             $rules['newModGuid'] = ['required', 'string', 'max:255', 'regex:'.Mod::GUID_REGEX, 'unique:mods,guid'];
         }
 
-        $validated = $this->validate($rules, $this->buildFieldMessages());
+        $this->validate($rules, $this->buildFieldMessages());
 
-        DB::transaction(function () use ($version, $build, $validated, $needsGuid): void {
+        DB::transaction(function () use ($version, $build, $needsGuid): void {
             if ($needsGuid && $this->newModGuid !== '' && $this->newModGuid !== '0') {
                 $this->mod->guid = $this->newModGuid;
                 $this->mod->save();
             }
 
             $attributes = [
-                'link' => $validated['link'],
+                'link' => $this->link,
                 'content_length' => $this->downloadLinkRule?->contentLength,
-                'spt_version_constraint' => $validated['sptVersionConstraint'],
+                'spt_version_constraint' => $this->sptVersionConstraint,
             ];
 
             if ($build instanceof ModVersionBuild) {

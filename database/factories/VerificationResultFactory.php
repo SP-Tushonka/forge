@@ -37,7 +37,8 @@ final class VerificationResultFactory extends Factory
                     ->where('mod_version_id', $attributes['verifiable_id'])
                     ->where('disabled', false)
                     ->orderBy('id')
-                    ->value('id')
+                    ->first()
+                    ?->id
                 : null,
             'status' => VerificationStatus::Pending,
             'trigger' => VerificationTrigger::Manual,
