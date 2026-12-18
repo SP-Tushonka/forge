@@ -82,7 +82,7 @@ describe('Staff custom emoji', function (): void {
     it('drives the form through to validation', function (): void {
         // The pest browser server does not forward multipart file uploads - the same limitation documented in
         // ImageCropUploadTest - so the file itself cannot travel. Submitting without one still exercises the real
-        // wiring: the inputs bind, the button reaches addCustomEmoji, and the guard runs. Storing normalised artwork
+        // wiring: the inputs bind, the button reaches addCustomEmoji, and the guard runs. Storing normalized artwork
         // is covered by the feature test, which uses a genuine UploadedFile.
         $this->actingAs($this->staff);
 

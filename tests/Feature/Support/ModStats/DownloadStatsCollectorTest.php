@@ -33,7 +33,7 @@ it('counts one UTC day of downloads per version and country', function (): void 
     ]);
 });
 
-it('normalises missing, blank and lowercase countries', function (): void {
+it('normalizes missing, blank and lowercase countries', function (): void {
     ModStatsFixtures::download($this->version, '2026-09-17 10:00:00', null);
     ModStatsFixtures::download($this->version, '2026-09-17 10:00:00', '');
     ModStatsFixtures::download($this->version, '2026-09-17 10:00:00', 'de');

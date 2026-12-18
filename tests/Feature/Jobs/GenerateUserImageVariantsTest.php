@@ -159,7 +159,7 @@ describe('search index sync', function (): void {
 
     it('resyncs the search index after quietly writing profile photo variants', function (): void {
         // Regression: the quiet save skipped Scout, leaving profile_photo_url in the index pointing at the
-        // pre-normalisation file. No image processing is needed to reach that write when there is no source path.
+        // pre-normalization file. No image processing is needed to reach that write when there is no source path.
         $user = User::factory()->create(['profile_photo_path' => null]);
 
         Queue::fake();

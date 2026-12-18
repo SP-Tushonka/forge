@@ -24,8 +24,8 @@ final class DependencyVersionService implements DependencyResolver
     }
 
     /**
-     * Reconcile the depndencies pivot with the desired state, writing only the difference. sync() cannot be
-     * used here: it re UPDATEs every already attached row whenever pivot attributes are passed, which on a full sweep
+     * Reconcile the dependencies pivot with the desired state, writing only the difference. sync() cannot be
+     * used here: it rewrites every already attached row whenever pivot attributes are passed, which on a full sweep
      * its thousands of writes setting dependency_id to the value it already holds for no reason.
      *
      * @param  array<int, array<string, int>>  $dependencies  dependency_id keyed by resolved mod version ID.

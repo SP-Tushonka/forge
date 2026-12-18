@@ -139,7 +139,7 @@
                             required
                         />
                         <flux:error name="formLink" />
-                        <flux:description>Must be an http or https address pointing at the full licence text.
+                        <flux:description>Must be an http or https address pointing at the full license text.
                         </flux:description>
                     </flux:field>
                 </div>

@@ -9,7 +9,7 @@
 
     <x-slot name="content">
         <flux:text class="max-w-xl">
-            {{ __('We email you whenever your account is signed in from a browser it has not used before. If you do not recognise a device, sign it out and change your password.') }}
+            {{ __('We email you whenever your account is signed in from a browser it has not used before. If you do not recognize a device, sign it out and change your password.') }}
         </flux:text>
 
         <div class="mt-5 space-y-3">

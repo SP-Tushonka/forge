@@ -252,7 +252,7 @@ trait EditsMod
     }
 
     /**
-     * Whether the licence has to be proven again on this save.
+     * Whether the license has to be proven again on this save.
      */
     protected function requiresLicenseReverification(Mod $mod, ?CarbonImmutable $publishedAt): bool
     {

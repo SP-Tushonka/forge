@@ -21,7 +21,7 @@ describe('isPrefetch', function (): void {
         expect(SpeculativeRequest::isPrefetch(Request::create('/mod/download/1/example/1.0.0')))->toBeFalse();
     });
 
-    it('recognises every speculation header browsers send', function (string $header, string $value): void {
+    it('recognizes every speculation header browsers send', function (string $header, string $value): void {
         expect(SpeculativeRequest::isPrefetch(requestWithHeader($header, $value)))->toBeTrue();
     })->with([
         'speculation rules prefetch' => ['Sec-Purpose', 'prefetch'],

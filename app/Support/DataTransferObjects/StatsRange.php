@@ -10,7 +10,7 @@ use Carbon\CarbonInterface;
 
 /**
  * The period a mod stats page shows: the last N UTC days ending today (today counts as a partial day), bucketed daily
- * or by ISO week. Values from the URL are sanitised here, so a hand-edited query string can't break the page.
+ * or by ISO week. Values from the URL are sanitized here, so a hand-edited query string can't break the page.
  */
 final readonly class StatsRange
 {

@@ -48,7 +48,7 @@ function publishFromMenu(Mod $mod): Testable
         ->call('publish');
 }
 
-it('publishes a custom-licensed mod when its licence file is there', function (): void {
+it('publishes a custom-licensed mod when its license file is there', function (): void {
     // A closure per request: the service reads the streamed body, and a shared response would be spent after one.
     Http::fake(['raw.githubusercontent.com/*' => fn (): PromiseInterface => Http::response('MIT License', 200)]);
 
@@ -59,7 +59,7 @@ it('publishes a custom-licensed mod when its licence file is there', function ()
     expect($mod->fresh()->published_at)->not->toBeNull();
 });
 
-it('refuses to publish a custom-licensed mod when the licence file is missing', function (): void {
+it('refuses to publish a custom-licensed mod when the license file is missing', function (): void {
     Http::fake(['raw.githubusercontent.com/*' => Http::response('', 404)]);
 
     $mod = publishableMod(['license_id' => $this->customLicense->id]);

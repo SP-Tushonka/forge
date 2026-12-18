@@ -252,7 +252,7 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
     }
 
     /**
-     * Unpublished by the nightly licence audit and still waiting for its owner to prove the custom license again.
+     * Unpublished by the nightly license audit and still waiting for its owner to prove the custom license again.
      */
     public function awaitingLicenseRecheck(): bool
     {

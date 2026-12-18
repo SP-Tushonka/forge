@@ -33,7 +33,7 @@ enum AccountRecoveryOutcome: string
         return match ($this) {
             self::LinkSent, self::NoMatch => 'Check your inbox',
             self::Recovered => 'Welcome back',
-            self::InvalidLink => 'Link not recognised',
+            self::InvalidLink => 'Link not recognized',
             self::ExpiredLink => 'Link expired',
             self::AlreadyUsed => 'Link already used',
             self::EmailTaken => 'Address unavailable',

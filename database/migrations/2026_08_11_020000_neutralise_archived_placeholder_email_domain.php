@@ -10,7 +10,7 @@ return new class extends Migration
     /**
      * Move archived placeholder addresses onto a domain that can never exist
      *
-     * This is mostly a safety precausion against bad actors
+     * This is mostly a safety precaution against bad actors
      */
     public function up(): void
     {

@@ -25,7 +25,7 @@ function emojiSource(int $width, int $height): string
 }
 
 /**
- * Decode a normalised blob for inspection.
+ * Decode a normalized blob for inspection.
  */
 function decodeEmoji(?string $blob): Imagick
 {
@@ -35,7 +35,7 @@ function decodeEmoji(?string $blob): Imagick
     return $image;
 }
 
-describe('Emoji normalisation', function (): void {
+describe('Emoji normalization', function (): void {
     it('produces a square webp at the emoji width', function (): void {
         $result = decodeEmoji(resolve(ThumbnailService::class)->normalizeEmoji(emojiSource(512, 512)));
 

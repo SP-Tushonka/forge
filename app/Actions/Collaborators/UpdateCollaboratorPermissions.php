@@ -83,7 +83,7 @@ final class UpdateCollaboratorPermissions
     }
 
     /**
-     * Every cell is authorised before anything is written, so one denial leaves the whole save unapplied.
+     * Every cell is authorized before anything is written, so one denial leaves the whole save unapplied.
      *
      * @param  list<array{target: 'member'|'invitation', id: int, permission: CollaboratorPermission, grant: bool}>  $changes
      * @return list<array{user: User, member: bool, before: list<CollaboratorPermission>, after: list<CollaboratorPermission>, granted: list<CollaboratorPermission>, revoked: list<CollaboratorPermission>}>

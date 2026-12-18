@@ -6,7 +6,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Licence File
+    | License File
     |--------------------------------------------------------------------------
     |
     | The file a modder commits to their repository root to prove the custom
@@ -52,7 +52,7 @@ return [
     | Timeouts
     |--------------------------------------------------------------------------
     |
-    | The first two are applied to each licence file request. The third caps
+    | The first two are applied to each license file request. The third caps
     | the whole fan-out, which runs inside the create request and would
     | otherwise be able to hold a worker for links x branches x timeout.
     |

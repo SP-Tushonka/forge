@@ -49,7 +49,7 @@ it('asks which issue a duplicate duplicates', function (): void {
         ->assertHasErrors('duplicateOfId');
 });
 
-it('saves a normalised fixed version and rejects nonsense', function (): void {
+it('saves a normalized fixed version and rejects nonsense', function (): void {
     Livewire::actingAs($this->owner)
         ->test('mod-issue.manage-panel', ['issueId' => $this->issue->id])
         ->set('fixedVersion', 'v2.0.0')

@@ -288,7 +288,7 @@ final class AddonPolicy
     }
 
     /**
-     * Every member sees the action menu. Each item in it is authorised on its own.
+     * Every member sees the action menu. Each item in it is authorized on its own.
      */
     public function viewActions(User $user, Addon $addon): bool
     {

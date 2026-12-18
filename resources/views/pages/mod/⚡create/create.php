@@ -216,7 +216,7 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Whether the selected license requires the modder to ship their own licence text
+     * Whether the selected license requires the modder to ship their own license text
      */
     #[Computed]
     public function customLicenseSelected(): bool

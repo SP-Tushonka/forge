@@ -102,7 +102,7 @@ trait HandlesReactions
     }
 
     /**
-     * Map the short key the blade sends onto a model class. Anything unrecognised resolves to null, so a crafted
+     * Map the short key the blade sends onto a model class. Anything unrecognized resolves to null, so a crafted
      * payload cannot reach an arbitrary model.
      *
      * @return class-string<Model>|null
@@ -119,7 +119,7 @@ trait HandlesReactions
     }
 
     /**
-     * The surface a reaction is being left on. Only the three interactive surfaces can be reached here; the summarised
+     * The surface a reaction is being left on. Only the three interactive surfaces can be reached here; the summarized
      * figure on mod cards is read-only and has no toggle endpoint at all. Issues share the comment surface.
      */
     private function resolveReactableSurface(string $key): EmojiSurface

@@ -43,7 +43,7 @@ function runLicenseAudit(): void
 }
 
 describe('failing mods', function (): void {
-    it('unpublishes and notifies the owner when the licence file is gone', function (): void {
+    it('unpublishes and notifies the owner when the license file is gone', function (): void {
         Notification::fake();
         Http::fake(['raw.githubusercontent.com/*' => Http::response('', 404)]);
 
@@ -92,7 +92,7 @@ describe('failing mods', function (): void {
         expect($mod->fresh()->license_unpublished_at?->toDateTimeString())->toBe(now()->toDateTimeString());
     });
 
-    it('unpublishes when the licence file is blank', function (): void {
+    it('unpublishes when the license file is blank', function (): void {
         Notification::fake();
         Http::fake(['raw.githubusercontent.com/*' => fn (): PromiseInterface => Http::response("  \n\t ", 200)]);
 
@@ -233,7 +233,7 @@ describe('repositories that could not be checked', function (): void {
 });
 
 describe('passing mods', function (): void {
-    it('leaves a mod published and unnotified when the licence file is still there', function (): void {
+    it('leaves a mod published and unnotified when the license file is still there', function (): void {
         Notification::fake();
         Http::fake(['raw.githubusercontent.com/*' => Http::response('MIT License', 200)]);
 

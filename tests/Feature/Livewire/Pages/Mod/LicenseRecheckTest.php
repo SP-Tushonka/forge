@@ -104,7 +104,7 @@ describe('the warning', function (): void {
 });
 
 describe('pressing the button', function (): void {
-    it('republishes when the licence file is there', function (): void {
+    it('republishes when the license file is there', function (): void {
         // A closure per request: the service reads the streamed body, and a shared response would be spent after one.
         Http::fake(['raw.githubusercontent.com/*' => fn (): PromiseInterface => Http::response('MIT License', 200)]);
         $mod = flaggedMod();

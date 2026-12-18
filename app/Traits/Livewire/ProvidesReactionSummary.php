@@ -18,7 +18,7 @@ use Livewire\Attributes\Locked;
 /**
  * Read-only reaction data for a Livewire component.
  *
- * Deliberately separate from HandlesReactions: listing surfaces show a summarised figure but must not accept a
+ * Deliberately separate from HandlesReactions: listing surfaces show a summarized figure but must not accept a
  * reaction, so they take this trait and never gain a toggleReaction() endpoint at all. Only the surfaces where
  * reacting is allowed pull in HandlesReactions, which builds on this.
  *
@@ -65,7 +65,7 @@ trait ProvidesReactionSummary
      * Where this component's reactions appear. Mod surfaces are the majority and inherit this; the comment thread
      * overrides it.
      *
-     * The summarised figure on mod cards deliberately shares the mod reaction permission rather than having one of
+     * The summarized figure on mod cards deliberately shares the mod reaction permission rather than having one of
      * its own: the card total is a rollup of those reactions, so an emoji kept off mod reactions should not go on
      * contributing to the number shown for them.
      */

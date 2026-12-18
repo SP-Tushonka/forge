@@ -68,7 +68,7 @@ return [
     | CPU Sampling
     |--------------------------------------------------------------------------
     |
-    | CPU utilisation is a delta between two /proc/stat reads. The previous read
+    | CPU utilization is a delta between two /proc/stat reads. The previous read
     | is cached and compared against on the next poll rather than sleeping mid
     | request. A sample older than this is discarded: the resulting figure would
     | be an average over a window far wider than "now".

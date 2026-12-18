@@ -646,7 +646,7 @@ describe('EmojiTool custom upload processing', function (): void {
         expect(Emoji::query()->count())->toBe(5);
     });
 
-    it('stores normalised artwork and adds it to the whitelist', function (): void {
+    it('stores normalized artwork and adds it to the whitelist', function (): void {
         Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
             ->set('uploadShortcode', 'PartyBlob')
@@ -675,7 +675,7 @@ describe('EmojiTool custom upload processing', function (): void {
             ->set('upload', $upload())
             ->call('addCustomEmoji');
 
-        // Identity is the hash of the normalised bytes, not the shortcode - the same rule the Twemoji catalogue
+        // Identity is the hash of the normalized bytes, not the shortcode - the same rule the Twemoji catalogue
         // follows through codepoints.
         Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
@@ -719,7 +719,7 @@ describe('EmojiTool surface restrictions', function (): void {
         expect($fire->refresh()->allow_mod_description)->toBeTrue();
     });
 
-    it('ignores a surface it does not recognise', function (): void {
+    it('ignores a surface it does not recognize', function (): void {
         $fire = Emoji::query()->where('shortcode', 'fire')->sole();
 
         Livewire::actingAs($this->staff)

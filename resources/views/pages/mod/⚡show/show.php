@@ -371,7 +371,7 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Reacting to the mod itself. Distinct from the summarised figure on mod cards, which staff restrict separately.
+     * Reacting to the mod itself. Distinct from the summarized figure on mod cards, which staff restrict separately.
      */
     protected function reactionSurface(): EmojiSurface
     {

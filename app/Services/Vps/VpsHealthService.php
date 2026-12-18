@@ -89,7 +89,7 @@ final class VpsHealthService
     }
 
     /**
-     * CPU utilisation since the previous poll, or null when no usable earlier sample exists.
+     * CPU utilization since the previous poll, or null when no usable earlier sample exists.
      */
     public function cpuUsagePct(): ?float
     {
@@ -854,7 +854,7 @@ final class VpsHealthService
     }
 
     /**
-     * A published state field, collapsed to the vocabulary the snapshot uses. Anything unrecognised is "unknown", so a
+     * A published state field, collapsed to the vocabulary the snapshot uses. Anything unrecognized is "unknown", so a
      * malformed document cannot read as healthy. "collecting" is a trend that has not accumulated enough history yet,
      * which is distinct from one the host failed to measure.
      */

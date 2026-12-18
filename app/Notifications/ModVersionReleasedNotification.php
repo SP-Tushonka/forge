@@ -143,8 +143,8 @@ final class ModVersionReleasedNotification extends Notification implements Prese
             'version' => $this->version,
             'spt_version' => $this->sptVersion,
             // A payload queued before builds existed unserializes with these two uninitialised.
-            'spt_versions' => $this->isInitialised('sptVersions') ? $this->sptVersions : [],
-            'is_build' => $this->isInitialised('isBuild') && $this->isBuild,
+            'spt_versions' => $this->isInitialized('sptVersions') ? $this->sptVersions : [],
+            'is_build' => $this->isInitialized('isBuild') && $this->isBuild,
         ];
     }
 
@@ -156,7 +156,7 @@ final class ModVersionReleasedNotification extends Notification implements Prese
         return $this->release();
     }
 
-    private function isInitialised(string $property): bool
+    private function isInitialized(string $property): bool
     {
         return new ReflectionProperty($this, $property)->isInitialized($this);
     }

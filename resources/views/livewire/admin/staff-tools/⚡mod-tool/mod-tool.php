@@ -197,7 +197,7 @@ new class extends Component
             $this->modMessages(),
         );
 
-        // Custom-licence reverification is deliberately skipped. It proves the *acting* user
+        // Custom-license reverification is deliberately skipped. It proves the *acting* user
         // controls the linked repository, which is meaningless when staff edit someone else's mod.
         $this->applyModFields($mod, $staff->timezone ?? 'UTC');
 

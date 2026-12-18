@@ -357,7 +357,7 @@ new class extends Component
      * processor's availability is confirmed before validation, because ProcessableAnimation instantiates Imagick and
      * would otherwise fail with a class-not-found error rather than an explanation.
      *
-     * Nothing is stored until the image has been normalised, so a file that cannot be processed leaves behind
+     * Nothing is stored until the image has been normalized, so a file that cannot be processed leaves behind
      * neither a row nor an orphaned object.
      */
     public function addCustomEmoji(): void

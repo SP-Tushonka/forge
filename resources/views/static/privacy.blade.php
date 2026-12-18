@@ -406,7 +406,7 @@
     <ul>
         <li>Your sign-in session, and a "remember me" cookie if you choose to stay signed in</li>
         <li>A security token that protects forms</li>
-        <li>A random device identifier, set only once you sign in, that lets us recognise your browser for the
+        <li>A random device identifier, set only once you sign in, that lets us recognize your browser for the
             sign-in alerts and device list described in section 2.2, and spot accounts created to get around a ban. It
             lasts up to 400 days and stays after you sign out</li>
         <li>Short-lived security cookies set by Cloudflare to tell people apart from bots</li>

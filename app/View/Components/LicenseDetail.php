@@ -13,7 +13,7 @@ use Illuminate\View\View;
 final class LicenseDetail extends Component
 {
     /**
-     * The licence text
+     * The license text
      *
      * @var list<array{label: string, url: string}>
      */
@@ -38,7 +38,7 @@ final class LicenseDetail extends Component
     }
 
     /**
-     * A custom licence is proven by a licence file in every listed repository
+     * A custom license is proven by a license file in every listed repository
      *
      * @param  iterable<int, SourceCodeLink>  $sourceCodeLinks
      * @return list<array{label: string, url: string}>

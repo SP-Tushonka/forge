@@ -109,7 +109,7 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
      * Recompute hidden_by_deletion for a whole thread: the top comment and every row whose root_id is $rootId.
      *
      * A comment is hidden when its parent is deleted or hidden itself. Writes go through the query builder so no
-     * model events fire and updated_at stays untouched. Locking the top comment first serialises concurrent recomputes
+     * model events fire and updated_at stays untouched. Locking the top comment first serializes concurrent recomputes
      * of one thread, so none writes flags from a read made before another's delete or restore committed.
      */
     public static function refreshThreadVisibility(int $rootId): void

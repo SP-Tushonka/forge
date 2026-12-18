@@ -45,7 +45,7 @@ final class DownloadStatsCollector
             array_values($rows->reject(fn (object $row): bool => is_numeric($row->spt_line))->pluck('mod_version_id')->unique()->all()),
         );
 
-        // Blank and lowercase codes normalise onto the same key as their clean forms, so rows are merged here. pgsql pads a
+        // Blank and lowercase codes normalize onto the same key as their clean forms, so rows are merged here. pgsql pads a
         // blank char(2) to two spaces, hence the trim.
         $counts = [];
 
