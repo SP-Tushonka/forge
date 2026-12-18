@@ -27,15 +27,11 @@ beforeEach(function (): void {
 });
 
 it('writes all three tables from one set of download rows', function (): void {
-    expect($this->writer->writeDownloads($this->day, $this->rows))->toBeTrue();
-
-    expect(ModDailyStat::query()->sole()->only(['mod_id', 'downloads', 'views']))
-        ->toBe(['mod_id' => $this->modId, 'downloads' => 5, 'views' => 0])
+    expect($this->writer->writeDownloads($this->day, $this->rows))->toBeTrue()
+        ->and(ModDailyStat::query()->sole()->only(['mod_id', 'downloads', 'views']))->toBe(['mod_id' => $this->modId, 'downloads' => 5, 'views' => 0])
         ->and(ModVersionDailyDownload::query()->sole()->downloads)->toBe(5)
-        ->and(ModCountryDailyDownload::query()->orderBy('country_code')->pluck('downloads', 'country_code')->all())
-        ->toBe(['DE' => 3, 'US' => 2])
-        ->and(ModSptLineDailyDownload::query()->orderBy('spt_line')->pluck('downloads', 'spt_line')->all())
-        ->toBe([3 => 2, 4 => 3]);
+        ->and(ModCountryDailyDownload::query()->orderBy('country_code')->pluck('downloads', 'country_code')->all())->toBe(['DE' => 3, 'US' => 2])
+        ->and(ModSptLineDailyDownload::query()->orderBy('spt_line')->pluck('downloads', 'spt_line')->all())->toBe([3 => 2, 4 => 3]);
 });
 
 it('writes nothing when the counts have not changed', function (): void {
@@ -63,9 +59,8 @@ it('removes rows the source no longer reports and keeps the other column', funct
     $this->writer->writeDownloads($this->day, $this->rows);
     $this->writer->writeViews($this->day, [$this->modId => 40]);
 
-    expect($this->writer->writeDownloads($this->day, []))->toBeTrue();
-
-    expect(ModVersionDailyDownload::query()->count())->toBe(0)
+    expect($this->writer->writeDownloads($this->day, []))->toBeTrue()
+        ->and(ModVersionDailyDownload::query()->count())->toBe(0)
         ->and(ModCountryDailyDownload::query()->count())->toBe(0)
         ->and(ModDailyStat::query()->sole()->only(['downloads', 'views']))->toBe(['downloads' => 0, 'views' => 40]);
 });
@@ -104,11 +99,8 @@ it('writes and prunes SPT line daily rows, removing stale ones', function (): vo
 
     $this->rows[0]['spt_line'] = 3;
     $this->rows[0]['downloads'] = 1;
-    expect($this->writer->writeDownloads($this->day, $this->rows))->toBeTrue();
-
-    expect(ModSptLineDailyDownload::query()->sole()->only(['mod_id', 'spt_line', 'downloads']))
-        ->toBe(['mod_id' => $this->modId, 'spt_line' => 3, 'downloads' => 3]);
-
-    expect($this->writer->writeDownloads($this->day, []))->toBeTrue()
+    expect($this->writer->writeDownloads($this->day, $this->rows))->toBeTrue()
+        ->and(ModSptLineDailyDownload::query()->sole()->only(['mod_id', 'spt_line', 'downloads']))->toBe(['mod_id' => $this->modId, 'spt_line' => 3, 'downloads' => 3])
+        ->and($this->writer->writeDownloads($this->day, []))->toBeTrue()
         ->and(ModSptLineDailyDownload::query()->count())->toBe(0);
 });

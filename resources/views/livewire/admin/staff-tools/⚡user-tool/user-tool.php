@@ -185,8 +185,8 @@ new class extends Component
                 'editProfile' => resolve(EditUserProfile::class)->execute($staff, $target, $this->profileName, $this->profileAbout, $this->reason, $this->userMessage),
                 default => throw StaffActionException::because('Unknown action.'),
             };
-        } catch (StaffActionException $exception) {
-            $this->addError('action', $exception->getMessage());
+        } catch (StaffActionException $staffActionException) {
+            $this->addError('action', $staffActionException->getMessage());
 
             return;
         }

@@ -39,7 +39,7 @@ new class extends Component
     {
         return $this->openChats()
             ->with(['user1', 'user2', 'lastMessage.author'])
-            ->orderByDesc('last_message_at')
+            ->latest('last_message_at')
             ->orderByDesc('id')
             ->limit(5)
             ->get();

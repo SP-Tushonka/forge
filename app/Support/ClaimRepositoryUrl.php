@@ -113,7 +113,7 @@ final class ClaimRepositoryUrl
         $host = mb_strtolower(mb_rtrim($parts['host'] ?? '', '.'));
         $method = self::methodForHost($host);
 
-        if ($method === null) {
+        if (! $method instanceof ClaimVerificationMethod) {
             return null;
         }
 
@@ -157,9 +157,7 @@ final class ClaimRepositoryUrl
      */
     private static function isSafeSegment(string $segment): bool
     {
-        return $segment !== ''
-            && $segment !== '.'
-            && $segment !== '..'
+        return ! in_array($segment, ['', '.', '..'], true)
             && preg_match('/^[A-Za-z0-9._-]+$/', $segment) === 1;
     }
 

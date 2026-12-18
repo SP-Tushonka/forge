@@ -20,9 +20,9 @@ use Illuminate\Support\Facades\Notification;
  * Unlinking alone is insufficient, because the OAuth callback re-attaches on a
  * matching email; detaching the email alone leaves the OAuth path open.
  */
-final class LockAccount
+final readonly class LockAccount
 {
-    public function __construct(private readonly DetachUserEmail $detach) {}
+    public function __construct(private DetachUserEmail $detach) {}
 
     public function execute(User $staff, User $target, bool $recoverable, string $reason): void
     {

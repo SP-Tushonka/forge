@@ -63,9 +63,8 @@ it('aborts the whole save when one cell is denied', function (): void {
     expect(fn () => resolve(UpdateCollaboratorPermissions::class)->execute($this->mod, $this->ricky, [
         memberPermissionCell($this->miraRow, CollaboratorPermission::PinComments, true),
         memberPermissionCell($this->miraRow, CollaboratorPermission::ViewStats, true),
-    ]))->toThrow(AuthorizationException::class);
-
-    expect($this->miraRow->fresh()->permissions())->toBe([])
+    ]))->toThrow(AuthorizationException::class)
+        ->and($this->miraRow->fresh()->permissions())->toBeEmpty()
         ->and(TrackingEvent::query()->where('event_name', TrackingEventType::COLLABORATOR_PERMISSIONS->value)->exists())->toBeFalse();
 
     Notification::assertNothingSent();

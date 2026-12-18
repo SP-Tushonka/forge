@@ -67,7 +67,7 @@ final class DiscordPanelService
 
     public function access(?User $user, Mod $mod): DiscordPanelAccess
     {
-        if (! $this->enabled() || $this->servableThread($mod) === null) {
+        if (! $this->enabled() || ! $this->servableThread($mod) instanceof DiscordThread) {
             return DiscordPanelAccess::Hidden;
         }
 

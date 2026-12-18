@@ -180,6 +180,7 @@ describe('delete', function (): void {
         $author = User::factory()->create();
         $addon = Addon::factory()->create();
         $addon->addCollaborator($author, CollaboratorPermission::applicableTo($addon));
+
         $version = AddonVersion::factory()->for($addon)->create();
 
         expect($this->policy->delete($author, $version))->toBeFalse();

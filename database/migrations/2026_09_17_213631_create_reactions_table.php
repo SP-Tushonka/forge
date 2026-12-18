@@ -51,9 +51,7 @@ return new class extends Migration
 
         $heartId = DB::table('emojis')->where('shortcode', 'heart')->value('id');
 
-        if ($heartId === null) {
-            throw new RuntimeException('The heart emoji is missing; the emojis migration must run first.');
-        }
+        throw_if($heartId === null, RuntimeException::class, 'The heart emoji is missing; the emojis migration must run first.');
 
         DB::table('comment_reactions')
             ->orderBy('id')

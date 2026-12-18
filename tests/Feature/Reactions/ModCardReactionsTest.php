@@ -8,6 +8,7 @@ use App\Models\ModVersion;
 use App\Models\Reaction;
 use App\Models\SptVersion;
 use App\Models\User;
+use App\Services\ReactionSummaryService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -65,6 +66,7 @@ describe('mod card reactions', function (): void {
         foreach (User::factory()->count(3)->create() as $reactor) {
             $mod->reactions()->create(['user_id' => $reactor->id, 'emoji_id' => $fire->id]);
         }
+
         $mod->reactions()->create([
             'user_id' => User::factory()->create()->id,
             'emoji_id' => $this->heart->id,
@@ -179,10 +181,11 @@ describe('mod card reaction restrictions', function (): void {
         foreach (User::factory()->count(3)->create() as $reactor) {
             $mod->reactions()->create(['user_id' => $reactor->id, 'emoji_id' => $fire->id]);
         }
+
         $mod->reactions()->create(['user_id' => User::factory()->create()->id, 'emoji_id' => $this->heart->id]);
 
         Emoji::query()->whereKey($fire->id)->update(['allow_mod_reactions' => false]);
-        resolve(App\Services\ReactionSummaryService::class)->forgetWhitelist();
+        resolve(ReactionSummaryService::class)->forgetWhitelist();
 
         $html = (string) $this->get('/mods')->assertOk()->getContent();
 
@@ -208,7 +211,7 @@ describe('mod card reaction restrictions', function (): void {
         }
 
         Emoji::query()->whereKey($this->heart->id)->update(['allow_mod_reactions' => false]);
-        resolve(App\Services\ReactionSummaryService::class)->forgetWhitelist();
+        resolve(ReactionSummaryService::class)->forgetWhitelist();
 
         $this->get('/mods')
             ->assertOk()
@@ -225,7 +228,7 @@ describe('mod card reaction restrictions', function (): void {
         $this->get('/mods')->assertOk()->assertSee('reaction-summary-'.$mod->id, false);
 
         Emoji::query()->whereKey($this->heart->id)->update(['allow_mod_reactions' => false]);
-        resolve(App\Services\ReactionSummaryService::class)->forgetWhitelist();
+        resolve(ReactionSummaryService::class)->forgetWhitelist();
 
         $this->get($mod->detail_url)->assertOk()->assertDontSee('reaction-chip-'.$mod->id.'-heart', false);
         $this->get('/mods')->assertOk()->assertDontSee('reaction-summary-'.$mod->id, false);
@@ -236,7 +239,7 @@ describe('mod card reaction restrictions', function (): void {
         $mod->reactions()->create(['user_id' => User::factory()->create()->id, 'emoji_id' => $this->heart->id]);
 
         Emoji::query()->whereKey($this->heart->id)->update(['allow_mod_description' => false]);
-        resolve(App\Services\ReactionSummaryService::class)->forgetWhitelist();
+        resolve(ReactionSummaryService::class)->forgetWhitelist();
 
         // Description text and reacting are separate surfaces, so restricting one must not touch the other.
         $this->get($mod->detail_url)

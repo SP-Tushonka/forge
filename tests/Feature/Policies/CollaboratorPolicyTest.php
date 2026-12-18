@@ -67,7 +67,7 @@ it('locks a pending invitee out of their own pending column', function (): void 
     expect(teamCan($this->invitee, 'changePermission', $this->invitation, P::PinComments, true))->toBeFalse();
 });
 
-it('lets a manager change another manager\'s non-manage boxes', function (): void {
+it("lets a manager change another manager's non-manage boxes", function (): void {
     $other = User::factory()->create();
     $otherRow = Collaborator::factory()->for($this->mod, 'authorable')->for($other, 'user')
         ->withPermissions([P::ManageCollaborators, P::PinComments])->create();

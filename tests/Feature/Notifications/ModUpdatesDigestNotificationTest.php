@@ -25,19 +25,19 @@ describe('Channel Selection', function (): void {
     it('sends via mail when verified and the mod update preference is enabled', function (): void {
         $user = User::factory()->create(['email_mod_update_notifications_enabled' => true]);
 
-        expect((new ModUpdatesDigestNotification([digestRelease()]))->via($user))->toBe(['mail']);
+        expect(new ModUpdatesDigestNotification([digestRelease()])->via($user))->toBe(['mail']);
     });
 
     it('omits mail when the mod update preference is disabled', function (): void {
         $user = User::factory()->create(['email_mod_update_notifications_enabled' => false]);
 
-        expect((new ModUpdatesDigestNotification([digestRelease()]))->via($user))->toBe([]);
+        expect(new ModUpdatesDigestNotification([digestRelease()])->via($user))->toBeEmpty();
     });
 
     it('omits mail when the email is not verified', function (): void {
         $user = User::factory()->unverified()->create(['email_mod_update_notifications_enabled' => true]);
 
-        expect((new ModUpdatesDigestNotification([digestRelease()]))->via($user))->toBe([]);
+        expect(new ModUpdatesDigestNotification([digestRelease()])->via($user))->toBeEmpty();
     });
 });
 
@@ -45,7 +45,7 @@ describe('Single Release Mail', function (): void {
     it('reads like a single mod release email, with a signed unsubscribe link for that mod', function (): void {
         $user = User::factory()->create();
 
-        $message = (new ModUpdatesDigestNotification([digestRelease()]))->toMail($user);
+        $message = new ModUpdatesDigestNotification([digestRelease()])->toMail($user);
 
         expect($message->subject)->toBe('SAIN v4.1.0 is out')
             ->and(implode(' ', $message->introLines))->toContain('**SAIN** has released version **4.1.0**, compatible with SPT 3.11.4.')
@@ -59,17 +59,17 @@ describe('Single Release Mail', function (): void {
     });
 
     it('names every build of a version with several', function (): void {
-        $message = (new ModUpdatesDigestNotification([digestRelease([
+        $message = new ModUpdatesDigestNotification([digestRelease([
             'spt_version' => 'SPT 4.1.2',
             'spt_versions' => ['SPT 4.1.2', 'SPT 4.0.13'],
             'is_build' => false,
-        ])]))->toMail(User::factory()->create());
+        ])])->toMail(User::factory()->create());
 
         expect($message->introLines)->toContain('**SAIN** has released version **4.1.0**, compatible with SPT 4.1.2, SPT 4.0.13.');
     });
 
     it('announces a late build as now available for its SPT version', function (): void {
-        $message = (new ModUpdatesDigestNotification([digestRelease(['spt_versions' => [], 'is_build' => true])]))
+        $message = new ModUpdatesDigestNotification([digestRelease(['spt_versions' => [], 'is_build' => true])])
             ->toMail(User::factory()->create());
 
         expect($message->subject)->toBe('SAIN v4.1.0 is now available for SPT 3.11.4')
@@ -86,7 +86,7 @@ describe('Multi Release Mail', function (): void {
             digestRelease(['mod_id' => 3, 'mod_name' => 'Realism', 'mod_url' => 'https://forge.test/mod/3/realism', 'version' => '1.0.0', 'spt_version' => 'SPT 3.11.4', 'is_build' => true]),
         ];
 
-        $message = (new ModUpdatesDigestNotification($releases))->toMail($user);
+        $message = new ModUpdatesDigestNotification($releases)->toMail($user);
 
         expect($message->subject)->toBe('3 mods you subscribed to have new versions')
             ->and($message->actionUrl)->toBe(route('notifications'));
@@ -97,9 +97,8 @@ describe('Multi Release Mail', function (): void {
             ->toContain('[Fika v2.0.0](https://forge.test/mod/2/fika)')
             ->toContain('[Realism v1.0.0](https://forge.test/mod/3/realism), now available for SPT 3.11.4')
             ->toContain(route('mod.unsubscribe', ['user' => $user->id, 'modId' => 1], absolute: false))
-            ->toContain(route('mod.unsubscribe', ['user' => $user->id, 'modId' => 2], absolute: false));
-
-        expect(implode(' ', $message->footerLines))->toContain(route('profile.show'));
+            ->toContain(route('mod.unsubscribe', ['user' => $user->id, 'modId' => 2], absolute: false))
+            ->and(implode(' ', $message->footerLines))->toContain(route('profile.show'));
     });
 
     it('escapes a mod name that attempts to inject markdown into the line', function (): void {
@@ -109,7 +108,7 @@ describe('Multi Release Mail', function (): void {
             digestRelease(['mod_id' => 2, 'mod_name' => '[x](https://evil.test)']),
         ];
 
-        $intro = implode(' ', (new ModUpdatesDigestNotification($releases))->toMail($user)->introLines);
+        $intro = implode(' ', new ModUpdatesDigestNotification($releases)->toMail($user)->introLines);
 
         expect($intro)
             ->not->toContain('](https://evil.test)')

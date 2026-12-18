@@ -46,7 +46,7 @@ final readonly class AccountRecoveryService
      */
     public function requestRecovery(#[SensitiveParameter] string $email): RecoveryAttempt
     {
-        $key = 'account-recovery:'.hash('sha256', self::normalise($email));
+        $key = 'account-recovery:'.hash('sha256', $this->normalise($email));
 
         if (RateLimiter::tooManyAttempts($key, config()->integer('recovery.max_attempts', 5))) {
             return new RecoveryAttempt(AccountRecoveryOutcome::RateLimited, RateLimiter::availableIn($key));
@@ -66,14 +66,14 @@ final readonly class AccountRecoveryService
 
         AccountRecovery::query()->create([
             'user_id' => $user->id,
-            'email' => self::normalise($email),
+            'email' => $this->normalise($email),
             'token' => hash('sha256', $token),
             'expires_at' => now()->addMinutes(config()->integer('recovery.expiry_minutes', 60)),
         ]);
 
         // The accounts stored address is the anonymized placeholder, which does not resolve, so the notification is
         // routed to the address the claimant just supplied rather than through the user model
-        Notification::route('mail', self::normalise($email))
+        Notification::route('mail', $this->normalise($email))
             ->notify(new AccountRecoveryNotification($token));
 
         return new RecoveryAttempt(AccountRecoveryOutcome::LinkSent);
@@ -126,7 +126,7 @@ final readonly class AccountRecoveryService
      */
     public function applyRecovery(User $user, #[SensitiveParameter] string $email, #[SensitiveParameter] ?string $password = null): void
     {
-        $email = self::normalise($email);
+        $email = $this->normalise($email);
 
         throw_if(
             User::query()->where('email', $email)->whereKeyNot($user->getKey())->exists(),
@@ -172,7 +172,7 @@ final readonly class AccountRecoveryService
     /**
      * Apply the same normalisation the tombstones were derived under
      */
-    private static function normalise(#[SensitiveParameter] string $email): string
+    private function normalise(#[SensitiveParameter] string $email): string
     {
         return mb_strtolower(mb_trim($email));
     }

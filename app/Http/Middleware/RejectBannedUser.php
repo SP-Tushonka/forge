@@ -15,9 +15,7 @@ final class RejectBannedUser
     {
         $user = $request->user();
 
-        if ($user !== null && $user->isBanned()) {
-            throw new AccountBannedException($user);
-        }
+        throw_if($user !== null && $user->isBanned(), AccountBannedException::class, $user);
 
         return $next($request);
     }

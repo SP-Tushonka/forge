@@ -73,6 +73,7 @@ describe('mod page', function () use ($notice): void {
     it('stops ignoring the mod and reloads, which shows the next reason', function () use ($notice): void {
         $this->viewer->ignoreUser($this->author);
         $this->viewer->ignoreMod($this->mod);
+
         $page = fn () => Livewire::actingAs($this->viewer)
             ->test('pages::mod.show', ['modId' => $this->mod->id, 'slug' => $this->mod->slug]);
 

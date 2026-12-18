@@ -303,7 +303,7 @@ new #[On('comment-ban-updated')] class extends Component
 
         $change = VersionChange::between($version, $this->latestCommentableVersion);
 
-        return $change === null ? VersionTagColor::Green : $this->commentable->getCommentVersionTagColor($change);
+        return $change instanceof VersionChange ? $this->commentable->getCommentVersionTagColor($change) : VersionTagColor::Green;
     }
 
     /**

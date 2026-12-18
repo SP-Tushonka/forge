@@ -284,7 +284,7 @@ new class extends Component
     #[On('updateAuthorIds')]
     public function updateAuthorIds(array $ids): void
     {
-        $id = array_values($ids)[0] ?? null;
+        $id = array_first($ids);
 
         $this->inviteeId = $id === null ? null : (int) $id;
     }

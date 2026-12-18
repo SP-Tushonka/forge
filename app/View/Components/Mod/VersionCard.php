@@ -74,7 +74,11 @@ final class VersionCard extends Component
      */
     public function showBuildsTable(): bool
     {
-        return Gate::check('update', $this->version) || $this->builds()->count() > 1;
+        if (Gate::check('update', $this->version)) {
+            return true;
+        }
+
+        return $this->builds()->count() > 1;
     }
 
     /**

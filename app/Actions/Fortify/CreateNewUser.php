@@ -16,13 +16,13 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
-final class CreateNewUser implements CreatesNewUsers
+final readonly class CreateNewUser implements CreatesNewUsers
 {
     use GuardsArchivedAccounts;
     use PasswordValidationRules;
 
     public function __construct(
-        private readonly AccountRecoveryService $accountRecovery = new AccountRecoveryService,
+        private AccountRecoveryService $accountRecovery = new AccountRecoveryService,
     ) {}
 
     /**

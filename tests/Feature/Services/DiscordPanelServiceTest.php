@@ -192,6 +192,7 @@ describe('canSubscribe', function (): void {
     it('allows a thread approved on two mods when the user can view one', function (): void {
         $hidden = panelMod();
         $hidden->update(['disabled' => true]);
+
         $threadId = $hidden->approvedDiscordThread->discord_thread_id;
         ModDiscordThread::factory()->approved()->create(['mod_id' => visibleMod()->id, 'discord_thread_id' => $threadId]);
 

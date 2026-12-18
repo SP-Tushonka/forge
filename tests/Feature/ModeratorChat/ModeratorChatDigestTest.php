@@ -24,7 +24,7 @@ it('Moderator chat emails follow the moderation email setting', function (): voi
         'email_chat_notifications_enabled' => true,
         'email_moderation_notifications_enabled' => false,
     ]);
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
 
     foreach ([$subscribed, $optedOut] as $user) {
         new ProcessChatMessageNotification($service->postStaffReply($service->openChatFor($user), $staff, 'About your mod.'))->handle();
@@ -37,7 +37,7 @@ it('Moderator chat emails follow the moderation email setting', function (): voi
 it('Moderator chats ignore the per-chat mute', function (): void {
     $staff = User::factory()->moderator()->create();
     $user = User::factory()->create(['email_moderation_notifications_enabled' => true]);
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
     $chat = $service->openChatFor($user);
     $chat->subscriptions()->create(['user_id' => $user->id, 'notifications_enabled' => false]);
 
@@ -49,7 +49,7 @@ it('Moderator chats ignore the per-chat mute', function (): void {
 it('a user reply never emails the hidden user', function (): void {
     $staff = User::factory()->moderator()->create();
     $user = User::factory()->create();
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
     $chat = $service->openChatFor($user);
     $service->postStaffReply($chat, $staff, 'About your mod.');
 

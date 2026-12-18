@@ -26,7 +26,7 @@ final class ChatSubscriptionController extends Controller
         }
 
         if ($conversation->isModeratorChat() && Gate::forUser($user)->allows('moderate', $conversation)) {
-            app(ModeratorChatService::class)->setSubscribed($conversation, $user, false);
+            resolve(ModeratorChatService::class)->setSubscribed($conversation, $user, false);
 
             return to_route('moderator-chat', ['conversationHash' => $conversation->hash_id])
                 ->with('success', 'You will no longer get emails about this Moderator chat.');

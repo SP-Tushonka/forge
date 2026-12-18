@@ -2,18 +2,20 @@
 
 declare(strict_types=1);
 
+use App\Models\Addon;
+use App\Models\Mod;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
     private const array TYPES = [
-        'App\Models\Mod' => [
+        Mod::class => [
             'edit_details', 'manage_versions', 'manage_addons', 'view_stats', 'pin_comments',
             'moderate_comments', 'ban_from_comments', 'triage_issues', 'lock_issues', 'delete_issues', 'moderate_issue_threads',
             'ban_from_issues', 'manage_collaborators',
         ],
-        'App\Models\Addon' => [
+        Addon::class => [
             'edit_details', 'manage_versions', 'pin_comments', 'moderate_comments',
             'ban_from_comments', 'manage_collaborators',
         ],

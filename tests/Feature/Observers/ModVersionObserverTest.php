@@ -59,11 +59,8 @@ describe('legacy columns as a single-build facade', function (): void {
             ->verification_status->toBeNull()
             ->and($version->refresh())
             ->link->toBe('https://example.com/mod-v2.7z')
-            ->verification_status->toBeNull();
-
-        expect(VerificationResult::query()->sole())
-            ->mod_version_build_id->toBe($build->id)
-            ->trigger->toBe(VerificationTrigger::LinkUpdated);
+            ->verification_status->toBeNull()
+            ->and(VerificationResult::query()->sole())->mod_version_build_id->toBe($build->id)->trigger->toBe(VerificationTrigger::LinkUpdated);
 
         Queue::assertPushed(RunVerificationJob::class, 1);
     });

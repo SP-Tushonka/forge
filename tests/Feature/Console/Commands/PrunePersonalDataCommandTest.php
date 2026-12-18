@@ -108,9 +108,9 @@ describe('comments', function (): void {
         $this->artisan('data:prune-personal')->assertSuccessful();
 
         $old->refresh();
-        expect($old->user_ip)->toBe('')
-            ->and($old->user_agent)->toBe('')
-            ->and($old->referrer)->toBe('')
+        expect($old->user_ip)->toBeEmpty()
+            ->and($old->user_agent)->toBeEmpty()
+            ->and($old->referrer)->toBeEmpty()
             ->and($old->updated_at->equalTo($updatedAt))->toBeTrue()
             ->and(CommentVersion::query()->where('comment_id', $old->id)->count())->toBe($versions)
             ->and($recent->fresh()->user_ip)->toBe('203.0.113.8');
@@ -254,6 +254,7 @@ describe('deleted accounts', function (): void {
                 'data' => [],
             ]);
         }
+
         $deletedRun = AltInvestigationRun::factory()->create(['user_id' => $deleted->id]);
         $remainingRun = AltInvestigationRun::factory()->create(['user_id' => $remaining->id]);
         $deleted->delete();

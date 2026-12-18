@@ -246,7 +246,7 @@ final readonly class ModStatsService
             ->get(['mod_id', 'date', 'downloads', 'views']);
 
         foreach ($rows as $row) {
-            $totals[$row->mod_id][mb_substr($row->date, 0, 10)] = ['downloads' => $row->downloads, 'views' => $row->views];
+            $totals[$row->mod_id][mb_substr((string) $row->date, 0, 10)] = ['downloads' => $row->downloads, 'views' => $row->views];
         }
 
         return $totals;
@@ -370,7 +370,7 @@ final readonly class ModStatsService
             ->where('disabled', false)
             ->whereBetween('published_at', [$range->start(), $range->end()->endOfDay()])
             ->where('published_at', '<=', now())
-            ->orderBy('published_at')
+            ->oldest('published_at')
             ->get(['version', 'published_at']);
 
         foreach ($versions as $version) {

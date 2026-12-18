@@ -66,8 +66,8 @@ final class UpdateCollaboratorPermissions
                 CollaboratorMembershipChange::PermissionsChanged,
                 $subject->name,
                 $subject->detail_url,
-                self::labels($granted),
-                self::labels($revoked),
+                $this->labels($granted),
+                $this->labels($revoked),
                 $moderation?->reason,
             ));
         }
@@ -77,7 +77,7 @@ final class UpdateCollaboratorPermissions
      * @param  list<CollaboratorPermission>  $permissions
      * @return list<string>
      */
-    private static function labels(array $permissions): array
+    private function labels(array $permissions): array
     {
         return array_map(fn (CollaboratorPermission $permission): string => $permission->label(), $permissions);
     }

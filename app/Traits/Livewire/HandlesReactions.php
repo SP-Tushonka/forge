@@ -43,9 +43,7 @@ trait HandlesReactions
 
         $class = $this->resolveReactableClass($reactableType);
 
-        if ($class === null) {
-            abort(404);
-        }
+        abort_if($class === null, 404);
 
         // Filtered by surface, not merely by the whitelist: the picker already hides an emoji staff restricted here,
         // and checking the same list the picker was built from is what stops a crafted payload using one anyway.

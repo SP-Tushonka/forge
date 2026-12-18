@@ -33,8 +33,11 @@ final class SpeculativeRequest
     {
         foreach (self::SPECULATION_HEADERS as $header => $tokens) {
             $value = $request->header($header);
+            if (! is_string($value)) {
+                continue;
+            }
 
-            if (! is_string($value) || $value === '') {
+            if ($value === '') {
                 continue;
             }
 

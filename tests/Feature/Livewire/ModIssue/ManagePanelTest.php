@@ -121,6 +121,7 @@ it('locks and deletes, and lets staff restore', function (): void {
     $panel = Livewire::actingAs($this->owner)->test('mod-issue.manage-panel', ['issueId' => $this->issue->id]);
 
     $panel->call('toggleLock');
+
     expect($this->issue->fresh()?->isLocked())->toBeTrue();
 
     $panel->call('deleteIssue');
@@ -159,6 +160,7 @@ it('lets a member holding only Lock issues lock without triaging', function (): 
         ->assertDontSeeHtml('data-test="issue-delete"');
 
     $panel->call('toggleLock');
+
     expect($this->issue->fresh()?->isLocked())->toBeTrue();
 
     $panel->set('status', ModIssueStatus::InProgress->value)
@@ -185,6 +187,7 @@ it('tells a BanFromIssues-only member when the reporter cannot be banned', funct
     $reporter = User::factory()->create();
     $this->mod->addCollaborator($banner, [CollaboratorPermission::BanFromIssues]);
     $this->mod->addCollaborator($reporter, [CollaboratorPermission::PinComments]);
+
     $issue = ModIssue::factory()->for($this->mod)->for($reporter)->create();
 
     Livewire::actingAs($banner)

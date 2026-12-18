@@ -26,7 +26,7 @@ function staffNavChat(User $user, User $actor): Conversation
         'reason' => 'Internal note',
     ]);
 
-    return app(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.')->sole()->conversation;
+    return resolve(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.')->sole()->conversation;
 }
 
 it('the shield button shows only to staff', function (): void {

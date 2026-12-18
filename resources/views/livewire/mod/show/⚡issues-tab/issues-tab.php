@@ -103,7 +103,7 @@ new #[Lazy] class extends Component
                 $query->whereLike('title', '%'.$search.'%');
             })
             ->when($this->sort === 'updated', function (Builder $query): void {
-                $query->orderByDesc('last_activity_at');
+                $query->latest('last_activity_at');
             })
             ->when($this->sort === 'reactions', function (Builder $query): void {
                 $query->orderByDesc('reactions_count');

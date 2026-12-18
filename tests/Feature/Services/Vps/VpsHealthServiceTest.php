@@ -300,9 +300,9 @@ describe('snapshot', function (): void {
             $error = resolve(VpsHealthService::class)->snapshot()['error'];
 
             expect($error)->toBeString()
-                ->and($error)->not->toContain($this->vpsRoot, "the {$case} error leaks the snapshot path")
-                ->and($error)->not->toContain('.json', "the {$case} error leaks the snapshot filename")
-                ->and($error)->not->toContain('/', "the {$case} error leaks a path fragment");
+                ->and($error)->not->toContain($this->vpsRoot, sprintf('the %s error leaks the snapshot path', $case))
+                ->and($error)->not->toContain('.json', sprintf('the %s error leaks the snapshot filename', $case))
+                ->and($error)->not->toContain('/', sprintf('the %s error leaks a path fragment', $case));
         }
     });
 

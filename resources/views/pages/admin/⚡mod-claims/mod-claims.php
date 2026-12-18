@@ -48,11 +48,10 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
     {
         return ModClaim::query()
             ->with(['user', 'mod.sourceCodeLinks'])
-            ->when(! $this->showAll, fn ($query) => $query
+            ->unless($this->showAll, fn ($query) => $query
                 ->where('status', ModClaimStatus::Pending)
                 ->whereNotNull('escalated_at'))
-            ->orderByDesc('escalated_at')
-            ->orderByDesc('created_at')
+            ->latest('escalated_at')->latest()
             ->paginate(25);
     }
 

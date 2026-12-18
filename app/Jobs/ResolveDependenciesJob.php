@@ -13,21 +13,17 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
+use Illuminate\Queue\Attributes\UniqueFor;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 #[Timeout(120)]
 #[Backoff([1, 5, 10])]
 #[Tries(3)]
+#[UniqueFor(180)]
 final class ResolveDependenciesJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
-
-    /**
-     * Bounded so a worker killed mid run cannot hold the uniqueness lock forever and block every
-     * later dispatch. Must exceed the timeout above.
-     */
-    public int $uniqueFor = 180;
 
     /**
      * Rebuild the resolved dependency pivot for every mod version that needs one.

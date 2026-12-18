@@ -89,8 +89,11 @@ new class extends Component
             }
 
             $codepoints = $this->twemojiCodepoints($glyph);
+            if (in_array($codepoints, $takenCodepoints, true)) {
+                continue;
+            }
 
-            if (in_array($codepoints, $takenCodepoints, true) || ! isset($artwork[$codepoints])) {
+            if (! isset($artwork[$codepoints])) {
                 continue;
             }
 
@@ -487,8 +490,8 @@ new class extends Component
             $index = [];
 
             foreach (scandir(public_path('vendor/twemoji/svg')) ?: [] as $file) {
-                if (str_ends_with((string) $file, '.svg')) {
-                    $index[mb_substr((string) $file, 0, -4)] = true;
+                if (str_ends_with($file, '.svg')) {
+                    $index[mb_substr($file, 0, -4)] = true;
                 }
             }
 
@@ -571,13 +574,13 @@ new class extends Component
             return '';
         }
 
-        $points = array_map(static fn (string $character): int => (int) mb_ord($character), $characters);
+        $points = array_map(mb_ord(...), $characters);
 
         $isKeycap = in_array(0x20E3, $points, true);
 
         $points = array_filter($points, static fn (int $point): bool => $isKeycap || $point !== 0xFE0F);
 
-        return implode('-', array_map(static fn (int $point): string => dechex($point), $points));
+        return implode('-', array_map(dechex(...), $points));
     }
 
     /**

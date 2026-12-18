@@ -87,9 +87,9 @@ new class extends Component
 
         try {
             $service->link($this->user, $pending['identity']);
-        } catch (DiscordLinkRefusedException $exception) {
+        } catch (DiscordLinkRefusedException $discordLinkRefusedException) {
             $service->forgetPending();
-            $this->linkStatus = ['variant' => 'danger', 'message' => $exception->getMessage()];
+            $this->linkStatus = ['variant' => 'danger', 'message' => $discordLinkRefusedException->getMessage()];
 
             return;
         }

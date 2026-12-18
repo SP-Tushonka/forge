@@ -204,7 +204,7 @@ describe('staff discord', function (): void {
         $this->service->closeReport($this->report, ReportStatus::RESOLVED, 'Handled.');
 
         Http::assertSentCount(1);
-        Http::assertSent(fn (Request $request): bool => $request->data()['embeds'][0]['title'] === "Report #{$this->report->id} resolved");
+        Http::assertSent(fn (Request $request): bool => $request->data()['embeds'][0]['title'] === sprintf('Report #%d resolved', $this->report->id));
     });
 
     it('posts nothing when the report was already closed', function (): void {
@@ -225,14 +225,11 @@ describe('staff discord', function (): void {
     });
 
     it('posts nothing when the close rolls back', function (): void {
-        try {
-            DB::transaction(function (): void {
-                $this->service->closeReport($this->report, ReportStatus::DISMISSED, 'Handled.');
+        expect(fn () => DB::transaction(function (): void {
+            $this->service->closeReport($this->report, ReportStatus::DISMISSED, 'Handled.');
 
-                throw new RuntimeException('Outer work failed');
-            });
-        } catch (RuntimeException) {
-        }
+            throw new RuntimeException('Outer work failed');
+        }))->toThrow(RuntimeException::class);
 
         Http::assertNothingSent();
         expect($this->report->notes()->count())->toBe(0);
@@ -253,7 +250,7 @@ describe('staff discord', function (): void {
         );
 
         Http::assertSentCount(2);
-        Http::assertSent(fn (Request $request): bool => $request->data()['embeds'][0]['title'] === "Report #{$report->id} resolved"
+        Http::assertSent(fn (Request $request): bool => $request->data()['embeds'][0]['title'] === sprintf('Report #%d resolved', $report->id)
             && str_contains((string) json_encode($request->data()), 'Deletable List'));
     });
 });

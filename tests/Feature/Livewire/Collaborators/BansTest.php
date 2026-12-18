@@ -115,7 +115,7 @@ it('lets a member holding only Ban from issues see and lift issue bans', functio
     expect($mod->isIssueBanned($banned))->toBeFalse();
 });
 
-it('shows issue ban end dates in the viewer\'s timezone', function (): void {
+it("shows issue ban end dates in the viewer's timezone", function (): void {
     $owner = User::factory()->create(['timezone' => 'Pacific/Auckland']);
     $mod = Mod::factory()->for($owner, 'owner')->create(['issues_enabled' => true]);
     ModIssueBan::factory()->for($mod)->create(['expires_at' => CarbonImmutable::parse('2030-01-10 12:00:00', 'UTC')]);

@@ -8,7 +8,7 @@ use App\Models\Mod;
 
 it('applies 13 boxes to mods and 6 to addons', function (): void {
     expect(CollaboratorPermission::applicableTo(new Mod))->toHaveCount(13)
-        ->and(array_map(fn ($p) => $p->value, CollaboratorPermission::applicableTo(new Addon)))
+        ->and(array_map(fn (CollaboratorPermission $p) => $p->value, CollaboratorPermission::applicableTo(new Addon)))
         ->toBe(['edit_details', 'manage_versions', 'pin_comments', 'moderate_comments', 'ban_from_comments', 'manage_collaborators']);
 });
 
@@ -23,7 +23,7 @@ it('gives every group one icon', function (): void {
         $icons[$permission->group()][] = $permission->groupIcon();
     }
 
-    expect(array_map(fn (array $names) => array_values(array_unique($names)), $icons))->toBe([
+    expect(array_map(fn (array $names): array => array_values(array_unique($names)), $icons))->toBe([
         'Content' => ['document-text'],
         'Comments' => ['chat-bubble-left-ellipsis'],
         'Issues' => ['bug-ant'],

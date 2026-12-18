@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\ClaimAttemptOutcome;
+use App\Enums\ClaimVerificationMethod;
 use App\Enums\ModClaimStatus;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
@@ -86,7 +87,7 @@ new class extends Component
         }
 
         foreach ($mod->sourceCodeLinks as $link) {
-            if (ClaimRepositoryUrl::methodFor($link->url) !== null) {
+            if (ClaimRepositoryUrl::methodFor($link->url) instanceof ClaimVerificationMethod) {
                 return true;
             }
         }

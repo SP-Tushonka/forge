@@ -37,7 +37,7 @@ it('gives every type but a feature request a starting template', function (): vo
     expect(ModIssueType::Bug->template())->toContain('Steps to reproduce')
         ->and(ModIssueType::Compatibility->template())->toContain('Mods involved')
         ->and(ModIssueType::Question->template())->toContain('What are you trying to do?')
-        ->and(ModIssueType::Feature->template())->toBe('')
+        ->and(ModIssueType::Feature->template())->toBeEmpty()
         ->and(ModIssueType::templates())->toHaveCount(3);
 });
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Middleware\RejectBannedUser;
 use App\Models\User;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
@@ -61,6 +62,6 @@ it('lets members who are not banned through', function (): void {
 });
 
 it('registers the ban check on web routes and Livewire requests', function (): void {
-    expect(app(PersistentMiddleware::class)->getPersistentMiddleware())->toContain(RejectBannedUser::class)
-        ->and(app('router')->gatherRouteMiddleware(Route::getRoutes()->getByName('home')))->toContain(RejectBannedUser::class);
+    expect(resolve(PersistentMiddleware::class)->getPersistentMiddleware())->toContain(RejectBannedUser::class)
+        ->and(resolve(Router::class)->gatherRouteMiddleware(Route::getRoutes()->getByName('home')))->toContain(RejectBannedUser::class);
 });

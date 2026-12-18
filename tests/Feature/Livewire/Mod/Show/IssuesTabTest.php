@@ -96,6 +96,7 @@ it('mutes and unmutes the mod issues', function (): void {
         ->test('mod.show.issues-tab', ['modId' => $this->mod->id]);
 
     $tab->call('toggleModMute');
+
     expect($member->hasMuted($this->mod))->toBeTrue();
 
     $tab->call('toggleModMute');

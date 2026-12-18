@@ -39,7 +39,7 @@ function auditedMod(array $attributes, array $urls = ['https://github.com/owner/
 
 function runLicenseAudit(): void
 {
-    new AuditCustomLicensedModsJob()->handle(app(CustomLicenseVerificationService::class));
+    new AuditCustomLicensedModsJob()->handle(resolve(CustomLicenseVerificationService::class));
 }
 
 describe('failing mods', function (): void {

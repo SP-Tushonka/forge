@@ -497,7 +497,7 @@ describe('ignore', function (): void {
 });
 
 describe('own mod', function (): void {
-    it('treats every member, but not a pending invitee, as the mod\'s own team', function (string $ability, bool $staff): void {
+    it("treats every member, but not a pending invitee, as the mod's own team", function (string $ability, bool $staff): void {
         $mod = modWithIssues();
         $roles = collaboratorRoles($mod, CollaboratorPermission::PinComments);
         $this->travel(8)->days();

@@ -104,7 +104,7 @@ new #[Layout('layouts::base')] #[Title('VPS Health - The Forge')] class extends 
     #[Computed]
     public function health(): VpsHealthService
     {
-        return app(VpsHealthService::class);
+        return resolve(VpsHealthService::class);
     }
 
     #[Computed]

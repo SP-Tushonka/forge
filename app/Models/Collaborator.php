@@ -8,6 +8,8 @@ use App\Enums\CollaboratorPermission;
 use App\Models\Scopes\PublishedScope;
 use Carbon\CarbonImmutable;
 use Database\Factories\CollaboratorFactory;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,14 +26,13 @@ use Override;
  * @property CarbonImmutable|null $updated_at
  * @property-read Mod|Addon $authorable
  * @property-read User $user
- * @property-read \Illuminate\Database\Eloquent\Collection<int, CollaboratorGrant> $grants
+ * @property-read Collection<int, CollaboratorGrant> $grants
  */
+#[Table(name: 'collaborators')]
 final class Collaborator extends Model
 {
     /** @use HasFactory<CollaboratorFactory> */
     use HasFactory;
-
-    protected $table = 'collaborators';
 
     /**
      * @return MorphTo<Model, $this>

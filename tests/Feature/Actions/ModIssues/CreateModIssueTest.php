@@ -7,10 +7,12 @@ use App\Enums\CollaboratorPermission;
 use App\Enums\IssueNotificationLevel;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
+use App\Models\ModIssue;
 use App\Models\User;
 use App\Notifications\NewModIssueNotification;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
     Queue::fake();
@@ -23,7 +25,7 @@ beforeEach(function (): void {
     $this->versionId = $this->mod->versions()->value('id');
 });
 
-function openIssue(object $test, ?ModIssueType $type = null): App\Models\ModIssue
+function openIssue(object $test, ?ModIssueType $type = null): ModIssue
 {
     return resolve(CreateModIssue::class)->execute(
         $test->reporter,
@@ -54,6 +56,7 @@ it('censors the reported title and body', function (): void {
 it('numbers issues per mod and never reuses a deleted number', function (): void {
     $first = openIssue($this);
     $first->delete();
+
     $second = openIssue($this);
 
     expect($first->number)->toBe(1)
@@ -109,8 +112,8 @@ it('notifies and subscribes only the owner and TriageIssues holders on a new iss
 it('refuses a type the mod does not accept', function (): void {
     $this->mod->update(['disabled_issue_types' => [ModIssueType::Question->value]]);
 
-    expect(fn (): App\Models\ModIssue => openIssue($this, ModIssueType::Question))
-        ->toThrow(Illuminate\Validation\ValidationException::class);
+    expect(fn (): ModIssue => openIssue($this, ModIssueType::Question))
+        ->toThrow(ValidationException::class);
 });
 
 it('leaves out triagers who muted the mod or switched issue notifications off', function (): void {

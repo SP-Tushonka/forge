@@ -23,6 +23,7 @@ final readonly class UpdateModIssueDetails
         // Stored the way ModVersion stores versions, so the release sweep can match the two strings exactly.
         $fixedVersion = mb_ltrim(mb_trim((string) $fixedVersion), 'vV');
         $fixedVersion = $fixedVersion === '' ? null : $fixedVersion;
+
         $fixedSptLine = $fixedVersion === null ? null : $fixedSptLine;
 
         Validator::make(

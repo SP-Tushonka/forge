@@ -16,6 +16,7 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
+use Illuminate\Queue\Attributes\UniqueFor;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -27,6 +28,7 @@ use Throwable;
 #[Timeout(300)]
 #[Tries(3)]
 #[Backoff([10, 60, 300])]
+#[UniqueFor(3600)]
 final class SyncModStatsForDayJob implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
@@ -42,11 +44,6 @@ final class SyncModStatsForDayJob implements ShouldBeUnique, ShouldQueue
     private const int DRIFT_MIN_AGE_DAYS = 2;
 
     private const float DRIFT_THRESHOLD = 0.02;
-
-    /**
-     * Bounds the unique lock in case a worker dies mid-job.
-     */
-    public int $uniqueFor = 3600;
 
     public function __construct(public readonly string $date) {}
 

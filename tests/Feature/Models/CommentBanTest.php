@@ -31,7 +31,7 @@ it('does not leak a ban on a mod to its addons', function (): void {
         ->and($addon->isCommentBanned($user))->toBeFalse();
 });
 
-it('removes a mod\'s comment bans when the mod is deleted', function (): void {
+it("removes a mod's comment bans when the mod is deleted", function (): void {
     $mod = Mod::factory()->create();
     CommentBan::factory()->for($mod, 'bannable')->create();
 
@@ -40,7 +40,7 @@ it('removes a mod\'s comment bans when the mod is deleted', function (): void {
     expect(CommentBan::query()->count())->toBe(0);
 });
 
-it('removes an addon\'s comment bans when the addon is deleted', function (): void {
+it("removes an addon's comment bans when the addon is deleted", function (): void {
     $addon = Addon::factory()->create();
     CommentBan::factory()->for($addon, 'bannable')->create();
 

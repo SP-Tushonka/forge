@@ -30,7 +30,7 @@ beforeEach(function (): void {
 it('syncs downloads and views for a recent day', function (): void {
     ModStatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
     Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 20),
+        ModStatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 20),
     ]))]);
 
     ($this->runJob)('2026-09-17');
@@ -65,7 +65,7 @@ it('does not ask Cloudflare about days older than its retention', function (): v
 it('leaves the stats version alone when nothing changed', function (): void {
     ModStatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
     Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 20),
+        ModStatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 20),
     ]))]);
 
     ($this->runJob)('2026-09-17');
@@ -78,7 +78,7 @@ it('leaves the stats version alone when nothing changed', function (): void {
 it('warns when a settled day drifts from the stored total', function (): void {
     ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => '2026-09-10', 'downloads' => 0, 'views' => 100]);
     Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 110),
+        ModStatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 110),
     ]))]);
     Log::spy();
 
@@ -94,7 +94,7 @@ it('warns when a settled day drifts from the stored total', function (): void {
 it('does not warn about drift on days that may still change', function (): void {
     ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => '2026-09-17', 'downloads' => 0, 'views' => 100]);
     Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 110),
+        ModStatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 110),
     ]))]);
     Log::spy();
 
@@ -105,7 +105,7 @@ it('does not warn about drift on days that may still change', function (): void 
 
 it('ignores views for mods that no longer exist', function (): void {
     Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 3),
+        ModStatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 3),
         ModStatsFixtures::pageViews('/mod/999999/gone', 5),
     ]))]);
 
@@ -115,5 +115,5 @@ it('ignores views for mods that no longer exist', function (): void {
 });
 
 it('is unique per day', function (): void {
-    expect((new SyncModStatsForDayJob('2026-09-17'))->uniqueId())->toBe('2026-09-17');
+    expect(new SyncModStatsForDayJob('2026-09-17')->uniqueId())->toBe('2026-09-17');
 });

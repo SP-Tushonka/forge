@@ -10,6 +10,8 @@ use App\Models\CollaboratorInvitation;
 use App\Models\Mod;
 use App\Models\TrackingEvent;
 use App\Models\User;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -273,7 +275,7 @@ it('refuses boxes the viewer cannot grant, unknown boxes and an empty offer', fu
 
 it('locks the boxes the viewer cannot grant', function (): void {
     $html = Livewire::actingAs($this->ricky)->test('collaborators.matrix', matrixProps($this->mod))->html();
-    $box = fn (P $permission): ?Dom\Element => Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR)
+    $box = fn (P $permission): ?Element => HTMLDocument::createFromString($html, LIBXML_NOERROR)
         ->querySelector('[data-test="invite-box-'.$permission->value.'"]');
 
     expect($box(P::ViewStats)?->hasAttribute('disabled'))->toBeTrue()
@@ -282,7 +284,7 @@ it('locks the boxes the viewer cannot grant', function (): void {
 });
 
 it('names the invite grid for screen readers', function (): void {
-    $document = Dom\HTMLDocument::createFromString(
+    $document = HTMLDocument::createFromString(
         Livewire::actingAs($this->ricky)->test('collaborators.matrix', matrixProps($this->mod))->html(),
         LIBXML_NOERROR,
     );
@@ -304,7 +306,7 @@ it('offers only the addon boxes on an addon', function (): void {
 
 it('disables invite once the team is full and still refuses a forced send', function (): void {
     $render = fn () => Livewire::actingAs($this->owner)->test('collaborators.matrix', matrixProps($this->mod));
-    $inviteButton = fn (string $html): ?Dom\Element => Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR)
+    $inviteButton = fn (string $html): ?Element => HTMLDocument::createFromString($html, LIBXML_NOERROR)
         ->querySelector('[data-test="invite-open"]');
 
     expect($inviteButton($render()->html())?->hasAttribute('disabled'))->toBeFalse();

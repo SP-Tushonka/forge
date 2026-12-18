@@ -152,10 +152,10 @@ new #[Lazy] class extends Component
             ->sortBy(fn (Mod $mod): int => (int) $pageIds->search($mod->id))
             ->values();
 
-        return (new LengthAwarePaginator($mods, $sortedIds->count(), self::PER_PAGE, $page, [
+        return new LengthAwarePaginator($mods, $sortedIds->count(), self::PER_PAGE, $page, [
             'path' => Paginator::resolveCurrentPath(),
             'pageName' => 'dependentPage',
-        ]))->fragment('dependents');
+        ])->fragment('dependents');
     }
 
     /**

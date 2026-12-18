@@ -22,6 +22,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Attributes\UniqueFor;
 use Illuminate\Support\Facades\Notification;
 
 /**
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\Notification;
  * public with no event to hook. Each subscriber gets one on-site alert per released mod and per late build, and at
  * most one email digesting every release in this sweep.
  */
+#[UniqueFor(600)]
 final class NotifyModSubscribers implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
@@ -39,12 +41,6 @@ final class NotifyModSubscribers implements ShouldBeUnique, ShouldQueue
      * long hide.
      */
     private const int STALE_AFTER_DAYS = 7;
-
-    /**
-     * Expires the ShouldBeUnique lock after this many seconds, so a worker that dies mid-run cannot block every
-     * later sweep forever.
-     */
-    public int $uniqueFor = 600;
 
     /**
      * Releases collected across the sweep, keyed by subscriber user ID, for the closing per-user email digest.
@@ -110,7 +106,7 @@ final class NotifyModSubscribers implements ShouldBeUnique, ShouldQueue
         /** @var ModVersion|null $latest */
         $latest = $claimed
             ->filter(fn (ModVersion $version): bool => $this->wentPublicAt($version)?->isAfter($cutoff) === true)
-            ->reduce(fn (?ModVersion $best, ModVersion $version): ModVersion => $best === null || VersionMatcher::isNewer($version->version, $best->version) ? $version : $best);
+            ->reduce(fn (?ModVersion $best, ModVersion $version): ModVersion => ! $best instanceof ModVersion || VersionMatcher::isNewer($version->version, $best->version) ? $version : $best);
 
         if ($latest === null) {
             return;

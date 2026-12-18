@@ -17,12 +17,12 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 
-final class UpdateUserProfileInformation implements UpdatesUserProfileInformation
+final readonly class UpdateUserProfileInformation implements UpdatesUserProfileInformation
 {
     use GuardsArchivedAccounts;
 
     public function __construct(
-        private readonly AccountRecoveryService $accountRecovery = new AccountRecoveryService,
+        private AccountRecoveryService $accountRecovery = new AccountRecoveryService,
     ) {}
 
     /**

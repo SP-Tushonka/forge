@@ -96,7 +96,7 @@ final class DependencyVersionService implements DependencyResolver
                 continue;
             }
 
-            $dependentModVersions = ModVersion::withoutGlobalScopes()
+            $dependentModVersions = ModVersion::query()->withoutGlobalScopes()
                 ->where('mod_id', $dependency->dependent_mod_id)
                 ->whereNotNull('published_at')
                 ->where('published_at', '<=', now())

@@ -32,19 +32,17 @@ final readonly class CreateModIssue
 
         // ModIssue's creating hook bumps the mod's issue counter. Inside the transaction that increment holds the mod
         // row lock until the insert commits, so a concurrent report waits instead of reading the same number.
-        $issue = DB::transaction(function () use ($reporter, $mod, $type, $title, $body, $affectedVersionId, $affectedBuildId): ModIssue {
-            return ModIssue::query()->create([
-                'mod_id' => $mod->id,
-                'user_id' => $reporter->id,
-                'type' => $type,
-                'status' => ModIssueStatus::New,
-                'title' => $title,
-                'body' => $body,
-                'affected_mod_version_id' => $type->showsAffectedVersion() ? $affectedVersionId : null,
-                'affected_mod_version_build_id' => $type->showsAffectedVersion() ? $affectedBuildId : null,
-                'last_activity_at' => now(),
-            ]);
-        });
+        $issue = DB::transaction(fn (): ModIssue => ModIssue::query()->create([
+            'mod_id' => $mod->id,
+            'user_id' => $reporter->id,
+            'type' => $type,
+            'status' => ModIssueStatus::New,
+            'title' => $title,
+            'body' => $body,
+            'affected_mod_version_id' => $type->showsAffectedVersion() ? $affectedVersionId : null,
+            'affected_mod_version_build_id' => $type->showsAffectedVersion() ? $affectedBuildId : null,
+            'last_activity_at' => now(),
+        ]));
 
         $issue->setRelation('mod', $mod);
         $issue->setRelation('user', $reporter);

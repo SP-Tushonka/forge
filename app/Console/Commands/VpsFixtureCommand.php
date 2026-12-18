@@ -9,6 +9,7 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Sleep;
 
 #[Description('Generate local fixtures so the VPS Health dashboard can be exercised without a real host')]
 #[Signature('vps:fixture {--scenario=healthy : healthy|warning|critical|unknown|collecting|stale|missing} {--watch : Advance the CPU counters and service refresh requests} {--minutes=60 : How long --watch runs before exiting on its own}')]
@@ -43,7 +44,7 @@ final class VpsFixtureCommand extends Command
         $this->writeSystemctlStub($root);
         $this->writeSnapshot($root, $scenario);
 
-        app(VpsHealthService::class)->forgetCaches();
+        resolve(VpsHealthService::class)->forgetCaches();
 
         $this->info(sprintf('Fixture written for scenario "%s" at %s', $scenario, $root));
         $this->newLine();
@@ -148,23 +149,23 @@ final class VpsFixtureCommand extends Command
 
     private function writeSystemctlStub(string $root): void
     {
-        File::put($root.'/bin/systemctl-stub.php', <<<'PHP'
-            <?php
-
-            declare(strict_types=1);
-
-            $unit = $argv[2] ?? '';
-            $states = json_decode((string) file_get_contents(__DIR__.'/../services.json'), true);
-            $state = is_array($states) ? ($states[$unit] ?? 'inactive') : 'inactive';
-
-            if ($state === '') {
-                exit(1);
-            }
-
-            echo $state, PHP_EOL;
-
-            exit($state === 'active' ? 0 : 3);
-            PHP);
+        File::put($root.'/bin/systemctl-stub.php', <<<'PHP_WRAP'
+        <?php
+        
+        declare(strict_types=1);
+        
+        $unit = $argv[2] ?? '';
+        $states = json_decode((string) file_get_contents(__DIR__.'/../services.json'), true);
+        $state = is_array($states) ? ($states[$unit] ?? 'inactive') : 'inactive';
+        
+        if ($state === '') {
+            exit(1);
+        }
+        
+        echo $state, PHP_EOL;
+        
+        exit($state === 'active' ? 0 : 3);
+        PHP_WRAP);
 
         File::put($root.'/bin/systemctl.bat', "@echo off\r\nphp \"%~dp0systemctl-stub.php\" %*\r\n");
 
@@ -316,14 +317,14 @@ final class VpsFixtureCommand extends Command
             if (File::exists($request)) {
                 File::delete($request);
 
-                sleep(2);
+                Sleep::sleep(2);
 
                 $this->writeSnapshot($root, $scenario);
 
                 $this->line(sprintf('[%s] refresh request serviced', now()->toTimeString()));
             }
 
-            sleep(1);
+            Sleep::sleep(1);
         }
     }
 }

@@ -89,9 +89,8 @@ describe('stamping', function (): void {
         // Saved by staff, the constraint also links the unreleased SPT version, and staff then count 2.0.0 as visible.
         $this->actingAs($moderator);
         versionTagModVersion($mod, '2.0.0', ['spt_version_constraint' => '2.0.0']);
-        expect($mod->versions()->publiclyVisible()->count())->toBe(2);
-
-        expect(postVersionTagComment($mod, $moderator)->commentable_version)->toBe('1.0.0');
+        expect($mod->versions()->publiclyVisible()->count())->toBe(2)
+            ->and(postVersionTagComment($mod, $moderator)->commentable_version)->toBe('1.0.0');
     });
 
     it('falls back to legacy versions when the mod has no SPT tagged ones', function (): void {

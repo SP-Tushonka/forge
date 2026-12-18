@@ -55,7 +55,7 @@ it('allows clearing the about', function (): void {
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::USER_PROFILE_EDIT->value)->sole();
 
-    expect($this->target->fresh()->about)->toBe('')
+    expect($this->target->fresh()->about)->toBeEmpty()
         ->and($event->event_data['changes'])->toEqual([
             'about' => ['old' => 'Old bio', 'new' => ''],
         ]);
@@ -89,9 +89,8 @@ it('does not count stray whitespace around a stored name as a change', function 
 
 it('refuses an edit that changes nothing', function (): void {
     expect(fn () => resolve(EditUserProfile::class)->execute($this->staff, $this->target, 'OldName', '  Old bio  ', 'Reason', 'Message'))
-        ->toThrow(StaffActionException::class, 'Nothing changed.');
-
-    expect(TrackingEvent::query()->where('event_name', TrackingEventType::USER_PROFILE_EDIT->value)->exists())->toBeFalse()
+        ->toThrow(StaffActionException::class, 'Nothing changed.')
+        ->and(TrackingEvent::query()->where('event_name', TrackingEventType::USER_PROFILE_EDIT->value)->exists())->toBeFalse()
         ->and(RateLimiter::attempts(StaffActionLimiter::key($this->staff)))->toBe(0);
 });
 
@@ -101,9 +100,8 @@ it('refuses once the staff rate limit is spent', function (): void {
     }
 
     expect(fn () => resolve(EditUserProfile::class)->execute($this->staff, $this->target, 'NewName', 'Old bio', 'Reason', 'Message'))
-        ->toThrow(StaffActionException::class);
-
-    expect($this->target->fresh()->name)->toBe('OldName');
+        ->toThrow(StaffActionException::class)
+        ->and($this->target->fresh()->name)->toBe('OldName');
 });
 
 it('rejects a name another user has', function (): void {

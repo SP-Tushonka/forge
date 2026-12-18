@@ -35,7 +35,7 @@ describe('static pages', function (): void {
         $this->get('/installer')->assertOk();
     });
 
-    it('links the installer download for the visitor\'s platform', function (string $userAgent, string $url): void {
+    it("links the installer download for the visitor's platform", function (string $userAgent, string $url): void {
         $this->withHeader('User-Agent', $userAgent)
             ->get('/installer')
             ->assertSee('href="'.$url.'"', false);

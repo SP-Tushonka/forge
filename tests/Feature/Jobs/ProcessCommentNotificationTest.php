@@ -162,6 +162,7 @@ describe('subscriber notifications', function (): void {
         $mod = Mod::factory()->create();
         $mod->subscribeUser($subscriber);
         $mod->subscribeUser($otherSubscriber);
+
         $subscriber->ignoreMod($mod);
 
         $comment = Comment::factory()->create([

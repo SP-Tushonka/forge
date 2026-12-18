@@ -46,9 +46,11 @@ it('totals the range including today and compares complete days', function (): v
     for ($day = 6; $day <= 11; $day++) {
         ($this->day)(sprintf('2026-09-%02d', $day), 10);
     }
+
     for ($day = 12; $day <= 17; $day++) {
         ($this->day)(sprintf('2026-09-%02d', $day), 20);
     }
+
     ($this->day)('2026-09-18', 5);
 
     $tile = ($this->tile)($this->service->forMod($this->mod, StatsRange::make(7, 'daily')), 'downloads');
@@ -130,6 +132,7 @@ it('reports spt_lines newest first with Legacy last', function (): void {
     foreach ([0 => 1, 3 => 2, 5 => 3, 4 => 4] as $line => $downloads) {
         ModSptLineDailyDownload::query()->forceCreate(['mod_id' => $this->mod->id, 'date' => '2026-09-17', 'spt_line' => $line, 'downloads' => $downloads]);
     }
+
     ModSptLineDailyDownload::query()->forceCreate(['mod_id' => $this->mod->id, 'date' => '2026-06-01', 'spt_line' => 2, 'downloads' => 9]);
 
     $lines = $this->service->forMod($this->mod, StatsRange::make(7, 'daily'))['spt_lines'];

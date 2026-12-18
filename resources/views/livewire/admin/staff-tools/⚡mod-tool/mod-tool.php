@@ -273,8 +273,8 @@ new class extends Component
         try {
             resolve(TransferModOwnership::class)
                 ->execute($staff, $mod, $newOwner, $this->keepPreviousAsAuthor, $this->ownershipReason, $this->ownershipUserMessage);
-        } catch (StaffActionException $exception) {
-            $this->addError('action', $exception->getMessage());
+        } catch (StaffActionException $staffActionException) {
+            $this->addError('action', $staffActionException->getMessage());
 
             return;
         }
@@ -305,8 +305,8 @@ new class extends Component
         try {
             resolve(ClearModOwnership::class)
                 ->execute($staff, $mod, $this->keepPreviousAsAuthor, $this->ownershipReason, $this->ownershipUserMessage);
-        } catch (StaffActionException $exception) {
-            $this->addError('action', $exception->getMessage());
+        } catch (StaffActionException $staffActionException) {
+            $this->addError('action', $staffActionException->getMessage());
 
             return;
         }

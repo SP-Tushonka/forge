@@ -180,8 +180,15 @@ new class extends Component
         // The timeline shows the comment body, so a comment the public thread hides must stay hidden here too.
         if ($event->visitable_type === Comment::class) {
             $comment = $event->visitable;
+            if (! $comment instanceof Comment) {
+                return true;
+            }
 
-            return ! $comment instanceof Comment || $comment->isHiddenFromPublic() || ! $comment->isSpamClean();
+            if ($comment->isHiddenFromPublic()) {
+                return true;
+            }
+
+            return ! $comment->isSpamClean();
         }
 
         // For mod-related events, check if the mod is unpublished

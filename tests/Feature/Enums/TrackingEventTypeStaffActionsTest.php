@@ -33,8 +33,8 @@ it('maps every staff action to the User model', function (TrackingEventType $typ
 })->with('staff action event types');
 
 it('renders presentation data for every staff action', function (TrackingEventType $type): void {
-    expect($type->getName())->not->toBe('')
-        ->and($type->getDescription())->not->toBe('')
-        ->and($type->getIcon())->not->toBe('')
-        ->and($type->getColor())->not->toBe('');
+    expect($type->getName())->not->toBeEmpty()
+        ->and($type->getDescription())->not->toBeEmpty()
+        ->and($type->getIcon())->not->toBeEmpty()
+        ->and($type->getColor())->not->toBeEmpty();
 })->with('staff action event types');

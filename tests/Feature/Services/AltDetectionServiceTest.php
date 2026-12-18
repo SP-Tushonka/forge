@@ -263,7 +263,7 @@ it('does not surface accounts that only share a common email domain', function (
 });
 
 describe('shared devices', function (): void {
-    it('surfaces an account signed in from the suspect\'s browser, even with no shared IP', function (): void {
+    it("surfaces an account signed in from the suspect's browser, even with no shared IP", function (): void {
         $suspect = User::factory()->create(['email' => 'suspect@alpha.test']);
         $candidate = User::factory()->create(['email' => 'cand@beta.test']);
         $hash = hash('sha256', 'shared-browser');
@@ -280,7 +280,7 @@ describe('shared devices', function (): void {
             ->and($found->matchedSignals)->not->toContain('shared_ip')
             ->and($found->score)->toBeGreaterThanOrEqual(50)
             ->and($found->sharedDevices[0]->label)->toBe('Chrome on Windows')
-            ->and($found->sharedDevices[0]->otherAccounts)->toBe([]);
+            ->and($found->sharedDevices[0]->otherAccounts)->toBeEmpty();
     });
 
     it('ignores a browser shared by more than five accounts', function (): void {
@@ -316,7 +316,7 @@ describe('shared devices', function (): void {
         expect($found->userId)->toBe(990002)
             ->and($found->deleted)->toBeTrue()
             ->and($found->matchedSignals)->toContain('shared_device')
-            ->and($found->sharedDevices[0]->firstSeen)->toBe('');
+            ->and($found->sharedDevices[0]->firstSeen)->toBeEmpty();
     });
 
     it('reads a handoff on a shared device as a timeline', function (): void {
@@ -337,7 +337,7 @@ describe('shared devices', function (): void {
         $candidate = AltCandidate::fromArray(['user_id' => 1, 'name' => 'Old', 'score' => 40]);
         $investigation = AltInvestigation::fromArray(['suspect' => ['id' => 2, 'name' => 'S', 'email' => 's@x.test'], 'candidates' => []]);
 
-        expect($candidate->sharedDevices)->toBe([])
+        expect($candidate->sharedDevices)->toBeEmpty()
             ->and($investigation->excludedSharedDevices)->toBe(0);
     });
 });

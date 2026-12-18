@@ -46,19 +46,19 @@ it('writes each distinct message once', function (): void {
 
 it('suppresses a repeat raised by a separate process within the window', function (): void {
     // A second handler instance has an empty in-process cache, so only the marker file can stop it.
-    (new DeduplicatingHandler($this->inner, $this->markers, 3600))->handle(deprecationRecord('repeated'));
-    (new DeduplicatingHandler($this->inner, $this->markers, 3600))->handle(deprecationRecord('repeated'));
+    new DeduplicatingHandler($this->inner, $this->markers, 3600)->handle(deprecationRecord('repeated'));
+    new DeduplicatingHandler($this->inner, $this->markers, 3600)->handle(deprecationRecord('repeated'));
 
     expect($this->inner->getRecords())->toHaveCount(1);
 });
 
 it('writes again once the window has expired', function (): void {
-    (new DeduplicatingHandler($this->inner, $this->markers, 3600))->handle(deprecationRecord('repeated'));
+    new DeduplicatingHandler($this->inner, $this->markers, 3600)->handle(deprecationRecord('repeated'));
 
     // Age the marker past the window rather than sleeping through it.
-    touch((string) glob($this->markers.'/*')[0], time() - 7200);
+    touch(glob($this->markers.'/*')[0], time() - 7200);
 
-    (new DeduplicatingHandler($this->inner, $this->markers, 3600))->handle(deprecationRecord('repeated'));
+    new DeduplicatingHandler($this->inner, $this->markers, 3600)->handle(deprecationRecord('repeated'));
 
     expect($this->inner->getRecords())->toHaveCount(2);
 });

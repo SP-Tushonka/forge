@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\UserWarning;
 use App\Services\ModeratorChatService;
 use App\Support\DataTransferObjects\WarningOutcome;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -29,7 +30,7 @@ final readonly class IssueWarning
         $duration = UserWarning::banDurationFor($active);
         $endsAt = $duration === null ? null : BanUser::expiryFor($duration);
         $inForceEndsAt = $target->banInForce()?->expired_at;
-        $longer = $endsAt !== null && $inForceEndsAt !== null && $inForceEndsAt->gte($endsAt) ? $inForceEndsAt : null;
+        $longer = $endsAt instanceof CarbonInterface && $inForceEndsAt !== null && $inForceEndsAt->gte($endsAt) ? $inForceEndsAt : null;
 
         return new WarningOutcome($active, $duration, $endsAt, $longer);
     }
@@ -87,7 +88,7 @@ final readonly class IssueWarning
         $this->chat->postActionEntry($event, $target, $message);
 
         if ($ban instanceof Ban) {
-            $this->banUser->recordAndNotify($target, $ban, "Automatic ban: {$outcome->activeWarnings} active warnings");
+            $this->banUser->recordAndNotify($target, $ban, sprintf('Automatic ban: %d active warnings', $outcome->activeWarnings));
         }
 
         return $warning;

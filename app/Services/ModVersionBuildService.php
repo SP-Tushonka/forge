@@ -45,7 +45,7 @@ final class ModVersionBuildService
             'verification_status' => $default->verification_status,
             'last_verified_at' => $default->last_verified_at,
             // The legacy column is a varchar(255); old code then sees only what the default build serves.
-            'spt_version_constraint' => mb_strlen($range) > 255 ? $default->spt_version_constraint : $range,
+            'spt_version_constraint' => mb_strlen((string) $range) > 255 ? $default->spt_version_constraint : $range,
         ]);
 
         $links = $this->linkPairs($default->virusTotalLinks()->get());
@@ -129,7 +129,7 @@ final class ModVersionBuildService
 
                     $values = array_combine(
                         self::PULLED_COLUMNS,
-                        array_map(fn (string $column): mixed => $version->getAttribute($column), self::PULLED_COLUMNS),
+                        array_map($version->getAttribute(...), self::PULLED_COLUMNS),
                     );
 
                     foreach ($values as $column => $value) {

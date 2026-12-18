@@ -49,6 +49,7 @@ function versionWithTwoBuilds(?Mod $mod = null): array
     ]);
     $first = $version->builds()->sole();
     $first->update(['spt_version_constraint' => '~4.0.0']);
+
     $second = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~3.11.0']);
 
     return [$version->refresh(), $first->refresh(), $second->refresh()];
@@ -191,7 +192,7 @@ it('lets only owners and admins remove a build and hides Remove on the last buil
     expect($version->builds()->count())->toBe(1);
 });
 
-it('requires a reason when an admin removes a build from someone else\'s mod', function (): void {
+it("requires a reason when an admin removes a build from someone else's mod", function (): void {
     [, , $build] = versionWithTwoBuilds();
 
     Livewire::actingAs(User::factory()->admin()->create())

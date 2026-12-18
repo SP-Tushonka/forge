@@ -10,6 +10,7 @@ use Illuminate\Contracts\Process\InvokedProcess;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 /**
@@ -528,7 +529,7 @@ final class VpsHealthService
         $delay = config()->integer('vps.cpu_priming_delay_ms');
 
         if ($delay > 0) {
-            usleep($delay * 1000);
+            Sleep::usleep($delay * 1000);
         }
 
         $second = $this->readCpuSample();
@@ -656,7 +657,7 @@ final class VpsHealthService
 
     private function awaitState(?InvokedProcess $process): ?string
     {
-        if ($process === null) {
+        if (! $process instanceof InvokedProcess) {
             return null;
         }
 
@@ -740,6 +741,7 @@ final class VpsHealthService
 
         $generatedAt = data_get($data, 'generated_at');
         $generatedAt = is_numeric($generatedAt) ? (int) $generatedAt : null;
+
         $age = $generatedAt === null ? null : max(now()->getTimestamp() - $generatedAt, 0);
         $stale = $age === null || $age > config()->integer('vps.snapshot_max_age_seconds');
 

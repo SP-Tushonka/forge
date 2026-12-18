@@ -87,8 +87,11 @@ final class SweepAltWatchesJob implements ShouldBeUnique, ShouldQueue
             $from = is_numeric($cursors[$table] ?? null) ? (int) $cursors[$table] : $last;
             $to = $collect ? min($last, $from + self::MAX_IDS_PER_RUN) : $last;
             $positions[$table] = (string) $to;
+            if (! $collect) {
+                continue;
+            }
 
-            if (! $collect || $to <= $from) {
+            if ($to <= $from) {
                 continue;
             }
 

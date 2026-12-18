@@ -21,6 +21,6 @@ final readonly class WarningOutcome
 
     public function addsBan(): bool
     {
-        return $this->banDuration !== null && $this->longerBanEndsAt === null;
+        return $this->banDuration !== null && ! $this->longerBanEndsAt instanceof CarbonInterface;
     }
 }

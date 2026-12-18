@@ -26,7 +26,7 @@ function userModeratorChat(): array
         'reason' => 'Internal note',
     ]);
 
-    app(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.');
+    resolve(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.');
 
     return [$mod->owner, $staff, Conversation::query()->moderatorChats()->sole()];
 }
@@ -104,9 +104,9 @@ it('no profile link, block option or online status for Moderator', function (): 
 it('the chat email has no unsubscribe link for Moderator chats', function (): void {
     [$user, , $chat] = userModeratorChat();
 
-    $mail = (new NewChatMessageNotification($chat, $chat->messages()->get()))->toMail($user);
+    $mail = new NewChatMessageNotification($chat, $chat->messages()->get())->toMail($user);
 
-    expect($mail->footerLines)->toBe([]);
+    expect($mail->footerLines)->toBeEmpty();
 });
 
 it('the unsubscribe route leaves Moderator chats unmuted', function (): void {
@@ -147,7 +147,7 @@ it('only closed Moderator chats are marked Closed in the chat list', function ()
         'is_moderation_action' => true,
         'reason' => 'Internal note',
     ]);
-    app(ModeratorChatService::class)->postActionEntry($event, $mod, 'Another note.');
+    resolve(ModeratorChatService::class)->postActionEntry($event, $mod, 'Another note.');
 
     $open = Conversation::query()->moderatorChats()->whereKeyNot($closed->id)->sole();
 

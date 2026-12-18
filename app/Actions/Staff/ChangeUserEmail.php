@@ -21,12 +21,12 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
-final class ChangeUserEmail
+final readonly class ChangeUserEmail
 {
     use GuardsArchivedAccounts;
 
     public function __construct(
-        private readonly AccountRecoveryService $accountRecovery = new AccountRecoveryService,
+        private AccountRecoveryService $accountRecovery = new AccountRecoveryService,
     ) {}
 
     public function execute(User $staff, User $target, string $newEmail, string $reason, string $userMessage): void

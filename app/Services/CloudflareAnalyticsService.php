@@ -364,8 +364,15 @@ final class CloudflareAnalyticsService
             $path = data_get($group, 'dimensions.clientRequestPath');
             $bot = data_get($group, 'dimensions.verifiedBotCategory');
             $count = data_get($group, 'count');
+            if (! is_string($path)) {
+                continue;
+            }
 
-            if (! is_string($path) || ! is_int($count) || (is_string($bot) && $bot !== '')) {
+            if (! is_int($count)) {
+                continue;
+            }
+
+            if (is_string($bot) && $bot !== '') {
                 continue;
             }
 

@@ -71,8 +71,8 @@ new #[Layout('layouts::base')] class extends Component
 
         try {
             resolve(AcceptCollaboratorInvitation::class)->execute($invitation, Auth::user());
-        } catch (CollaboratorActionException $exception) {
-            Flux::toast(text: $exception->getMessage(), variant: 'danger');
+        } catch (CollaboratorActionException $collaboratorActionException) {
+            Flux::toast(text: $collaboratorActionException->getMessage(), variant: 'danger');
             unset($this->invitation, $this->permissions);
 
             return;
@@ -95,8 +95,8 @@ new #[Layout('layouts::base')] class extends Component
 
         try {
             resolve(DeclineCollaboratorInvitation::class)->execute($invitation, Auth::user());
-        } catch (CollaboratorActionException $exception) {
-            Flux::toast(text: $exception->getMessage(), variant: 'danger');
+        } catch (CollaboratorActionException $collaboratorActionException) {
+            Flux::toast(text: $collaboratorActionException->getMessage(), variant: 'danger');
             unset($this->invitation, $this->permissions);
 
             return;

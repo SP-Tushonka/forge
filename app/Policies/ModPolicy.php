@@ -293,7 +293,11 @@ final class ModPolicy
             return false;
         }
 
-        return $user->isAdmin() || $mod->collaboratorCan($user, CollaboratorPermission::ViewStats);
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return $mod->collaboratorCan($user, CollaboratorPermission::ViewStats);
     }
 
     /**

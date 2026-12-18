@@ -31,6 +31,7 @@ describe('disable moderation', function (): void {
         $moderator = User::factory()->moderator()->create();
         $mod = Mod::factory()->create();
         $mod->addCollaborator($moderator, CollaboratorPermission::applicableTo($mod));
+
         $version = ModVersion::factory()->recycle($mod)->create(['disabled' => false, 'spt_version_constraint' => '>=4.0.0']);
 
         $component = Livewire::actingAs($moderator)

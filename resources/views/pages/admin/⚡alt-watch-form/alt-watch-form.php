@@ -214,9 +214,7 @@ new #[Layout('layouts::base')] #[Title('Alt Watch - The Forge')] class extends C
         $actor = auth()->user();
         abort_unless($actor instanceof User && $actor->isAdmin(), 403);
 
-        if ($this->watchId !== null && ! $this->watch instanceof AltWatch) {
-            abort(404);
-        }
+        abort_if($this->watchId !== null && ! $this->watch instanceof AltWatch, 404);
 
         abort_if($this->watch?->ended_at !== null, 404);
 

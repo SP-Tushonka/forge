@@ -271,9 +271,7 @@ final class ModVersionBuild extends Model implements Trackable
             return '';
         }
 
-        /** @var SptVersion $highest */
         $highest = $versions->first();
-        /** @var SptVersion $lowest */
         $lowest = $versions->last();
 
         return $highest->version === $lowest->version

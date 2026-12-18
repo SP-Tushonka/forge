@@ -57,7 +57,7 @@ it('labels a legacy build Legacy', function (): void {
 
     expect($build->isLegacy())->toBeTrue()
         ->and($build->label())->toBe('Legacy')
-        ->and($build->rangeLabel())->toBe('');
+        ->and($build->rangeLabel())->toBeEmpty();
 });
 
 it('hides unreleased-only and disabled builds from players but not from staff', function (): void {

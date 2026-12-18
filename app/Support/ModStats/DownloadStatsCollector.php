@@ -42,7 +42,7 @@ final class DownloadStatsCollector
             ->get();
 
         $fallbackLines = $this->defaultBuildLines(
-            $rows->filter(fn (object $row): bool => ! is_numeric($row->spt_line))->pluck('mod_version_id')->unique()->all(),
+            $rows->reject(fn (object $row): bool => is_numeric($row->spt_line))->pluck('mod_version_id')->unique()->all(),
         );
 
         // Blank and lowercase codes normalise onto the same key as their clean forms, so rows are merged here. pgsql pads a
@@ -52,24 +52,24 @@ final class DownloadStatsCollector
         foreach ($rows as $row) {
             $code = is_string($row->country_code) ? mb_strtoupper(mb_trim($row->country_code)) : '';
             $country = preg_match('/^[A-Z]{2}$/', $code) === 1 ? $code : self::UNKNOWN_COUNTRY;
-            $versionId = self::int($row->mod_version_id);
+            $versionId = $this->int($row->mod_version_id);
             $line = is_numeric($row->spt_line) ? (int) $row->spt_line : ($fallbackLines[$versionId] ?? 0);
             $key = $versionId.'|'.$country.'|'.$line;
 
             $counts[$key] ??= [
                 'mod_version_id' => $versionId,
-                'mod_id' => self::int($row->mod_id),
+                'mod_id' => $this->int($row->mod_id),
                 'country_code' => $country,
                 'spt_line' => $line,
                 'downloads' => 0,
             ];
-            $counts[$key]['downloads'] += self::int($row->downloads);
+            $counts[$key]['downloads'] += $this->int($row->downloads);
         }
 
         return array_values($counts);
     }
 
-    private static function int(mixed $value): int
+    private function int(mixed $value): int
     {
         return is_numeric($value) ? (int) $value : 0;
     }

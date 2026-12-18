@@ -831,7 +831,11 @@ final class AltDetectionService
 
         foreach ($sharedDevices as $hash => $sharedDevice) {
             $suspectWindow = $suspectWindows[$hash] ?? null;
-            if ($suspectWindow === null || $sharedDevice['first_seen'] === '') {
+            if ($suspectWindow === null) {
+                continue;
+            }
+
+            if ($sharedDevice['first_seen'] === '') {
                 continue;
             }
 

@@ -44,7 +44,7 @@ dataset('account actions', [
     'editProfile' => ['editProfile', 'Profile edited', fn (): User => User::factory()->create()],
 ]);
 
-it('each account action requires a user message and posts it to the user\'s chat', function (string $action, string $title, Closure $makeTarget): void {
+it("each account action requires a user message and posts it to the user's chat", function (string $action, string $title, Closure $makeTarget): void {
     Notification::fake();
 
     $staff = User::factory()->admin()->create();
@@ -63,7 +63,7 @@ it('each account action requires a user message and posts it to the user\'s chat
     $run('   ')->assertHasErrors(['userMessage' => 'required']);
     $run(str_repeat('a', 1001))->assertHasErrors(['userMessage' => 'max']);
 
-    expect(staffToolEntriesFor($target))->toBe([]);
+    expect(staffToolEntriesFor($target))->toBeEmpty();
 
     $run('Please read this.')->assertHasNoErrors();
 
@@ -160,7 +160,7 @@ it('ownership transfer messages only the previous owner, and the new owner keeps
 
     expect($mod->fresh()->owner_id)->toBe($next->id)
         ->and(staffToolEntriesFor($previous))->toBe(["**Mod ownership transferred:** Foo\n\nHanding it over."])
-        ->and(staffToolEntriesFor($next))->toBe([]);
+        ->and(staffToolEntriesFor($next))->toBeEmpty();
 
     Notification::assertSentTo($next, ModOwnershipChangedNotification::class);
     Notification::assertNotSentTo($previous, ModOwnershipChangedNotification::class);

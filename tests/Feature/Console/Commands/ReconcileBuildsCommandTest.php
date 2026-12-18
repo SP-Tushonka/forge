@@ -104,6 +104,7 @@ it('attaches results of a version whose builds are all disabled to its oldest bu
     $version = singleBuildVersion();
     $build = $version->builds()->sole();
     $build->update(['disabled' => true]);
+
     $result = VerificationResult::factory()->forBuild($build)->passed()->create();
     DB::table('verification_results')->where('id', $result->id)->update(['mod_version_build_id' => null]);
 
@@ -130,6 +131,7 @@ it('is idempotent', function (): void {
     $disabled = singleBuildVersion();
     $disabledBuild = $disabled->builds()->sole();
     $disabledBuild->update(['disabled' => true]);
+
     $disabledResult = VerificationResult::factory()->forBuild($disabledBuild)->passed()->create();
     DB::table('verification_results')->where('id', $disabledResult->id)->update(['mod_version_build_id' => null]);
 

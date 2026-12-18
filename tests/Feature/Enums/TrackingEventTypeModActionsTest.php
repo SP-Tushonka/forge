@@ -21,10 +21,10 @@ it('is trackable against a mod', function (TrackingEventType $type): void {
 })->with('mod ownership event types');
 
 it('has a name, description, icon and colour', function (TrackingEventType $type): void {
-    expect($type->getName())->not->toBe('')
-        ->and($type->getDescription())->not->toBe('')
-        ->and($type->getIcon())->not->toBe('')
-        ->and($type->getColor())->not->toBe('');
+    expect($type->getName())->not->toBeEmpty()
+        ->and($type->getDescription())->not->toBeEmpty()
+        ->and($type->getIcon())->not->toBeEmpty()
+        ->and($type->getColor())->not->toBeEmpty();
 })->with('mod ownership event types');
 
 it('is private, like every other moderation event', function (TrackingEventType $type): void {
@@ -34,7 +34,7 @@ it('is private, like every other moderation event', function (TrackingEventType 
 it('keeps every moderation action off public profiles', function (): void {
     $public = array_filter(TrackingEventType::moderationActions(), fn (TrackingEventType $type): bool => ! $type->isPrivate());
 
-    expect($public)->toBe([]);
+    expect($public)->toBeEmpty();
 });
 
 it('surfaces staff mod edits and deletions on the moderation log', function (): void {

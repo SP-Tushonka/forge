@@ -60,7 +60,7 @@ it('signs out another device', function (): void {
     expect($device->fresh()->revoked_at)->not->toBeNull();
 });
 
-it('refuses to act on another member\'s device', function (): void {
+it("refuses to act on another member's device", function (): void {
     $device = UserDevice::factory()->create();
 
     $this->actingAs(User::factory()->create());

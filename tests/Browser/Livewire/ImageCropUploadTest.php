@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Support\Sleep;
 use Pest\Browser\Api\AwaitableWebpage;
 use Pest\Browser\Api\Webpage;
 use Tests\Concerns\MakesAnimatedTestImages;
@@ -18,7 +19,7 @@ function waitForCropDialogClosed(Webpage|AwaitableWebpage $page, int $timeoutSec
             return;
         }
 
-        usleep(100_000);
+        Sleep::usleep(100_000);
     }
 
     $page->assertScript('document.querySelector(\'dialog[data-modal="image-crop-photo"]\').open', false);

@@ -285,7 +285,11 @@ final class Comment extends Model implements Reactable, Reportable, Trackable
      */
     public function isHiddenFromPublic(): bool
     {
-        return $this->isDeleted() || $this->hidden_by_deletion;
+        if ($this->isDeleted()) {
+            return true;
+        }
+
+        return $this->hidden_by_deletion === true;
     }
 
     /**

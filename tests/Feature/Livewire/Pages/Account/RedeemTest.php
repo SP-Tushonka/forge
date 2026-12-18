@@ -56,9 +56,8 @@ it('hands the account back, signs the claimant in and clears the tombstone', fun
     expect($user->email)->toBe('owner@example.com')
         ->and($user->email_tombstone)->toBeNull()
         ->and($user->email_verified_at)->not->toBeNull()
-        ->and(Hash::check('a-very-good-password', (string) $user->password))->toBeTrue();
-
-    expect(AccountRecovery::query()->whereNull('consumed_at')->count())->toBe(0);
+        ->and(Hash::check('a-very-good-password', (string) $user->password))->toBeTrue()
+        ->and(AccountRecovery::query()->whereNull('consumed_at')->count())->toBe(0);
 });
 
 it('rejects a password that fails the registration rules', function (): void {

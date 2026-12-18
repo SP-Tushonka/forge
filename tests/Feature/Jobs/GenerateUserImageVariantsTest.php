@@ -164,7 +164,7 @@ describe('search index sync', function (): void {
 
         Queue::fake();
 
-        (new GenerateUserImageVariants($user, UserImageType::ProfilePhoto))->handle(app(ThumbnailService::class));
+        new GenerateUserImageVariants($user, UserImageType::ProfilePhoto)->handle(resolve(ThumbnailService::class));
 
         Queue::assertPushed(MakeSearchable::class);
     });
@@ -174,7 +174,7 @@ describe('search index sync', function (): void {
 
         Queue::fake();
 
-        (new GenerateUserImageVariants($user, UserImageType::CoverPhoto))->handle(app(ThumbnailService::class));
+        new GenerateUserImageVariants($user, UserImageType::CoverPhoto)->handle(resolve(ThumbnailService::class));
 
         Queue::assertNotPushed(MakeSearchable::class);
     });

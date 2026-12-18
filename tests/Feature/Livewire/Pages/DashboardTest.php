@@ -35,7 +35,7 @@ it('shows an empty state to users without mods', function (): void {
         ->assertSee(route('mod.create'));
 });
 
-it('lists only the user\'s own and co-authored mods', function (): void {
+it("lists only the user's own and co-authored mods", function (): void {
     Mod::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Mod']);
     $coAuthored = Mod::factory()->create(['name' => 'Beta Mod']);
     $coAuthored->addCollaborator($this->user);
@@ -51,6 +51,7 @@ it('lists only the user\'s own and co-authored mods', function (): void {
 it('omits co-authored mods where the user cannot view stats', function (): void {
     $withStats = Mod::factory()->create(['name' => 'Beta Mod']);
     $withStats->addCollaborator($this->user, [CollaboratorPermission::ViewStats]);
+
     $withoutStats = Mod::factory()->create(['name' => 'Gamma Mod']);
     $withoutStats->addCollaborator($this->user, [CollaboratorPermission::EditDetails]);
 

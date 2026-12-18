@@ -279,7 +279,7 @@ describe('Mod Version Edit Form', function (): void {
             $component = Livewire::test('pages::mod-version.edit', ['mod' => $mod, 'modVersion' => $modVersion]);
 
             foreach (['link', 'sptVersionConstraint', 'virusTotalLinks', 'matchingSptVersions', 'newModGuid'] as $property) {
-                expect(property_exists($component->instance(), $property))->toBeFalse();
+                expect($component->instance())->not->toHaveProperty($property);
             }
 
             $component->assertDontSee('Download Link');

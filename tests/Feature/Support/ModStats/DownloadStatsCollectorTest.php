@@ -66,7 +66,7 @@ it('ignores other events and other visitable types', function (): void {
         ],
     ]);
 
-    expect($this->collector->forDay($this->day))->toBe([]);
+    expect($this->collector->forDay($this->day))->toBeEmpty();
 });
 
 it('groups day downloads by SPT line from the tracking event', function (): void {

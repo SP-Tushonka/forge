@@ -44,7 +44,7 @@ it('sends guests to the login page', function (): void {
     $this->get($this->url)->assertRedirect(route('login'));
 });
 
-it('still shows stats for the owner\'s unpublished and disabled mods', function (): void {
+it("still shows stats for the owner's unpublished and disabled mods", function (): void {
     $unpublished = Mod::factory()->unpublished()->create(['owner_id' => $this->owner->id]);
     $disabled = Mod::factory()->disabled()->create(['owner_id' => $this->owner->id]);
 

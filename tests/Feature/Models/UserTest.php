@@ -796,6 +796,7 @@ describe('ban in force', function (): void {
     it('returns the temporary ban that ends last', function (): void {
         $user = User::factory()->create();
         $user->ban(['comment' => 'Short', 'expired_at' => now()->addDays(2)]);
+
         $long = $user->ban(['comment' => 'Long', 'expired_at' => now()->addDays(20)]);
 
         expect($user->banInForce()->id)->toBe($long->id)

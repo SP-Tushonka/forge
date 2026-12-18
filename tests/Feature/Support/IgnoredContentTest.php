@@ -84,9 +84,9 @@ describe('hidden mods', function (): void {
         $mod = Mod::factory()->create();
         $this->viewer->ignoreMod($mod);
 
-        expect(IgnoredContent::hiddenModIds(null))->toBe([])
-            ->and(IgnoredContent::hiddenModIds(User::factory()->create()))->toBe([])
-            ->and(PublicViewpoint::run(fn (): array => IgnoredContent::hiddenModIds($this->viewer)))->toBe([]);
+        expect(IgnoredContent::hiddenModIds(null))->toBeEmpty()
+            ->and(IgnoredContent::hiddenModIds(User::factory()->create()))->toBeEmpty()
+            ->and(PublicViewpoint::run(fn (): array => IgnoredContent::hiddenModIds($this->viewer)))->toBeEmpty();
     });
 
     it('stops hiding a mod once it is unignored', function (): void {

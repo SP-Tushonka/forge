@@ -135,7 +135,7 @@ final class ProcessChatMessageNotification implements ShouldQueue
      */
     private function notifyModeratorChatSubscribers(Conversation $chat, User $chatUser): void
     {
-        foreach (app(ModeratorChatService::class)->subscriptionsFor($chat) as $subscription) {
+        foreach (resolve(ModeratorChatService::class)->subscriptionsFor($chat) as $subscription) {
             $staff = $subscription->user;
 
             if (! $staff->email_moderation_notifications_enabled) {
@@ -164,8 +164,11 @@ final class ProcessChatMessageNotification implements ShouldQueue
             }
 
             $messages = $messagesQuery->get();
+            if ($messages->isEmpty()) {
+                continue;
+            }
 
-            if ($messages->isEmpty() || $this->notifiedRecently($lastNotifiedAt)) {
+            if ($this->notifiedRecently($lastNotifiedAt)) {
                 continue;
             }
 

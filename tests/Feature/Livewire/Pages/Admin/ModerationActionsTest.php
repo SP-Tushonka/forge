@@ -225,6 +225,7 @@ it('paginates actions correctly', function (): void {
 it("links a row to each recipient's chat", function (): void {
     $mod = Mod::factory()->create();
     $mod->addCollaborator(User::factory()->create());
+
     $event = TrackingEvent::factory()->moderationAction()->create([
         'event_name' => TrackingEventType::MOD_DISABLE->value,
         'visitor_id' => $this->adminUser->id,
@@ -232,7 +233,7 @@ it("links a row to each recipient's chat", function (): void {
         'visitable_id' => $mod->id,
     ]);
 
-    $messages = app(ModeratorChatService::class)->postActionEntry($event, $mod, 'msg');
+    $messages = resolve(ModeratorChatService::class)->postActionEntry($event, $mod, 'msg');
     expect($messages)->toHaveCount(2);
 
     $this->actingAs($this->adminUser);
