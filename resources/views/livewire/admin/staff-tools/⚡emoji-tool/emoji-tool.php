@@ -107,49 +107,6 @@ new class extends Component
     }
 
     /**
-     * The codepoints Twemoji actually ships, as a lookup set. Cached: the directory only changes on deploy, and
-     * scanning 3,800 files on every render would be wasteful.
-     *
-     * @return array<string, true>
-     */
-    private function artwork(): array
-    {
-        /** @var array<string, true> */
-        return Cache::remember('emoji.twemoji-artwork', 3600, function (): array {
-            $index = [];
-
-            foreach (scandir(public_path('vendor/twemoji/svg')) ?: [] as $file) {
-                if (str_ends_with((string) $file, '.svg')) {
-                    $index[substr((string) $file, 0, -4)] = true;
-                }
-            }
-
-            return $index;
-        });
-    }
-
-    /**
-     * The vendor shortcode map, narrowed once. ElGigi's Emoji::$codes is declared as a bare array.
-     *
-     * Keys are array-key rather than string on purpose: PHP stores numeric string keys as integers, so shortcodes
-     * like "100" and "1234" come back as ints no matter how they are written.
-     *
-     * @return array<array-key, string>
-     */
-    private function knownEmoji(): array
-    {
-        $known = [];
-
-        foreach (EmojiCodes::$codes as $shortcode => $glyph) {
-            if (is_string($glyph)) {
-                $known[$shortcode] = $glyph;
-            }
-        }
-
-        return $known;
-    }
-
-    /**
      * Retire or restore an emoji. Reactions that already use it are never touched.
      */
     public function toggleEnabled(int $emojiId): void
@@ -333,17 +290,6 @@ new class extends Component
         $this->recordChange('updated', $emoji);
     }
 
-    /**
-     * Shortcodes reach markup as :name: and as data-test hooks, so the character set is kept tight. It matches what
-     * the vendor map already uses, which includes forms like "+1", "8ball" and "1st_place_medal".
-     */
-    private function shortcodeIsWellFormed(string $shortcode): bool
-    {
-        return $shortcode !== ''
-            && mb_strlen($shortcode) <= 50
-            && preg_match('/^[a-z0-9_+-]+$/', $shortcode) === 1;
-    }
-
     public function addEmoji(string $shortcode): void
     {
         $shortcode = mb_strtolower(mb_trim($shortcode));
@@ -399,26 +345,6 @@ new class extends Component
         ]);
 
         $this->recordChange('added', $emoji);
-    }
-
-    /**
-     * No JPEG: emoji need transparency. No SVG: it is an XML document that can carry scripts, and no upload path in
-     * this codebase accepts one. ProcessableAnimation is the rule avatars already use - it pings the file without
-     * decoding pixel data, so a decompression bomb is refused before any processing happens.
-     *
-     * @return array<string, array<int, mixed>>
-     */
-    private function uploadRules(): array
-    {
-        return [
-            'upload' => [
-                'required',
-                'mimes:png,webp,gif',
-                'max:512',
-                'dimensions:min_width=32,min_height=32,max_width=1024,max_height=1024',
-                new ProcessableAnimation,
-            ],
-        ];
     }
 
     /**
@@ -546,6 +472,80 @@ new class extends Component
         $this->reset('upload', 'uploadShortcode', 'uploadLabel');
 
         $this->recordChange('uploaded', $emoji);
+    }
+
+    /**
+     * The codepoints Twemoji actually ships, as a lookup set. Cached: the directory only changes on deploy, and
+     * scanning 3,800 files on every render would be wasteful.
+     *
+     * @return array<string, true>
+     */
+    private function artwork(): array
+    {
+        /** @var array<string, true> */
+        return Cache::remember('emoji.twemoji-artwork', 3600, function (): array {
+            $index = [];
+
+            foreach (scandir(public_path('vendor/twemoji/svg')) ?: [] as $file) {
+                if (str_ends_with((string) $file, '.svg')) {
+                    $index[mb_substr((string) $file, 0, -4)] = true;
+                }
+            }
+
+            return $index;
+        });
+    }
+
+    /**
+     * The vendor shortcode map, narrowed once. ElGigi's Emoji::$codes is declared as a bare array.
+     *
+     * Keys are array-key rather than string on purpose: PHP stores numeric string keys as integers, so shortcodes
+     * like "100" and "1234" come back as ints no matter how they are written.
+     *
+     * @return array<array-key, string>
+     */
+    private function knownEmoji(): array
+    {
+        $known = [];
+
+        foreach (EmojiCodes::$codes as $shortcode => $glyph) {
+            if (is_string($glyph)) {
+                $known[$shortcode] = $glyph;
+            }
+        }
+
+        return $known;
+    }
+
+    /**
+     * Shortcodes reach markup as :name: and as data-test hooks, so the character set is kept tight. It matches what
+     * the vendor map already uses, which includes forms like "+1", "8ball" and "1st_place_medal".
+     */
+    private function shortcodeIsWellFormed(string $shortcode): bool
+    {
+        return $shortcode !== ''
+            && mb_strlen($shortcode) <= 50
+            && preg_match('/^[a-z0-9_+-]+$/', $shortcode) === 1;
+    }
+
+    /**
+     * No JPEG: emoji need transparency. No SVG: it is an XML document that can carry scripts, and no upload path in
+     * this codebase accepts one. ProcessableAnimation is the rule avatars already use - it pings the file without
+     * decoding pixel data, so a decompression bomb is refused before any processing happens.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    private function uploadRules(): array
+    {
+        return [
+            'upload' => [
+                'required',
+                'mimes:png,webp,gif',
+                'max:512',
+                'dimensions:min_width=32,min_height=32,max_width=1024,max_height=1024',
+                new ProcessableAnimation,
+            ],
+        ];
     }
 
     /**

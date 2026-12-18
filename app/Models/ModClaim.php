@@ -57,7 +57,7 @@ final class ModClaim extends Model
     }
 
     /**
-     * Whether the token window has passed. Escalated claims never expire, they wait on a moderator 
+     * Whether the token window has passed. Escalated claims never expire, they wait on a moderator
      * to either reject or approve
      */
     public function isExpired(): bool

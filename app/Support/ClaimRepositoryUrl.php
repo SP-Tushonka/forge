@@ -55,7 +55,7 @@ final class ClaimRepositoryUrl
 
     /**
      * Grab the github or gitlab license *grabby hands*
-     * 
+     *
      * @param  string|null  $fileName  Defaults to the claim file.
      */
     public static function defaultBranchFileUrl(string $url, ?string $fileName = null): ?string
