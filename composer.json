@@ -88,7 +88,7 @@
             "./vendor/bin/rector process --dry-run --config=rector.php"
         ],
         "coverage": [
-            "./vendor/bin/pest --type-coverage --min=100"
+            "@php -d memory_limit=1G ./vendor/bin/pest --type-coverage --min=100"
         ],
         "phpstan": [
             "./vendor/bin/phpstan analyse --memory-limit=512M"
