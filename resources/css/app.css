@@ -22,8 +22,8 @@ dialog[data-modal]::backdrop {
 
 @theme {
     --font-sans:
-        'Figtree Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+        'Figtree Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
     --container-page: 96rem;
     --color-accent: var(--color-cyan-500);
     --color-accent-content: var(--color-cyan-600);

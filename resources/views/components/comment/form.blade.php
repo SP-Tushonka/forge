@@ -1,4 +1,12 @@
-@props(['formKey', 'submitAction', 'placeholder', 'submitText', 'cancelAction' => null, 'dataTest' => null, 'showUpdateRequestWarning' => true])
+@props([
+    'formKey',
+    'submitAction',
+    'placeholder',
+    'submitText',
+    'cancelAction' => null,
+    'dataTest' => null,
+    'showUpdateRequestWarning' => true,
+])
 
 <form
     x-data="{ hasLogFile: false }"

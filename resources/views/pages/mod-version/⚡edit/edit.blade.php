@@ -59,44 +59,45 @@
                                                     </p>
                                                 </div>
                                                 @if ($this->canEditMod)
-                                                <div class="flex items-start gap-3">
-                                                    <div class="flex-1">
-                                                        <flux:select
-                                                            variant="listbox"
-                                                            searchable
-                                                            wire:model.live="newModCategoryId"
-                                                            placeholder="Choose category..."
+                                                    <div class="flex items-start gap-3">
+                                                        <div class="flex-1">
+                                                            <flux:select
+                                                                variant="listbox"
+                                                                searchable
+                                                                wire:model.live="newModCategoryId"
+                                                                placeholder="Choose category..."
+                                                            >
+                                                                @foreach ($this->categories as $category)
+                                                                    <flux:select.option value="{{ $category->id }}">
+                                                                        {{ $category->title }}
+                                                                    </flux:select.option>
+                                                                @endforeach
+                                                            </flux:select>
+                                                        </div>
+                                                        <flux:button
+                                                            variant="primary"
+                                                            size="sm"
+                                                            wire:click="saveCategory"
+                                                            wire:loading.attr="disabled"
+                                                            type="button"
+                                                            class="mt-1"
                                                         >
-                                                            @foreach ($this->categories as $category)
-                                                                <flux:select.option value="{{ $category->id }}">
-                                                                    {{ $category->title }}
-                                                                </flux:select.option>
-                                                            @endforeach
-                                                        </flux:select>
+                                                            <span
+                                                                wire:loading.remove
+                                                                wire:target="saveCategory"
+                                                            >{{ __('Save Category') }}</span>
+                                                            <span
+                                                                wire:loading
+                                                                wire:target="saveCategory"
+                                                            >{{ __('Saving...') }}</span>
+                                                        </flux:button>
                                                     </div>
-                                                    <flux:button
-                                                        variant="primary"
-                                                        size="sm"
-                                                        wire:click="saveCategory"
-                                                        wire:loading.attr="disabled"
-                                                        type="button"
-                                                        class="mt-1"
-                                                    >
-                                                        <span
-                                                            wire:loading.remove
-                                                            wire:target="saveCategory"
-                                                        >{{ __('Save Category') }}</span>
-                                                        <span
-                                                            wire:loading
-                                                            wire:target="saveCategory"
-                                                        >{{ __('Saving...') }}</span>
-                                                    </flux:button>
-                                                </div>
                                                 @else
                                                     <p
                                                         class="text-sm font-medium"
                                                         data-test="category-needs-edit-details"
-                                                    >{{ __('Ask a teammate with Edit details to set the category.') }}</p>
+                                                    >{{ __('Ask a teammate with Edit details to set the category.') }}
+                                                    </p>
                                                 @endif
                                                 <flux:error name="newModCategoryId" />
                                             </div>
@@ -138,11 +139,15 @@
                                 data-test="builds-note"
                             >
                                 <flux:callout.text>
-                                    {!! __('This version has :builds (:labels). Download links, SPT ranges and VirusTotal links are managed per build on the <a href=":url" class="underline hover:no-underline">Versions tab</a>.', [
-                                        'builds' => $this->builds->count() === 1 ? __('1 build') : __(':count builds', ['count' => $this->builds->count()]),
-                                        'labels' => e($this->builds->map->label()->implode(', ')),
-                                        'url' => e($modVersion->mod->detail_url . '#versions'),
-                                    ]) !!}
+                                    {!! __(
+                                        'This version has :builds (:labels). Download links, SPT ranges and VirusTotal links are managed per build on the <a href=":url" class="underline hover:no-underline">Versions tab</a>.',
+                                        [
+                                            'builds' =>
+                                                $this->builds->count() === 1 ? __('1 build') : __(':count builds', ['count' => $this->builds->count()]),
+                                            'labels' => e($this->builds->map->label()->implode(', ')),
+                                            'url' => e($modVersion->mod->detail_url . '#versions'),
+                                        ],
+                                    ) !!}
                                 </flux:callout.text>
                             </flux:callout>
 

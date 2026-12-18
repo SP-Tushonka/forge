@@ -28,7 +28,8 @@
                                     class="hover:underline"
                                 >{{ $ignore->mod->name }}</a>
                             </flux:heading>
-                            <flux:text size="sm">{{ __('Ignored') }} {{ $ignore->created_at->diffForHumans() }}</flux:text>
+                            <flux:text size="sm">{{ __('Ignored') }} {{ $ignore->created_at->diffForHumans() }}
+                            </flux:text>
                         </div>
                         <flux:button
                             wire:click="stopIgnoring({{ $ignore->mod_id }})"

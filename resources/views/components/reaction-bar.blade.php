@@ -1,13 +1,6 @@
 @blaze
 
-@props([
-    'reactableType',
-    'reactableId',
-    'counts' => [],
-    'mine' => [],
-    'whitelist' => null,
-    'canReact' => false,
-])
+@props(['reactableType', 'reactableId', 'counts' => [], 'mine' => [], 'whitelist' => null, 'canReact' => false])
 
 @php
     $emoji = $whitelist ?? collect();

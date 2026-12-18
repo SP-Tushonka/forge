@@ -13,7 +13,7 @@
             <div class="flex items-center">
                 <flux:icon.eye-slash
                     variant="{{ $this->isIgnored ? 'solid' : 'outline' }}"
-                    class="sm:mr-1.5 size-4 {{ $this->isIgnored ? 'text-red-400' : 'text-white' }}"
+                    class="{{ $this->isIgnored ? 'text-red-400' : 'text-white' }} size-4 sm:mr-1.5"
                 />
                 <span class="hidden sm:inline">{{ $this->isIgnored ? __('Stop ignoring') : __('Ignore mod') }}</span>
             </div>

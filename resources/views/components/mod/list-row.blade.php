@@ -44,7 +44,10 @@
 
             <div class="flex min-w-0 items-center gap-3 text-xs text-gray-400">
                 <span class="truncate">{{ __('by :owner', ['owner' => $mod->owner?->name ?? __('Unknown')]) }}</span>
-                <span class="inline-flex shrink-0 items-center gap-1" title="{{ Number::format($mod->downloads) }} {{ __(Str::plural('Download', $mod->downloads)) }}">
+                <span
+                    class="inline-flex shrink-0 items-center gap-1"
+                    title="{{ Number::format($mod->downloads) }} {{ __(Str::plural('Download', $mod->downloads)) }}"
+                >
                     <flux:icon.arrow-down-tray class="size-3.5" />
                     {{ Number::downloads($mod->downloads) }}
                 </span>

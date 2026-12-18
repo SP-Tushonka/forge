@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Middleware\RejectBannedUser;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 
 it('explains a warning ban with the latest warning message', function (): void {
@@ -12,10 +13,13 @@ it('explains a warning ban with the latest warning message', function (): void {
     $user = User::factory()->create();
     $user->ban(['comment' => 'Stop posting links.', 'metas' => ['active_warnings' => 3], 'expired_at' => now()->addMonth()]);
 
-    $this->actingAs($user)->get(route('home'))
-        ->assertStatus(403)
+    $response = $this->actingAs($user)->get(route('home'));
+
+    expect(Str::squish((string) $response->getContent()))
+        ->toContain('You reached 3 active warnings, which means a 30-day ban.');
+
+    $response->assertStatus(403)
         ->assertSee('Your account is banned')
-        ->assertSee('You reached 3 active warnings, which means a 30-day ban.')
         ->assertSee('Stop posting links.')
         ->assertSee('Warnings expire 2 years after they were issued.')
         ->assertSee('To appeal, email');

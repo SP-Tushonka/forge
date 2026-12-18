@@ -78,7 +78,8 @@
 
     <h2 id="about-these-terms">1. About These Terms</h2>
 
-    <p>Welcome to The Forge, the official platform for Single Player Tushonka (SPT) modifications and community resources.
+    <p>Welcome to The Forge, the official platform for Single Player Tushonka (SPT) modifications and community
+        resources.
         These Terms of Service ("Terms") govern your use of our website, services, and community features.</p>
 
     <p>By using The Forge, you agree to these Terms. If you don't agree, please don't use our services.</p>

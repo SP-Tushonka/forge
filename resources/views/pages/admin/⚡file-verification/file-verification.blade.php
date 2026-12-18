@@ -310,7 +310,8 @@
                                         wire:key="queue-build-{{ $build->id }}"
                                         value="{{ $build->id }}"
                                     >
-                                        v{{ $modVersion->version }} ({{ $build->label() }}): {{ $this->queueBuildStatus($build) }}
+                                        v{{ $modVersion->version }} ({{ $build->label() }}):
+                                        {{ $this->queueBuildStatus($build) }}
                                     </flux:select.option>
                                 @endforeach
                             @endforeach

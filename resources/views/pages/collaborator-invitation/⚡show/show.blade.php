@@ -26,7 +26,10 @@
                 </flux:heading>
                 <flux:text>
                     {{ __('Invited by :name', ['name' => $invitation->invitedBy?->name]) }}
-                    <flux:link :href="$subject->detail_url" class="ml-2">{{ __('View :name', ['name' => $subject->name]) }}</flux:link>
+                    <flux:link
+                        :href="$subject->detail_url"
+                        class="ml-2"
+                    >{{ __('View :name', ['name' => $subject->name]) }}</flux:link>
                 </flux:text>
             </div>
 

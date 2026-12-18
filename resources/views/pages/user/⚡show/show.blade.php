@@ -151,7 +151,8 @@
                         >
                             <div class="flex flex-col gap-2 text-sm">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <div class="text-base font-semibold">{{ __('This user is currently banned') }}</div>
+                                    <div class="text-base font-semibold">{{ __('This user is currently banned') }}
+                                    </div>
                                     @if ($activeBan->metas['active_warnings'] ?? null)
                                         <flux:badge size="sm">{{ __('Automatic (warnings)') }}</flux:badge>
                                     @endif
@@ -215,7 +216,8 @@
                         class="mb-6"
                         data-test="ignored-content-banner"
                     >
-                        <flux:callout.text>{{ __("You're ignoring content from :name.", ['name' => $user->name]) }}</flux:callout.text>
+                        <flux:callout.text>{{ __("You're ignoring content from :name.", ['name' => $user->name]) }}
+                        </flux:callout.text>
                         <x-slot name="actions">
                             <flux:button
                                 size="sm"
@@ -337,7 +339,8 @@
                         >
                             <div class="flex flex-col gap-2 text-sm">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <div class="text-base font-semibold">{{ __('This user is currently banned') }}</div>
+                                    <div class="text-base font-semibold">{{ __('This user is currently banned') }}
+                                    </div>
                                     @if ($activeBan->metas['active_warnings'] ?? null)
                                         <flux:badge size="sm">{{ __('Automatic (warnings)') }}</flux:badge>
                                     @endif

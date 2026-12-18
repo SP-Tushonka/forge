@@ -59,7 +59,7 @@
                     submit-action="createReply({{ $comment->id }})"
                     submit-text="{{ __('Post Reply') }}"
                     cancel-action="toggleReplyForm({{ $comment->id }})"
-                    :show-update-request-warning="! $manager->trustedCommenter"
+                    :show-update-request-warning="!$manager->trustedCommenter"
                 />
             </div>
         </div>
@@ -76,7 +76,7 @@
                     submit-action="updateComment({{ $comment->id }})"
                     submit-text="{{ __('Update Comment') }}"
                     cancel-action="toggleEditForm({{ $comment->id }})"
-                    :show-update-request-warning="! $manager->trustedCommenter"
+                    :show-update-request-warning="!$manager->trustedCommenter"
                 />
             </div>
         </div>

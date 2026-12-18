@@ -70,7 +70,8 @@
     <h2 id="community-vision">1. Our Community Vision</h2>
 
     <p>The Forge is built on the principles of collaboration, creativity, and mutual respect. We're a community of
-        modders, players, and enthusiasts who share a passion for Single Player Tushonka. These Community Standards ensure
+        modders, players, and enthusiasts who share a passion for Single Player Tushonka. These Community Standards
+        ensure
         everyone can participate in a welcoming, productive environment.</p>
 
     <h4 id="our-core-values">Our Core Values:</h4>

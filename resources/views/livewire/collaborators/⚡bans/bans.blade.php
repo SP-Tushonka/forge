@@ -99,7 +99,8 @@
                                 </div>
                             </div>
                         @empty
-                            <p class="py-4 text-sm text-gray-400">{{ __('Nobody is banned from commenting here.') }}</p>
+                            <p class="py-4 text-sm text-gray-400">{{ __('Nobody is banned from commenting here.') }}
+                            </p>
                         @endforelse
                     </div>
                 </div>

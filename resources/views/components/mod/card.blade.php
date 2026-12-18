@@ -101,13 +101,11 @@
                             @endif
                             @if ($lastDownload)
                                 <flux:tooltip position="bottom">
-                                    <span
-                                        @class([
-                                            'inline-flex items-center gap-1 text-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
-                                            'bg-cyan-950/70 text-cyan-200 ring-cyan-800/60' => $updateAvailable,
-                                            'bg-emerald-950/60 text-emerald-300 ring-emerald-800/60' => ! $updateAvailable,
-                                        ])
-                                    >
+                                    <span @class([
+                                        'inline-flex items-center gap-1 text-nowrap rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset',
+                                        'bg-cyan-950/70 text-cyan-200 ring-cyan-800/60' => $updateAvailable,
+                                        'bg-emerald-950/60 text-emerald-300 ring-emerald-800/60' => !$updateAvailable,
+                                    ])>
                                         @if ($updateAvailable)
                                             <flux:icon.arrow-path class="size-3.5" />
                                             {{ __('Update') }}
@@ -120,9 +118,11 @@
                                     <flux:tooltip.content class="space-y-0.5 text-left">
                                         @if ($updateAvailable)
                                             <p class="font-semibold text-cyan-300">{{ __('Update available') }}</p>
-                                            <p>{{ __('You have v:old, v:new is out', ['old' => $lastDownload->version, 'new' => $version?->version]) }}</p>
+                                            <p>{{ __('You have v:old, v:new is out', ['old' => $lastDownload->version, 'new' => $version?->version]) }}
+                                            </p>
                                         @else
-                                            <p class="font-semibold text-emerald-300">{{ __('You have the latest version') }}</p>
+                                            <p class="font-semibold text-emerald-300">
+                                                {{ __('You have the latest version') }}</p>
                                         @endif
                                         <p class="text-zinc-400">
                                             {{ __('Downloaded v:version on :date', ['version' => $lastDownload->version, 'date' => $lastDownload->downloaded_at->format('M j, Y')]) }}

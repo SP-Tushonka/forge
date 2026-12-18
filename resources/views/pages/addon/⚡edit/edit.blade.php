@@ -260,7 +260,9 @@
 
                             <flux:field class="col-span-6">
                                 <flux:label>{{ __('Collaborators') }}</flux:label>
-                                <flux:description>{{ __('Invite people to work on this addon and choose what each of them can do.') }}</flux:description>
+                                <flux:description>
+                                    {{ __('Invite people to work on this addon and choose what each of them can do.') }}
+                                </flux:description>
                                 <div>
                                     <flux:button
                                         size="sm"

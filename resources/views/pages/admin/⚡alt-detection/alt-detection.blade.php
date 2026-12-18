@@ -280,14 +280,17 @@
                                                     <tbody class="divide-y divide-gray-800 border-t border-gray-700">
                                                         @foreach ($candidate->sharedDevices as $sharedDevice)
                                                             <tr>
-                                                                <td class="whitespace-nowrap px-3 py-2 align-top text-gray-100">
+                                                                <td
+                                                                    class="whitespace-nowrap px-3 py-2 align-top text-gray-100">
                                                                     {{ $sharedDevice->label }}</td>
                                                                 <td
                                                                     class="whitespace-nowrap px-3 py-2 align-top font-mono text-gray-400">
-                                                                    {{ $sharedDevice->firstSeen !== '' ? $sharedDevice->firstSeen : 'Kept on ban' }}</td>
+                                                                    {{ $sharedDevice->firstSeen !== '' ? $sharedDevice->firstSeen : 'Kept on ban' }}
+                                                                </td>
                                                                 <td
                                                                     class="whitespace-nowrap px-3 py-2 align-top font-mono text-gray-400">
-                                                                    {{ $sharedDevice->lastSeen !== '' ? $sharedDevice->lastSeen : '—' }}</td>
+                                                                    {{ $sharedDevice->lastSeen !== '' ? $sharedDevice->lastSeen : '—' }}
+                                                                </td>
                                                                 <td class="px-3 py-2 align-top">
                                                                     @if (count($sharedDevice->otherAccounts) > 0)
                                                                         <div class="flex max-w-xs flex-wrap gap-1">
