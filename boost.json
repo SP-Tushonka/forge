@@ -1,0 +1,28 @@
+{
+    "agents": [
+        "claude_code",
+        "copilot"
+    ],
+    "cloud": false,
+    "guidelines": false,
+    "mcp": false,
+    "packages": [
+        "barryvdh/laravel-debugbar"
+    ],
+    "skills": [
+        "infer-conventions",
+        "fortify-development",
+        "laravel-best-practices",
+        "testing-best-practices",
+        "configuring-horizon",
+        "configure-nightwatch",
+        "octane-development",
+        "scout-development",
+        "socialite-development",
+        "fluxui-development",
+        "livewire-development",
+        "echo-development",
+        "tailwindcss-development",
+        "debug-using-debugbar"
+    ]
+}
