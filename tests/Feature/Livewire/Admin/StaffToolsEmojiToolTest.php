@@ -536,9 +536,9 @@ describe('EmojiTool deletion warning', function (): void {
     });
 
     it('treats the variation selector as the same emoji', function (): void {
-        // The stored heart is U+2764 U+FE0F and the vendor map holds a bare U+2764. Comparing the glyphs themselves
-        // would call these different emoji and warn staff that markdown would change, which is false.
+        // Stores the heart without U+FE0F, the one codepoint by which it differs from the vendor map's glyph.
         $heart = Emoji::query()->where('shortcode', 'heart')->sole();
+        $heart->update(['glyph' => "\u{2764}"]);
 
         $component = Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')

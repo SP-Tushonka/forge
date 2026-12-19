@@ -89,13 +89,11 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
                 'updated_at',
             ])
             ->with([
-                'verifiable' => function (Relation $relation): void {
-                    if ($relation instanceof MorphTo) {
-                        $relation->morphWith([
-                            ModVersion::class => ['mod'],
-                            AddonVersion::class => ['addon'],
-                        ]);
-                    }
+                'verifiable' => function (MorphTo $relation): void {
+                    $relation->morphWith([
+                        ModVersion::class => ['mod'],
+                        AddonVersion::class => ['addon'],
+                    ]);
                 },
                 ...self::BUILD_RELATIONS,
             ]);

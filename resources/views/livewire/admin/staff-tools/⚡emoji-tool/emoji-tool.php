@@ -163,8 +163,8 @@ new class extends Component
      * the modal can be specific rather than vague: null means staff invented the shortcode - :gold: is not standard,
      * so comments using it drop back to plain text - while a glyph means markdown carries on without us.
      *
-     * `fallbackMatches` compares the two by codepoint rather than by string. The stored heart is U+2764 U+FE0F and
-     * the vendor's is a bare U+2764: the same emoji, so saying markdown would render "a different one" would be a lie.
+     * `fallbackMatches` compares the two by codepoint rather than by string, so glyphs that differ only by the U+FE0F
+     * variation selector count as the same emoji.
      *
      * @return array{emoji: Emoji, reactions: int, fallback: string|null, fallbackMatches: bool}|null
      */
