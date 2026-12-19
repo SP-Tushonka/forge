@@ -1373,8 +1373,7 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     #[Scope]
     protected function conversationSearch(Builder $query, self $user, string $search): Builder
     {
-        return $query
-            ->where('id', '!=', $user->id)
+        return $query->whereKeyNot($user)
             ->whereNotNull('email_verified_at')
             ->whereDoesntHave('bans', function (Builder $query): void {
                 $query->whereNull('expired_at')->orWhere('expired_at', '>', now());

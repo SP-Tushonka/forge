@@ -27,7 +27,7 @@ final class AddonSeeder extends Seeder
     {
         $this->initializeFaker();
 
-        $mods = Mod::query()->get(['id', 'owner_id']);
+        $mods = Mod::all(['id', 'owner_id']);
         /** @var list<int> $userIds */
         $userIds = User::query()->pluck('id')->all();
         /** @var list<int> $licenseIds */
@@ -181,9 +181,9 @@ final class AddonSeeder extends Seeder
      */
     private function addCollaborators(array $addonIds, array $userIds): void
     {
-        $users = User::query()->whereIn('id', $userIds)->get(['id']);
+        $users = User::query()->whereKey($userIds)->get(['id']);
 
-        foreach (Addon::query()->withoutGlobalScopes()->whereIn('id', $addonIds)->get(['id', 'owner_id']) as $addon) {
+        foreach (Addon::query()->withoutGlobalScopes()->whereKey($addonIds)->get(['id', 'owner_id']) as $addon) {
             $candidates = array_values($users->where('id', '!=', $addon->owner_id)->all());
             $count = min(random_int(1, 2), count($candidates));
             if (random_int(0, 9) >= 3) {

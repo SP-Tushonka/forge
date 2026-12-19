@@ -227,7 +227,7 @@ new #[Layout('layouts::base')] class extends Component
         );
 
         return SptVersion::query()
-            ->whereIn('id', $ids)
+            ->whereKey($ids)
             ->orderByDesc('version_major')
             ->orderByDesc('version_minor')
             ->orderByDesc('version_patch')

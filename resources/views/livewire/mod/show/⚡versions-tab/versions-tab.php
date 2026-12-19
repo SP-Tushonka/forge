@@ -40,8 +40,7 @@ new #[Lazy] class extends Component
     #[Computed]
     public function mod(): Mod
     {
-        return Mod::query()
-            ->with(['latestVersion', 'latestLegacyVersion'])
+        return Mod::with(['latestVersion', 'latestLegacyVersion'])
             ->findOrFail($this->modId);
     }
 

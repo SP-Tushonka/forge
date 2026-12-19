@@ -30,7 +30,7 @@ describe('PublishedScope', function (): void {
                 'published_at' => Date::now()->addDay(),
             ]);
 
-            $results = Mod::query()->get();
+            $results = Mod::all();
 
             expect($results->pluck('id'))->toContain($publishedMod->id)->not->toContain($unpublishedMod->id)->not->toContain($futureMod->id);
         });
@@ -47,7 +47,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->admin);
-            $results = Mod::query()->get();
+            $results = Mod::all();
 
             expect($results->pluck('id'))->toContain($publishedMod->id)
                 ->toContain($unpublishedMod->id)
@@ -73,7 +73,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->owner);
-            $results = Mod::query()->get();
+            $results = Mod::all();
 
             expect($results->pluck('id'))->toContain($publishedMod->id)
                 ->toContain($unpublishedMod->id)
@@ -87,7 +87,7 @@ describe('PublishedScope', function (): void {
             $mod->addCollaborator($this->author);
 
             $this->actingAs($this->author);
-            $results = Mod::query()->get();
+            $results = Mod::all();
 
             expect($results->pluck('id'))->toContain($mod->id);
         });
@@ -109,7 +109,7 @@ describe('PublishedScope', function (): void {
                 'published_at' => Date::now()->addDay(),
             ]);
 
-            $results = ModVersion::query()->get();
+            $results = ModVersion::all();
 
             expect($results->pluck('id'))->toContain($publishedVersion->id)->not->toContain($unpublishedVersion->id)->not->toContain($futureVersion->id);
         });
@@ -126,7 +126,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->admin);
-            $results = ModVersion::query()->get();
+            $results = ModVersion::all();
 
             expect($results->pluck('id'))->toContain($publishedVersion->id)
                 ->toContain($unpublishedVersion->id);
@@ -155,7 +155,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->owner);
-            $results = ModVersion::query()->get();
+            $results = ModVersion::all();
 
             expect($results->pluck('id'))->toContain($publishedVersion->id)
                 ->toContain($unpublishedVersion->id)->not->toContain($otherVersion->id);
@@ -171,7 +171,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->author);
-            $results = ModVersion::query()->get();
+            $results = ModVersion::all();
 
             expect($results->pluck('id'))->toContain($unpublishedVersion->id);
         });
@@ -189,7 +189,7 @@ describe('PublishedScope', function (): void {
                 'published_at' => Date::now()->addDay(),
             ]);
 
-            $results = Addon::query()->get();
+            $results = Addon::all();
 
             expect($results->pluck('id'))->toContain($publishedAddon->id)->not->toContain($unpublishedAddon->id)->not->toContain($futureAddon->id);
         });
@@ -206,7 +206,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->admin);
-            $results = Addon::query()->get();
+            $results = Addon::all();
 
             expect($results->pluck('id'))->toContain($publishedAddon->id)
                 ->toContain($unpublishedAddon->id)
@@ -232,7 +232,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->owner);
-            $results = Addon::query()->get();
+            $results = Addon::all();
 
             expect($results->pluck('id'))->toContain($publishedAddon->id)
                 ->toContain($unpublishedAddon->id)
@@ -246,7 +246,7 @@ describe('PublishedScope', function (): void {
             $addon->addCollaborator($this->author);
 
             $this->actingAs($this->author);
-            $results = Addon::query()->get();
+            $results = Addon::all();
 
             expect($results->pluck('id'))->toContain($addon->id);
         });
@@ -268,7 +268,7 @@ describe('PublishedScope', function (): void {
                 'published_at' => Date::now()->addDay(),
             ]);
 
-            $results = AddonVersion::query()->get();
+            $results = AddonVersion::all();
 
             expect($results->pluck('id'))->toContain($publishedVersion->id)->not->toContain($unpublishedVersion->id)->not->toContain($futureVersion->id);
         });
@@ -285,7 +285,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->admin);
-            $results = AddonVersion::query()->get();
+            $results = AddonVersion::all();
 
             expect($results->pluck('id'))->toContain($publishedVersion->id)
                 ->toContain($unpublishedVersion->id);
@@ -314,7 +314,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->owner);
-            $results = AddonVersion::query()->get();
+            $results = AddonVersion::all();
 
             expect($results->pluck('id'))->toContain($publishedVersion->id)
                 ->toContain($unpublishedVersion->id)->not->toContain($otherVersion->id);
@@ -330,7 +330,7 @@ describe('PublishedScope', function (): void {
             ]);
 
             $this->actingAs($this->author);
-            $results = AddonVersion::query()->get();
+            $results = AddonVersion::all();
 
             expect($results->pluck('id'))->toContain($unpublishedVersion->id);
         });
@@ -343,8 +343,8 @@ describe('PublishedScope', function (): void {
             $publishedAddon = Addon::factory()->create(['published_at' => Date::now()->subDay()]);
             $unpublishedAddon = Addon::factory()->create(['published_at' => null]);
 
-            $modResults = Mod::query()->get();
-            $addonResults = Addon::query()->get();
+            $modResults = Mod::all();
+            $addonResults = Addon::all();
 
             expect($modResults->pluck('id'))->toContain($publishedMod->id)->not->toContain($unpublishedMod->id)
                 ->and($addonResults->pluck('id'))->toContain($publishedAddon->id)->not->toContain($unpublishedAddon->id);
@@ -371,8 +371,8 @@ describe('PublishedScope', function (): void {
                 'published_at' => null,
             ]);
 
-            $modVersionResults = ModVersion::query()->get();
-            $addonVersionResults = AddonVersion::query()->get();
+            $modVersionResults = ModVersion::all();
+            $addonVersionResults = AddonVersion::all();
 
             expect($modVersionResults->pluck('id'))->toContain($publishedModVersion->id)->not->toContain($unpublishedModVersion->id)
                 ->and($addonVersionResults->pluck('id'))->toContain($publishedAddonVersion->id)->not->toContain($unpublishedAddonVersion->id);
@@ -388,7 +388,7 @@ describe('PublishedScope', function (): void {
             $this->actingAs($this->admin);
             PublicViewpoint::force(request());
 
-            $results = Mod::query()->get();
+            $results = Mod::all();
 
             expect($results->pluck('id'))->toContain($publishedMod->id)
                 ->not->toContain($unpublishedMod->id)
@@ -402,7 +402,7 @@ describe('PublishedScope', function (): void {
             $this->actingAs($this->owner);
             PublicViewpoint::force(request());
 
-            $results = Mod::query()->get();
+            $results = Mod::all();
 
             expect($results->pluck('id'))->toContain($publishedMod->id)
                 ->not->toContain($unpublishedMod->id);
@@ -415,7 +415,7 @@ describe('PublishedScope', function (): void {
             $this->actingAs($this->admin);
             PublicViewpoint::force(request());
 
-            $results = Addon::query()->get();
+            $results = Addon::all();
 
             expect($results->pluck('id'))->toContain($publishedAddon->id)
                 ->not->toContain($unpublishedAddon->id);

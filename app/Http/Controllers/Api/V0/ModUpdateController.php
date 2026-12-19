@@ -208,7 +208,7 @@ final class ModUpdateController extends Controller
 
         // Load installed mod versions with relationships
         $installedModVersions = ModVersion::with(['mod', 'sptVersions' => $this->onlyPublishedSptVersions(...), 'dependencies'])
-            ->whereIn('id', $installedModVersionIds)
+            ->whereKey($installedModVersionIds)
             ->orderBy('id')
             ->get();
 

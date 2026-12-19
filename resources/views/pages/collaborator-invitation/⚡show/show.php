@@ -35,7 +35,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function invitation(): ?CollaboratorInvitation
     {
-        $invitation = CollaboratorInvitation::query()->with(['authorable', 'invitedBy'])->find($this->invitationId);
+        $invitation = CollaboratorInvitation::with(['authorable', 'invitedBy'])->find($this->invitationId);
 
         return $invitation instanceof CollaboratorInvitation && Gate::allows('respond', [Collaborator::class, $invitation])
             ? $invitation

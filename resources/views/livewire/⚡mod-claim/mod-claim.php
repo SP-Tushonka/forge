@@ -82,7 +82,7 @@ new class extends Component
     #[Computed]
     public function hasAutomaticSource(): bool
     {
-        $mod = Mod::query()->with('sourceCodeLinks')->find($this->modId);
+        $mod = Mod::with('sourceCodeLinks')->find($this->modId);
 
         if ($mod === null) {
             return false;

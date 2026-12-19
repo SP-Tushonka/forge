@@ -17,7 +17,7 @@ describe('PublishedSptVersionScope', function (): void {
         $unpublished = SptVersion::factory()->create(['version' => '1.0.1', 'publish_date' => null]);
         $future = SptVersion::factory()->create(['version' => '1.0.2', 'publish_date' => Date::now()->addDay()]);
 
-        $results = SptVersion::query()->get();
+        $results = SptVersion::all();
 
         expect($results->pluck('id'))->toContain($published->id)
             ->not->toContain($unpublished->id)
@@ -29,7 +29,7 @@ describe('PublishedSptVersionScope', function (): void {
         $unpublished = SptVersion::factory()->create(['version' => '1.0.1', 'publish_date' => null]);
 
         $this->actingAs($this->admin);
-        $results = SptVersion::query()->get();
+        $results = SptVersion::all();
 
         expect($results->pluck('id'))->toContain($published->id)
             ->toContain($unpublished->id);
@@ -42,7 +42,7 @@ describe('PublishedSptVersionScope', function (): void {
         $this->actingAs($this->admin);
         PublicViewpoint::force(request());
 
-        $results = SptVersion::query()->get();
+        $results = SptVersion::all();
 
         expect($results->pluck('id'))->toContain($published->id)
             ->not->toContain($unpublished->id);

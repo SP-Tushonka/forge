@@ -39,7 +39,7 @@ final class NotificationSeeder extends Seeder
         }
 
         // Get some users who will be commenters
-        $commenters = User::query()->where('id', '!=', $user->id)->inRandomOrder()->limit(10)->get();
+        $commenters = User::query()->whereKeyNot($user)->inRandomOrder()->limit(10)->get();
 
         if ($commenters->isEmpty()) {
             $this->command?->error('Not enough users found to create comments. Please run DatabaseSeeder first.');

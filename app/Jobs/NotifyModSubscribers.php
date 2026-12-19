@@ -221,7 +221,7 @@ final class NotifyModSubscribers implements ShouldBeUnique, ShouldQueue
     private function sendDigests(): void
     {
         foreach (array_chunk(array_keys($this->releasesByUser), 500) as $ids) {
-            $users = User::query()->whereIn('id', $ids)->get();
+            $users = User::query()->whereKey($ids)->get();
 
             /** @var User $user */
             foreach ($users as $user) {

@@ -29,7 +29,7 @@ final class UnlinkDiscordConnection
 
         $target->loadMissing('oAuthConnections');
 
-        if ($target->oAuthConnections->where('provider', 'discord')->isEmpty()) {
+        if ($target->oAuthConnections->doesntContain('provider', 'discord')) {
             throw StaffActionException::because('This account has no Discord connection.');
         }
 

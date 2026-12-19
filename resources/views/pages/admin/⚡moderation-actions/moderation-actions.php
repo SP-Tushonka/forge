@@ -92,7 +92,7 @@ new #[Layout('layouts::base')] #[Title('Moderation Actions - The Forge')] class 
 
         $moderatorIds = TrackingEvent::query()->whereIn('event_name', $moderationEventNames)->where('is_moderation_action', true)->whereNotNull('visitor_id')->distinct()->pluck('visitor_id');
 
-        return User::query()->whereIn('id', $moderatorIds)->orderBy('name')->get();
+        return User::query()->whereKey($moderatorIds)->orderBy('name')->get();
     }
 
     /**

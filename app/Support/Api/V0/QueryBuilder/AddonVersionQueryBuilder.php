@@ -158,8 +158,7 @@ final class AddonVersionQueryBuilder extends AbstractQueryBuilder
             throw new ModelNotFoundException()->setModel(AddonVersion::class);
         }
 
-        return AddonVersion::query()
-            ->with('addon')
+        return AddonVersion::with('addon')
             ->where('addon_versions.addon_id', $this->addonId)
             ->where('addon_versions.disabled', false)
             ->whereNotNull('addon_versions.published_at');

@@ -107,7 +107,7 @@ final class SendTestEmails extends Command
             ->first();
 
         if (! $conversation instanceof Conversation) {
-            $other = User::query()->where('id', '!=', $user->id)->inRandomOrder()->first();
+            $other = User::query()->whereKeyNot($user)->inRandomOrder()->first();
             $other ??= User::factory()->create();
 
             /** @var Conversation $conversation */

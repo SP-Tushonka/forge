@@ -19,7 +19,7 @@ final class LeaveCollaboration
     {
         $membership = DB::transaction(function () use ($membership, $user): Collaborator {
             $subject = $this->lockSubject($membership);
-            $locked = Collaborator::query()->with('grants')->lockForUpdate()->find($membership->id)
+            $locked = Collaborator::with('grants')->lockForUpdate()->find($membership->id)
                 ?? throw CollaboratorActionException::because(__("You're no longer on this team."));
             $locked->setRelation('authorable', $subject);
 

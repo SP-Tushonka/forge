@@ -188,7 +188,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function showActionUserMessage(): bool
     {
-        $report = $this->activeReportId === 0 ? null : Report::query()->with('reportable')->find($this->activeReportId);
+        $report = $this->activeReportId === 0 ? null : Report::with('reportable')->find($this->activeReportId);
 
         return $report instanceof Report && $this->actionMessageRecipients($report)->isNotEmpty();
     }
@@ -296,7 +296,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function executeAction(): void
     {
-        $report = Report::query()->with('reportable')->findOrFail($this->activeReportId);
+        $report = Report::with('reportable')->findOrFail($this->activeReportId);
         $this->authorize('update', $report);
 
         // Captured before the action, which may delete the content

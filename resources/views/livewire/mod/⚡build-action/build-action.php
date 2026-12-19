@@ -67,8 +67,7 @@ new class extends Component
     #[Computed]
     public function build(): ModVersionBuild
     {
-        return ModVersionBuild::query()
-            ->with(['modVersion.mod.owner:id', 'modVersion.mod.memberships.grants'])
+        return ModVersionBuild::with(['modVersion.mod.owner:id', 'modVersion.mod.memberships.grants'])
             ->findOrFail($this->buildId);
     }
 

@@ -54,8 +54,7 @@ final class RewriteOpenSptConstraintsCommand extends Command
         /** @var array<int, array{ModVersionBuild, string}> $skipped */
         $skipped = [];
 
-        ModVersionBuild::query()
-            ->with(['modVersion' => fn (Relation $query): Relation => $query->withoutGlobalScopes()])
+        ModVersionBuild::with(['modVersion' => fn (Relation $query): Relation => $query->withoutGlobalScopes()])
             ->chunkById(500, function (EloquentCollection $builds) use ($lines, $pinnedTo5, &$rewrites, &$skipped): void {
                 /** @var ModVersionBuild $build */
                 foreach ($builds as $build) {

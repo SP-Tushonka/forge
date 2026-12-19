@@ -115,7 +115,7 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
             return null;
         }
 
-        return VerificationResult::query()->with(['verifiable', ...self::BUILD_RELATIONS])->find($this->selectedResultId);
+        return VerificationResult::with(['verifiable', ...self::BUILD_RELATIONS])->find($this->selectedResultId);
     }
 
     /**

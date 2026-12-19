@@ -21,7 +21,7 @@ final class CancelCollaboratorInvitation
     {
         [$invitation, $moderation] = DB::transaction(function () use ($invitation, $actor, $moderation): array {
             $subject = $this->lockSubject($invitation);
-            $locked = CollaboratorInvitation::query()->with('user')->lockForUpdate()->find($invitation->id)
+            $locked = CollaboratorInvitation::with('user')->lockForUpdate()->find($invitation->id)
                 ?? throw CollaboratorActionException::because(__('This invite is no longer pending.'));
             $locked->setRelation('authorable', $subject);
 

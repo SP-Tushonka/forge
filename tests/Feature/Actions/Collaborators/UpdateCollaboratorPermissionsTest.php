@@ -81,7 +81,7 @@ it('requires a staff reason and posts to owner and member', function (): void {
     $action->execute($this->mod, $staff, $changes, new StaffModeration('Settling a team dispute', 'We gave you Pin comments back.'));
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::COLLABORATOR_PERMISSIONS->value)->sole();
-    $recipients = Message::query()->with(['conversation.user1', 'conversation.user2'])->get()
+    $recipients = Message::with(['conversation.user1', 'conversation.user2'])->get()
         ->map(fn (Message $message): ?int => $message->conversation->moderatorChatUser()?->id)
         ->all();
 

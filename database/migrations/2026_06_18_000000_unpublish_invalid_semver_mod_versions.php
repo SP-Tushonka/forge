@@ -40,7 +40,7 @@ return new class extends Migration
 
         $invalidVersions = ModVersion::query()
             ->withoutGlobalScope(PublishedScope::class)
-            ->whereIn('id', $invalidVersionIds)
+            ->whereKey($invalidVersionIds)
             ->with([
                 'mod.owner' => fn (Relation $query): Relation => $query
                     ->withoutGlobalScope(ExcludeSystemUsersScope::class),

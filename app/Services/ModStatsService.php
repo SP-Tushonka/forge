@@ -473,7 +473,7 @@ final readonly class ModStatsService
 
         $newest = ModVersion::query()
             ->withoutGlobalScopes()
-            ->whereIn('id', $versionIds)
+            ->whereKey($versionIds)
             ->orderByDesc('version_major')
             ->orderByDesc('version_minor')
             ->orderByDesc('version_patch')
@@ -716,7 +716,7 @@ final readonly class ModStatsService
 
         $top = Mod::query()
             ->withoutGlobalScopes()
-            ->whereIn('id', $ids)
+            ->whereKey($ids)
             ->get(['id', 'name', 'slug'])
             ->map(fn (Mod $dependent): array => [
                 'name' => $dependent->name,

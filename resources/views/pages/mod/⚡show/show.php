@@ -476,8 +476,7 @@ new #[Layout('layouts::base')] class extends Component
             ? $relation->chaperone('modVersion')->with(['latestSptVersion', 'visibleSptVersions', 'virusTotalLinks'])
             : $relation;
 
-        return Mod::query()
-            ->with(['sourceCodeLinks', 'category', 'owner', 'collaborators', 'memberships.grants', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestVersion.builds' => $builds, 'latestLegacyVersion.builds' => $builds])
+        return Mod::with(['sourceCodeLinks', 'category', 'owner', 'collaborators', 'memberships.grants', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestVersion.builds' => $builds, 'latestLegacyVersion.builds' => $builds])
             ->findOrFail($modId);
     }
 

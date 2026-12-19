@@ -76,8 +76,7 @@ new class extends Component
             return new Collection;
         }
 
-        return User::query()
-            ->with(['role', 'bans', 'oAuthConnections'])
+        return User::with(['role', 'bans', 'oAuthConnections'])
             ->where(function (Builder $query) use ($term): void {
                 $query->whereLike('name', '%'.$term.'%')
                     ->orWhereLike('email', '%'.$term.'%')
@@ -106,8 +105,7 @@ new class extends Component
             return null;
         }
 
-        return User::query()
-            ->with(['role', 'bans', 'oAuthConnections'])
+        return User::with(['role', 'bans', 'oAuthConnections'])
             ->find($this->userId);
     }
 

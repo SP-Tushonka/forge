@@ -110,7 +110,7 @@ final readonly class AltWatchMatchService
             return [];
         }
 
-        $existing = User::query()->whereIn('id', array_keys($hits))->pluck('id')->all();
+        $existing = User::query()->whereKey(array_keys($hits))->pluck('id')->all();
 
         return array_intersect_key($hits, array_flip(array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $existing)));
     }

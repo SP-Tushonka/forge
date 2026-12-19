@@ -88,7 +88,7 @@ final class DownloadStatsCollector
 
         $lines = [];
 
-        foreach (ModVersion::query()->withoutGlobalScopes()->with('defaultBuild.sptVersions')->whereIn('id', $versionIds)->get() as $version) {
+        foreach (ModVersion::query()->withoutGlobalScopes()->with('defaultBuild.sptVersions')->whereKey($versionIds)->get() as $version) {
             $lines[$version->id] = $version->defaultBuild?->sptLine() ?? 0;
         }
 

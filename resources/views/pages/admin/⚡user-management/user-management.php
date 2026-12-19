@@ -99,8 +99,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
     #[Computed]
     public function users(): LengthAwarePaginator
     {
-        $query = User::query()
-            ->with(['role', 'bans', 'oAuthConnections'])
+        $query = User::with(['role', 'bans', 'oAuthConnections'])
             ->withCount(['mods as mods_count', 'authoredComments as comments_count']);
 
         $this->applyFilters($query);
