@@ -62,29 +62,9 @@ final class DependencyService
             ->map(fn (string $pair): string => mb_trim($pair))
             ->reject(fn (string $pair): bool => $pair === '' || $pair === '0')
             ->unique()
-            ->map(function (string $pair): ?array {
-                $parts = explode(':', $pair);
-                if (count($parts) !== 2) {
-                    return null;
-                }
-
-                $identifier = mb_trim($parts[0]);
-                $version = mb_trim($parts[1]);
-
-                if ($identifier === '' || $identifier === '0' || ($version === '' || $version === '0')) {
-                    return null;
-                }
-
-                // Determine if identifier is numeric (mod_id) or string (GUID)
-                $isNumeric = is_numeric($identifier) && (int) $identifier > 0;
-
-                return [
-                    'identifier' => $identifier,
-                    'version' => $version,
-                    'is_mod_id' => $isNumeric,
-                ];
-            })
+            ->map($this->splitVersionPair(...))
             ->filter()
+            ->map(fn (array $pair): array => [...$pair, 'is_mod_id' => $this->isPositiveId($pair['identifier'])])
             ->values();
     }
 
@@ -99,29 +79,9 @@ final class DependencyService
             ->map(fn (string $pair): string => mb_trim($pair))
             ->reject(fn (string $pair): bool => $pair === '' || $pair === '0')
             ->unique()
-            ->map(function (string $pair): ?array {
-                $parts = explode(':', $pair);
-                if (count($parts) !== 2) {
-                    return null;
-                }
-
-                $identifier = mb_trim($parts[0]);
-                $version = mb_trim($parts[1]);
-
-                if ($identifier === '' || $identifier === '0' || ($version === '' || $version === '0')) {
-                    return null;
-                }
-
-                // Determine if identifier is numeric (addon_id) or string (slug)
-                $isNumeric = is_numeric($identifier) && (int) $identifier > 0;
-
-                return [
-                    'identifier' => $identifier,
-                    'version' => $version,
-                    'is_addon_id' => $isNumeric,
-                ];
-            })
+            ->map($this->splitVersionPair(...))
             ->filter()
+            ->map(fn (array $pair): array => [...$pair, 'is_addon_id' => $this->isPositiveId($pair['identifier'])])
             ->values();
     }
 
@@ -429,6 +389,33 @@ final class DependencyService
             ->groupBy('dependable_id');
 
         $this->applyConstraintsFromTree($dependencyTree, $allDependencies, $constraintsByModId);
+    }
+
+    /**
+     * Split an identifier:version pair, returning null when either part is missing.
+     *
+     * @return array{identifier: string, version: string}|null
+     */
+    private function splitVersionPair(string $pair): ?array
+    {
+        $parts = explode(':', $pair);
+        if (count($parts) !== 2) {
+            return null;
+        }
+
+        $identifier = mb_trim($parts[0]);
+        $version = mb_trim($parts[1]);
+
+        if ($identifier === '' || $identifier === '0' || $version === '' || $version === '0') {
+            return null;
+        }
+
+        return ['identifier' => $identifier, 'version' => $version];
+    }
+
+    private function isPositiveId(string $identifier): bool
+    {
+        return is_numeric($identifier) && (int) $identifier > 0;
     }
 
     /**
@@ -1034,7 +1021,7 @@ final class DependencyService
             $versionId = $node['latest_version_id'];
 
             if ($versionId && $allDependencies->has($versionId)) {
-                foreach ($allDependencies->get($versionId, collect()) as $dep) {
+                foreach ($allDependencies->get($versionId) ?? [] as $dep) {
                     /** @var int $depModId */
                     $depModId = $dep->dependent_mod_id;
                     if (! $constraintsByModId->has($depModId)) {

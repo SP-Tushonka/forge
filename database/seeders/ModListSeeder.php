@@ -507,7 +507,7 @@ final class ModListSeeder extends Seeder
                     'listable_type' => Addon::class,
                     'listable_id' => $addon->id,
                     'note' => null,
-                    'position' => $position++,
+                    'position' => $position,
                     'tombstoned_at' => $now,
                     'tombstoned_name' => $addon->name,
                     'created_at' => $now,

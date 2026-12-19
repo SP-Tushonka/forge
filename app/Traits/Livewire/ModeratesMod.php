@@ -9,6 +9,7 @@ use App\Facades\Track;
 use App\Models\Mod;
 use App\Services\ModeratorChatService;
 use Flux\Flux;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 
@@ -28,7 +29,7 @@ trait ModeratesMod
 
         // Captured before the delete: the co-author links may not survive it
         $chats = resolve(ModeratorChatService::class);
-        $recipients = $isModerationAction ? $chats->recipientsFor($mod) : collect();
+        $recipients = $isModerationAction ? $chats->recipientsFor($mod) : new Collection;
 
         if ($isModerationAction) {
             Validator::make(['reason' => $reason, 'userMessage' => $userMessage], array_filter([

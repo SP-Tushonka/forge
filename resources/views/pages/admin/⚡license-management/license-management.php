@@ -61,7 +61,7 @@ new #[Layout('layouts::base')] #[Title('License Management - The Forge')] class 
         $this->formLink = mb_trim($this->formLink);
 
         $this->validate([
-            'formName' => ['required', 'string', 'max:255', $this->nameNotAlreadyTaken(...)],
+            'formName' => ['required', 'string', 'max:255', fn (string $attribute, mixed $value, Closure $fail) => $this->rejectTakenName($value, $fail)],
             'formLink' => ['required', 'url:http,https', 'max:255'],
         ]);
 
@@ -93,7 +93,7 @@ new #[Layout('layouts::base')] #[Title('License Management - The Forge')] class 
     /**
      * Reject a name that already exists, ignoring case
      */
-    private function nameNotAlreadyTaken(string $attribute, mixed $value, Closure $fail): void
+    private function rejectTakenName(mixed $value, Closure $fail): void
     {
         if (! is_string($value)) {
             return;

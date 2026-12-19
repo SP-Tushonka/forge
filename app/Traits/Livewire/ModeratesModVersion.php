@@ -9,6 +9,7 @@ use App\Facades\Track;
 use App\Models\ModVersion;
 use App\Services\ModeratorChatService;
 use Flux\Flux;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 
@@ -27,7 +28,7 @@ trait ModeratesModVersion
         $isModerationAction = $user && $version->mod->staffModeration($user, null);
 
         $chats = resolve(ModeratorChatService::class);
-        $recipients = $isModerationAction ? $chats->recipientsFor($version) : collect();
+        $recipients = $isModerationAction ? $chats->recipientsFor($version) : new Collection;
 
         if ($isModerationAction) {
             Validator::make(['reason' => $reason, 'userMessage' => $userMessage], array_filter([
