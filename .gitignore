@@ -12,6 +12,7 @@ frankenphp-worker.php
 .phpactor.json
 .phpunit.cache
 .phpunit.result.cache
+/.superpowers
 /.pint.cache
 /.fleet
 /.idea
@@ -53,3 +54,4 @@ Homestead.json
 Homestead.yaml
 docker/verification/src/.idea
 docker/verification/src/Folder.DotSettings.user
+/docs
