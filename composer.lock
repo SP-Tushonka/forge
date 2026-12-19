@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "08d5b6b67f1cb017aee900d3a211eb07",
+    "content-hash": "bf60208ccba5a9462f15e5a090094c10",
     "packages": [
         {
             "name": "amphp/amp",
@@ -5616,28 +5616,28 @@
         },
         {
             "name": "mobiledetect/mobiledetectlib",
-            "version": "4.8.10",
+            "version": "4.11.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/serbanghita/Mobile-Detect.git",
-                "reference": "96b1e1fa9a968de7660a031106ab529f659d0192"
+                "reference": "ab39168b7556f44c11c80be1222b44b239f5c2e4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/serbanghita/Mobile-Detect/zipball/96b1e1fa9a968de7660a031106ab529f659d0192",
-                "reference": "96b1e1fa9a968de7660a031106ab529f659d0192",
+                "url": "https://api.github.com/repos/serbanghita/Mobile-Detect/zipball/ab39168b7556f44c11c80be1222b44b239f5c2e4",
+                "reference": "ab39168b7556f44c11c80be1222b44b239f5c2e4",
                 "shasum": ""
             },
             "require": {
-                "php": ">=8.0",
-                "psr/simple-cache": "^3"
+                "php": ">=8.2",
+                "psr/simple-cache": "^1.0 || ^2.0 || ^3.0"
             },
             "require-dev": {
-                "friendsofphp/php-cs-fixer": "^v3.75.0",
-                "phpbench/phpbench": "^1.2",
-                "phpstan/phpstan": "^2.1.11",
-                "phpunit/phpunit": "^9.6.22",
-                "squizlabs/php_codesniffer": "^3.12.1"
+                "friendsofphp/php-cs-fixer": "3.95.1",
+                "phpbench/phpbench": "1.6.1",
+                "phpstan/phpstan": "2.1.47",
+                "phpunit/phpunit": "9.6.34",
+                "squizlabs/php_codesniffer": "3.13.5"
             },
             "type": "library",
             "autoload": {
@@ -5668,7 +5668,7 @@
             ],
             "support": {
                 "issues": "https://github.com/serbanghita/Mobile-Detect/issues",
-                "source": "https://github.com/serbanghita/Mobile-Detect/tree/4.8.10"
+                "source": "https://github.com/serbanghita/Mobile-Detect/tree/4.11.0"
             },
             "funding": [
                 {
@@ -5676,8 +5676,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-01-09T16:21:59+00:00",
-            "published-time": "2026-01-09T16:26:39+00:00"
+            "time": "2026-05-24T12:32:40+00:00",
+            "published-time": "2026-05-24T12:33:27+00:00"
         },
         {
             "name": "monolog/monolog",
@@ -8813,29 +8813,41 @@
         },
         {
             "name": "shetabit/visitor",
-            "version": "v4.5.5",
+            "version": "v5.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/shetabit/visitor.git",
-                "reference": "c251683194c6aaa15577e6dcc622c937d8c99d33"
+                "reference": "7e41b7755a49931e2ea9b83af96dcdfb09d438f3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/shetabit/visitor/zipball/c251683194c6aaa15577e6dcc622c937d8c99d33",
-                "reference": "c251683194c6aaa15577e6dcc622c937d8c99d33",
+                "url": "https://api.github.com/repos/shetabit/visitor/zipball/7e41b7755a49931e2ea9b83af96dcdfb09d438f3",
+                "reference": "7e41b7755a49931e2ea9b83af96dcdfb09d438f3",
                 "shasum": ""
             },
             "require": {
-                "illuminate/support": "9.*|10.*|11.*|12.*|^13.0",
-                "jaybizzle/crawler-detect": "^1.2",
-                "mobiledetect/mobiledetectlib": ">=4.8 <4.9",
-                "php": ">=8.0",
-                "ua-parser/uap-php": "^3.9"
+                "illuminate/database": "^12.0|^13.0",
+                "illuminate/http": "^12.0|^13.0",
+                "illuminate/routing": "^12.0|^13.0",
+                "illuminate/support": "^12.0|^13.0",
+                "jaybizzle/crawler-detect": "^1.4",
+                "mobiledetect/mobiledetectlib": "^4.11",
+                "php": "^8.4",
+                "ua-parser/uap-php": "^3.10"
             },
             "require-dev": {
-                "orchestra/testbench": "^4.0|^5.0|^6.0|^7.0|^8.0|^9.0|^10.0|^11.0",
-                "phpunit/phpunit": ">=7.5",
-                "squizlabs/php_codesniffer": "^3.4|^4.0"
+                "geoip2/geoip2": "^3.4",
+                "larastan/larastan": "^3.10",
+                "orchestra/testbench": "^10.0|^11.0",
+                "phpcsstandards/php_codesniffer": "^4.0",
+                "phpstan/phpstan": "^2.2",
+                "phpunit/phpunit": "^11.5|^12.0|^13.0",
+                "rector/rector": "^2.6",
+                "stevebauman/location": "^7.6"
+            },
+            "suggest": {
+                "geoip2/geoip2": "Needed by the MaxMind resolver that enriches a visit with the location of its IP, read from a GeoIP2 or GeoLite2 City database",
+                "stevebauman/location": "Needed by the GeoIP resolver that enriches a visit with the location of its IP"
             },
             "type": "library",
             "extra": {
@@ -8879,10 +8891,10 @@
             ],
             "support": {
                 "issues": "https://github.com/shetabit/visitor/issues",
-                "source": "https://github.com/shetabit/visitor/tree/v4.5.5"
+                "source": "https://github.com/shetabit/visitor/tree/v5.2.1"
             },
-            "time": "2026-05-07T08:15:26+00:00",
-            "published-time": "2026-05-07T08:17:16+00:00"
+            "time": "2026-10-25T11:10:47+00:00",
+            "published-time": "2026-10-25T11:15:00+00:00"
         },
         {
             "name": "socialiteproviders/discord",
