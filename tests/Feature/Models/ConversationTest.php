@@ -144,6 +144,21 @@ describe('participants and relationships', function (): void {
             ->toContain($conversation1->id, $conversation2->id)
             ->not->toContain($conversation3->id);
     });
+
+    it('gives a conversation its hash when another hash differs from it only by case', function (): void {
+        $first = Conversation::factory()->create();
+        $hash = Conversation::generateHashId($first->id + 1);
+        $twin = $hash === mb_strtolower($hash) ? mb_strtoupper($hash) : mb_strtolower($hash);
+        Conversation::query()->whereKey($first->id)->update(['hash_id' => $twin]);
+
+        $second = Conversation::findOrCreateBetween(User::factory()->create(), User::factory()->create());
+
+        expect($twin)->not->toBe($hash)
+            ->and($second->id)->toBe($first->id + 1)
+            ->and($second->fresh()->hash_id)->toBe($hash)
+            ->and(Conversation::findByHashId($hash)?->id)->toBe($second->id)
+            ->and(Conversation::findByHashId($twin)?->id)->toBe($first->id);
+    });
 });
 
 describe('messages and last message tracking', function (): void {
