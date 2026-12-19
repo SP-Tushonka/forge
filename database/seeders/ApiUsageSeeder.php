@@ -71,7 +71,7 @@ final class ApiUsageSeeder extends Seeder
         $this->seedMinuteClients($now);
         $this->seedDailyClients($now);
 
-        $this->command->info('Seeded API usage metrics and clients for the analytics dashboard.');
+        $this->command?->info('Seeded API usage metrics and clients for the analytics dashboard.');
     }
 
     /**

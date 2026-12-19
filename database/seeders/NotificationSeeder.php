@@ -24,7 +24,7 @@ final class NotificationSeeder extends Seeder
         $user = User::query()->whereEmail('test@example.com')->first();
 
         if (! $user) {
-            $this->command->error('Test user not found. Please run DatabaseSeeder first.');
+            $this->command?->error('Test user not found. Please run DatabaseSeeder first.');
 
             return;
         }
@@ -33,7 +33,7 @@ final class NotificationSeeder extends Seeder
         $mods = Mod::query()->inRandomOrder()->limit(10)->get();
 
         if ($mods->isEmpty()) {
-            $this->command->error('No mods found. Please run DatabaseSeeder first.');
+            $this->command?->error('No mods found. Please run DatabaseSeeder first.');
 
             return;
         }
@@ -42,12 +42,12 @@ final class NotificationSeeder extends Seeder
         $commenters = User::query()->where('id', '!=', $user->id)->inRandomOrder()->limit(10)->get();
 
         if ($commenters->isEmpty()) {
-            $this->command->error('Not enough users found to create comments. Please run DatabaseSeeder first.');
+            $this->command?->error('Not enough users found to create comments. Please run DatabaseSeeder first.');
 
             return;
         }
 
-        $this->command->info('Creating notifications for user: '.$user->name);
+        $this->command?->info('Creating notifications for user: '.$user->name);
 
         // Create 10-20 notifications
         $notificationCount = fake()->numberBetween(10, 20);
@@ -106,7 +106,7 @@ final class NotificationSeeder extends Seeder
             ]);
         }
 
-        $this->command->info(sprintf('Created %d notifications for %s!', $notificationCount, $user->email));
+        $this->command?->info(sprintf('Created %d notifications for %s!', $notificationCount, $user->email));
     }
 
     /**

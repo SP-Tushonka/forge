@@ -25,7 +25,8 @@ final class VpsFixtureCommand extends Command
             return self::FAILURE;
         }
 
-        $scenario = (string) $this->option('scenario');
+        $option = $this->option('scenario');
+        $scenario = is_string($option) ? $option : '';
 
         if (! in_array($scenario, self::SCENARIOS, true)) {
             $this->error(sprintf('Unknown scenario "%s". Expected one of: %s', $scenario, implode(', ', self::SCENARIOS)));
