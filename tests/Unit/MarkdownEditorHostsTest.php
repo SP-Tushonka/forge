@@ -42,5 +42,5 @@ it('gives every page holding a markdown editor a preview method', function (): v
         ->values()
         ->all();
 
-    expect($missing)->toBe([]);
+    expect($missing)->toBeEmpty();
 });

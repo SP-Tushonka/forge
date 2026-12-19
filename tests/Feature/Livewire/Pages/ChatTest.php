@@ -10,6 +10,7 @@ use App\Models\Message;
 use App\Models\User;
 use App\Services\UserBlockingService;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 describe('page render', function (): void {
@@ -75,8 +76,9 @@ describe('page render', function (): void {
             ->assertOk()
             ->html();
 
-        expect(preg_match('/<a\b[^>]*data-test="chat-header-profile-link"[^>]*>/', $html, $link))->toBe(1)
-            ->and($link[0])->toContain('href="'.$other->profile_url.'"');
+        $link = Str::match('/<a\b[^>]*data-test="chat-header-profile-link"[^>]*>/', $html);
+
+        expect($link)->toContain('href="'.$other->profile_url.'"');
     })->with([
         'sluggable name' => ['Doahnny'],
         'name with an empty slug' => ['!!!'],

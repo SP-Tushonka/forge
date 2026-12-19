@@ -78,7 +78,7 @@
                             data-test="new-comment-body"
                             submit-action="createComment"
                             submit-text="{{ __('Post Comment') }}"
-                            :show-update-request-warning="! $this->trustedCommenter"
+                            :show-update-request-warning="!$this->trustedCommenter"
                         />
                     </div>
                 </div>

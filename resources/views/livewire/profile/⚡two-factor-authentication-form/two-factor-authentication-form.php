@@ -11,6 +11,7 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Features;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 new class extends Component
@@ -138,7 +139,8 @@ new class extends Component
     /**
      * Get the current user of the application.
      */
-    public function getUserProperty(): User
+    #[Computed]
+    public function user(): User
     {
         /** @var User */
         return Auth::user();
@@ -147,8 +149,9 @@ new class extends Component
     /**
      * Determine if two factor authentication is enabled.
      */
-    public function getEnabledProperty(): bool
+    #[Computed]
+    public function enabled(): bool
     {
-        return ! empty($this->getUserProperty()->two_factor_secret);
+        return ! empty($this->user()->two_factor_secret);
     }
 };

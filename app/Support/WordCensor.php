@@ -6,7 +6,7 @@ namespace App\Support;
 
 /**
  * Masks configured words in user generated text/inputs. Applied by write time model mutators on mod names, teasers, and
- * descriptions, issue titles and bodies, comment bodies and chat messages. Matching is case insensitve and detects common
+ * descriptions, issue titles and bodies, comment bodies and chat messages. Matching is case insensitive and detects common
  * character substitutions (4 for A, 5 for S, and so on...). Matches are replaced with their first character followed by
  * MASK characters. Words inside URLs and domain names are left untouched so posted links keep working.
  */

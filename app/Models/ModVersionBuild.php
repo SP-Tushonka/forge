@@ -256,7 +256,7 @@ final class ModVersionBuild extends Model implements Trackable
             return 'Legacy';
         }
 
-        return $this->latestSptVersion?->version_formatted ?? 'SPT '.$this->spt_version_constraint;
+        return $this->latestSptVersion->version_formatted ?? 'SPT '.$this->spt_version_constraint;
     }
 
     /**
@@ -271,9 +271,7 @@ final class ModVersionBuild extends Model implements Trackable
             return '';
         }
 
-        /** @var SptVersion $highest */
         $highest = $versions->first();
-        /** @var SptVersion $lowest */
         $lowest = $versions->last();
 
         return $highest->version === $lowest->version
@@ -371,7 +369,7 @@ final class ModVersionBuild extends Model implements Trackable
      */
     private function orderedSptVersions(): BelongsToMany
     {
-        return $this->belongsToMany(SptVersion::class, 'mod_version_build_spt_version')
+        return $this->belongsToMany(SptVersion::class, ModVersionBuildSptVersion::class)
             ->using(ModVersionBuildSptVersion::class)
             ->withTimestamps()
             ->orderByDesc('version_major')

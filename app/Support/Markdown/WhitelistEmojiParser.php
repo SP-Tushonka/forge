@@ -18,7 +18,7 @@ use League\CommonMark\Parser\InlineParserContext;
  * Resolves :shortcode: in markdown against the staff-curated reaction whitelist, so a shortcode renamed in Staff Tools
  * works in comments too rather than only in the reaction picker.
  *
- * Registered at a higher priority than ElGigi's EmojiParser and returns false for anything it does not recognise, so
+ * Registered at a higher priority than ElGigi's EmojiParser and returns false for anything it does not recognize, so
  * the vendor's ~1,780 shortcodes keep working untouched. Only enabled emoji resolve: disabling one stops its shortcode
  * everywhere, which is what the staff panel promises.
  */
@@ -86,7 +86,7 @@ final class WhitelistEmojiParser implements InlineParserInterface
      * single request under Octane, so a cached map here would serve a stale whitelist until the worker restarted, and
      * a staff rename would appear not to take effect. The service's own cache absorbs the repeat cost.
      *
-     * Every enabled emoji, surface restrictions included. Restricted ones must still be recognised here so that
+     * Every enabled emoji, surface restrictions included. Restricted ones must still be recognized here so that
      * parse() can consume them and emit their shortcode as text; filtering them out at this level would let the
      * vendor parser render them instead.
      *

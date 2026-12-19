@@ -240,6 +240,7 @@ describe('verification details', function (): void {
         $author = User::factory()->create();
         $mod = Mod::factory()->create();
         $mod->addCollaborator($author);
+
         $version = ModVersion::factory()->recycle($mod)->create();
         $build = $version->builds()->first();
         VerificationResult::factory()->forBuild($build)->failed()->create();

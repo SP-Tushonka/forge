@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Sequence;
 beforeEach(function (): void {
     config(['discord-panel.enabled' => true, 'discord-panel.guild_id' => '1000000000000000001']);
     $this->base = 1449152187339276100;
-    $this->reader = app(DiscordThreadReader::class);
+    $this->reader = resolve(DiscordThreadReader::class);
     $this->thread = DiscordThread::factory()->create(['id' => $this->base - 50]);
     $this->author = DiscordAuthor::factory()->create();
     $this->mod = Mod::factory()->create();
@@ -169,7 +169,7 @@ it('shows a deleted starter message at the start of the thread', function (): vo
         ->and($midThread)->not->toContain('Original message was deleted');
 });
 
-it('gives the mod author badge for any of the owner\'s Discord connections, and no staff badge', function (): void {
+it("gives the mod author badge for any of the owner's Discord connections, and no staff badge", function (): void {
     OAuthConnection::factory()->for($this->mod->owner)->create(['provider' => 'discord', 'provider_id' => '1449152187339276310']);
     OAuthConnection::factory()->for($this->mod->owner)->create(['provider' => 'discord', 'provider_id' => '1449152187339276311']);
     $owner = DiscordAuthor::factory()->create(['id' => 1449152187339276311]);

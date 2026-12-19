@@ -9,7 +9,7 @@ use App\Notifications\CustomLicenseUnpublishedNotification;
 
 beforeEach(function (): void {
     $this->license = License::query()->firstOrCreate(['name' => License::CUSTOM_NAME], ['link' => '']);
-    $this->mod = Mod::factory()->create(['name' => 'Broken Licence Mod', 'license_id' => $this->license->id]);
+    $this->mod = Mod::factory()->create(['name' => 'Broken License Mod', 'license_id' => $this->license->id]);
 });
 
 describe('Channel Selection', function (): void {
@@ -33,8 +33,8 @@ describe('Mail Message Content', function (): void {
         $message = new CustomLicenseUnpublishedNotification($this->mod)->toMail($user);
         $body = implode(' ', $message->introLines).' '.implode(' ', $message->outroLines);
 
-        expect($message->subject)->toBe('Your mod Broken Licence Mod has been unpublished')
-            ->and($body)->toContain('Broken Licence Mod')
+        expect($message->subject)->toBe('Your mod Broken License Mod has been unpublished')
+            ->and($body)->toContain('Broken License Mod')
             ->toContain($this->mod->detail_url)
             ->toContain('until you fix your license on your mod')
             ->toContain('press Verify license & republish')
@@ -55,7 +55,7 @@ describe('Database Notification Data', function (): void {
 
         $presentation = CustomLicenseUnpublishedNotification::presentDatabaseNotification($record);
 
-        expect($presentation->headline[0]->text)->toBe('Broken Licence Mod')
+        expect($presentation->headline[0]->text)->toBe('Broken License Mod')
             ->and($presentation->headline[1]->text)->toContain('unpublished until you fix your license')
             ->and($presentation->url)->toBe($this->mod->detail_url);
     });

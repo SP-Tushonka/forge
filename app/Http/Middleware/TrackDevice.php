@@ -33,11 +33,9 @@ final readonly class TrackDevice
 
             // Livewire update requests (POST /livewire/update) in the web group receive a 419 to trigger
             // Livewire's page-expired handler (page reload), which then requests as a guest.
-            if ($request->hasHeader('X-Livewire')) {
-                abort(419);
-            }
+            abort_if($request->hasHeader('X-Livewire'), 419);
 
-            return redirect()->route('login');
+            return to_route('login');
         }
 
         return $next($request);
@@ -49,6 +47,10 @@ final readonly class TrackDevice
      */
     private function signedOut(User $user, Request $request): bool
     {
-        return ! $this->devices->presentsBoundDevice($request) || $this->devices->isRevoked($user, $request);
+        if (! $this->devices->presentsBoundDevice($request)) {
+            return true;
+        }
+
+        return $this->devices->isRevoked($user, $request);
     }
 }

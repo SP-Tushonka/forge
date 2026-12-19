@@ -64,13 +64,13 @@ final class VerificationResult extends Model
     {
         $build = $target instanceof ModVersionBuild ? $target : null;
 
-        if ($build !== null && ! $build->isEligibleForVerification()) {
+        if ($build instanceof ModVersionBuild && ! $build->isEligibleForVerification()) {
             return null;
         }
 
         $hasActive = self::query()
             ->when(
-                $build !== null,
+                $build instanceof ModVersionBuild,
                 fn (Builder $query): Builder => $query->where('mod_version_build_id', $target->id),
                 fn (Builder $query): Builder => $query->where('verifiable_type', AddonVersion::class)->where('verifiable_id', $target->id),
             )
@@ -92,8 +92,8 @@ final class VerificationResult extends Model
         }
 
         $result = self::query()->create([
-            'verifiable_type' => $build !== null ? ModVersion::class : $target::class,
-            'verifiable_id' => $build !== null ? $build->mod_version_id : $target->id,
+            'verifiable_type' => $build instanceof ModVersionBuild ? ModVersion::class : $target::class,
+            'verifiable_id' => $build instanceof ModVersionBuild ? $build->mod_version_id : $target->id,
             'mod_version_build_id' => $build?->id,
             'status' => VerificationStatus::Pending,
             'trigger' => $trigger,

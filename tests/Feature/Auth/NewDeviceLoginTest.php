@@ -124,7 +124,7 @@ it('names the device, location and IP in the email', function (): void {
         ->toContain($signedInAt->setTimezone('Europe/Berlin')->format('F j, Y \a\t g:i A T'));
 });
 
-it('falls back to the app timezone when the member has a timezone PHP no longer recognises', function (): void {
+it('falls back to the app timezone when the member has a timezone PHP no longer recognizes', function (): void {
     $user = User::factory()->create(['timezone' => 'Mars/Olympus_Mons']);
     $signedInAt = now()->toImmutable();
     $notification = new NewDeviceLoginNotification('Firefox on Linux', null, null, $signedInAt);

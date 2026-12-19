@@ -130,7 +130,7 @@ it('claims stale versions without announcing them', function (): void {
     expect($version->fresh()?->subscribers_notified_at)->not->toBeNull();
 });
 
-it('waits for a version\'s SPT gate to actually publish before treating it as stale', function (): void {
+it("waits for a version's SPT gate to actually publish before treating it as stale", function (): void {
     $spt = SptVersion::factory()->create(['version' => '4.0.0', 'publish_date' => now()->addDays(2)]);
     $version = releaseVersion($this->mod, [
         'spt_version_constraint' => '4.0.0',

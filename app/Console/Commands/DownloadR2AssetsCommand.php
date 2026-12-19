@@ -102,9 +102,7 @@ final class DownloadR2AssetsCommand extends Command
             $allResults = array_merge($allResults, $results);
 
             // Update progress bar after each chunk
-            foreach ($results as $result) {
-                $progressBar->advance();
-            }
+            $progressBar->advance(count($results));
         }
 
         $progressBar->finish();

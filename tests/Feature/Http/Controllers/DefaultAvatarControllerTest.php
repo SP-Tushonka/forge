@@ -15,15 +15,11 @@ it('draws the initials as a long-lived cacheable SVG without cookies', function 
 });
 
 it('draws non-latin initials', function (): void {
-    $this->get(route('avatar.default', ['initials' => 'ЁТ']))
-        ->assertOk()
-        ->assertSee('>ЁТ</text>', false);
+    $this->get(route('avatar.default', ['initials' => 'ЁТ']))->assertOk()->assertSeeHtml('>ЁТ</text>');
 });
 
 it('draws a blank avatar for the blank marker', function (): void {
-    $this->get(route('avatar.default', ['initials' => '-']))
-        ->assertOk()
-        ->assertSee('></text>', false);
+    $this->get(route('avatar.default', ['initials' => '-']))->assertOk()->assertSeeHtml('></text>');
 });
 
 it('rejects anything but one or two letters or digits', function (string $initials): void {

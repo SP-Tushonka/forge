@@ -136,13 +136,13 @@ new #[Layout('layouts::base')] #[Title('Moderator Chats - The Forge')] class ext
 
         return $this->selected instanceof Conversation
             && $staff instanceof User
-            && app(ModeratorChatService::class)->isSubscribed($this->selected, $staff);
+            && resolve(ModeratorChatService::class)->isSubscribed($this->selected, $staff);
     }
 
     #[Computed]
     public function moderationEmailsOff(): bool
     {
-        return ! (Auth::user()?->email_moderation_notifications_enabled ?? true);
+        return ! (Auth::user()->email_moderation_notifications_enabled ?? true);
     }
 
     public function toggleSubscription(): void
@@ -157,7 +157,7 @@ new #[Layout('layouts::base')] #[Title('Moderator Chats - The Forge')] class ext
         }
 
         $subscribed = ! $this->isSubscribed;
-        app(ModeratorChatService::class)->setSubscribed($conversation, $staff, $subscribed);
+        resolve(ModeratorChatService::class)->setSubscribed($conversation, $staff, $subscribed);
         unset($this->isSubscribed);
 
         Flux::toast(
@@ -184,7 +184,7 @@ new #[Layout('layouts::base')] #[Title('Moderator Chats - The Forge')] class ext
 
         $this->validate(['messageText' => 'required|string|max:1000']);
 
-        app(ModeratorChatService::class)->postStaffReply($conversation, $staff, mb_trim($this->messageText));
+        resolve(ModeratorChatService::class)->postStaffReply($conversation, $staff, mb_trim($this->messageText));
 
         $this->messageText = '';
         $this->stopTyping();

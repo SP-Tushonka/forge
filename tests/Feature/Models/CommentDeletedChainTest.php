@@ -19,6 +19,7 @@ function threadComment(Mod $mod, ?Comment $parent = null): Comment
 beforeEach(function (): void {
     $mod = Mod::factory()->create();
     $this->mod = $mod;
+
     $this->a = threadComment($mod);
     $this->b = threadComment($mod, $this->a);
     $this->c = threadComment($mod, $this->b);

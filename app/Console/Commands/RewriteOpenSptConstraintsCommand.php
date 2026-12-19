@@ -215,7 +215,7 @@ final class RewriteOpenSptConstraintsCommand extends Command
                 DB::table('mod_version_builds')->where('id', $build->id)->update(['spt_version_constraint' => $constraint]);
             }
 
-            $versions = ModVersion::query()->withoutGlobalScopes()->findMany($versionIds);
+            $versions = ModVersion::query()->withoutGlobalScopes()->findMany($versionIds->all());
             $versions->each(fn (ModVersion $version) => $buildService->syncLegacyColumns($version));
 
             return $versions;
@@ -226,7 +226,7 @@ final class RewriteOpenSptConstraintsCommand extends Command
         $versions->each(fn (ModVersion $version) => $sptVersionService->resolve($version));
 
         SptVersion::query()->withoutGlobalScope(PublishedSptVersionScope::class)->get()->each->updateModCount();
-        Mod::query()->whereIn('id', $versions->pluck('mod_id')->unique())->searchable();
+        Mod::query()->whereIn('id', $versions->pluck('mod_id')->unique())->get()->each(fn (Mod $mod) => $mod->searchable());
         HomepageSectionCache::flushModSections();
     }
 
@@ -239,8 +239,8 @@ final class RewriteOpenSptConstraintsCommand extends Command
         return collect($rewrites)
             ->groupBy(fn (array $rewrite): string => $rewrite[0]->spt_version_constraint."\0".$rewrite[1])
             ->map(fn (Collection $group): array => [
-                $group[0][0]->spt_version_constraint,
-                $group[0][1],
+                $group->firstOrFail()[0]->spt_version_constraint,
+                $group->firstOrFail()[1],
                 $group->map(fn (array $rewrite): int => $rewrite[0]->mod_version_id)->unique()->count(),
                 $group->map(fn (array $rewrite): int => $rewrite[0]->modVersion->mod_id)->unique()->count(),
             ])
@@ -259,12 +259,16 @@ final class RewriteOpenSptConstraintsCommand extends Command
             ->map(function (Collection $group): array {
                 $dates = $group->map(fn (array $skip): string => ($skip[0]->modVersion->published_at ?? $skip[0]->modVersion->created_at)?->toDateString() ?? '-');
 
+                [$build, $reason] = $group->firstOrFail();
+                $earliest = $dates->min() ?? '-';
+                $latest = $dates->max() ?? '-';
+
                 return [
-                    $group[0][0]->modVersion->mod_id,
-                    $group[0][0]->spt_version_constraint,
-                    $group[0][1],
+                    $build->modVersion->mod_id,
+                    $build->spt_version_constraint,
+                    $reason,
                     $group->map(fn (array $skip): int => $skip[0]->mod_version_id)->unique()->count(),
-                    $dates->min() === $dates->max() ? $dates->min() : $dates->min().' to '.$dates->max(),
+                    $earliest === $latest ? $earliest : $earliest.' to '.$latest,
                 ];
             })
             ->values()

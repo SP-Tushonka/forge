@@ -30,10 +30,10 @@ function makeProfileFormTestUpload(string $format, int $width = 256, int $height
     if ($extension !== $format) {
         throw new RuntimeException(sprintf(
             'ImageMagick produced %d bytes for %s that PHP reads as %s (magic %s).',
-            strlen($blob),
+            mb_strlen($blob),
             $format,
             $extension === false || $extension === null ? 'no known image type' : $extension,
-            bin2hex(substr($blob, 0, 12)),
+            bin2hex(mb_substr($blob, 0, 12)),
         ));
     }
 

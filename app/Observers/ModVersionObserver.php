@@ -15,7 +15,6 @@ use App\Services\ModVersionBuildService;
 use App\Services\SptVersionService;
 use App\Support\HomepageSectionCache;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Arr;
 
 final readonly class ModVersionObserver
 {
@@ -50,7 +49,7 @@ final readonly class ModVersionObserver
     {
         // Only keys set on the model: columns left out fall back to their database defaults, as on the version.
         $modVersion->builds()
-            ->make(Arr::only($modVersion->getAttributes(), self::FIRST_BUILD_COLUMNS))
+            ->make(array_intersect_key($modVersion->getAttributes(), array_flip(self::FIRST_BUILD_COLUMNS)))
             ->setRelation('modVersion', $modVersion)
             ->save(self::NO_TOUCH);
 
@@ -62,7 +61,7 @@ final readonly class ModVersionObserver
      */
     public function updated(ModVersion $modVersion): void
     {
-        $changes = Arr::only($modVersion->getChanges(), self::FACADE_COLUMNS);
+        $changes = array_intersect_key($modVersion->getChanges(), array_flip(self::FACADE_COLUMNS));
 
         if ($changes === []) {
             return;
@@ -71,7 +70,7 @@ final readonly class ModVersionObserver
         $builds = $modVersion->builds()->limit(2)->get();
 
         if ($builds->count() === 1) {
-            $builds->first()->fill($changes)->save(self::NO_TOUCH);
+            $builds->firstOrFail()->fill($changes)->save(self::NO_TOUCH);
         }
     }
 

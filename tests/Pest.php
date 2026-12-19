@@ -14,6 +14,7 @@ use App\Models\SptVersion;
 use App\Models\User;
 use App\Services\DeviceService;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
@@ -29,7 +30,6 @@ Playwright::setTimeout(15_000);
 pest()->tia()->always()->locally()->baselined()->filtered();
 
 pest()->extend(TestCase::class)
-    ->use(LazilyRefreshDatabase::class)
     ->beforeEach(function (): void {
         Str::createRandomStringsNormally();
         Str::createUuidsNormally();
@@ -44,6 +44,10 @@ pest()->extend(TestCase::class)
         $this->freezeTime();
     })
     ->in('Browser', 'Feature', 'Unit');
+
+pest()->use(LazilyRefreshDatabase::class)->in('Feature', 'Unit');
+
+pest()->use(RefreshDatabase::class)->in('Browser');
 
 // Tag every test under tests/Browser with the "browser" group so the suite can be filtered locally with
 // `--group=browser` or `--exclude-group=browser`, mirroring the dedicated browser job in CI.

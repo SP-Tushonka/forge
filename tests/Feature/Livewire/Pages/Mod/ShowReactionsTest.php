@@ -30,9 +30,7 @@ $url = fn (Mod $mod): string => route('mod.show', ['modId' => $mod->id, 'slug' =
 describe('mod detail page reactions', function () use ($url): void {
     it('renders the reaction bar', function () use ($url): void {
         $this->actingAs(User::factory()->create())
-            ->get($url($this->mod))
-            ->assertOk()
-            ->assertSee('reaction-bar-mod-'.$this->mod->id, false);
+            ->get($url($this->mod))->assertOk()->assertSeeHtml('reaction-bar-mod-'.$this->mod->id);
     });
 
     it('renders a chip for an emoji that has been used', function () use ($url): void {
@@ -42,16 +40,12 @@ describe('mod detail page reactions', function () use ($url): void {
         ]);
 
         $this->actingAs(User::factory()->create())
-            ->get($url($this->mod))
-            ->assertOk()
-            ->assertSee('reaction-chip-'.$this->mod->id.'-heart', false);
+            ->get($url($this->mod))->assertOk()->assertSeeHtml('reaction-chip-'.$this->mod->id.'-heart');
     });
 
     it('offers the picker to an eligible viewer', function () use ($url): void {
         $this->actingAs(User::factory()->create())
-            ->get($url($this->mod))
-            ->assertOk()
-            ->assertSee('reaction-add-'.$this->mod->id, false);
+            ->get($url($this->mod))->assertOk()->assertSeeHtml('reaction-add-'.$this->mod->id);
     });
 
     it('does not offer the picker to a guest', function () use ($url): void {
@@ -60,10 +54,7 @@ describe('mod detail page reactions', function () use ($url): void {
             'emoji_id' => $this->heart->id,
         ]);
 
-        $this->get($url($this->mod))
-            ->assertOk()
-            ->assertSee('reaction-chip-'.$this->mod->id.'-heart', false)
-            ->assertDontSee('reaction-add-'.$this->mod->id, false);
+        $this->get($url($this->mod))->assertOk()->assertSeeHtml('reaction-chip-'.$this->mod->id.'-heart')->assertDontSeeHtml('reaction-add-'.$this->mod->id);
     });
 
     it('does not offer the picker to the mod owner', function () use ($url): void {
@@ -71,8 +62,6 @@ describe('mod detail page reactions', function () use ($url): void {
         $this->mod->owner()->associate($owner)->save();
 
         $this->actingAs($owner)
-            ->get($url($this->mod))
-            ->assertOk()
-            ->assertDontSee('reaction-add-'.$this->mod->id, false);
+            ->get($url($this->mod))->assertOk()->assertDontSeeHtml('reaction-add-'.$this->mod->id);
     });
 });

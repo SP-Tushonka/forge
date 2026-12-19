@@ -14,7 +14,7 @@ beforeEach(function (): void {
     Queue::fake();
 });
 
-it('deletes a mod\'s stats together with the mod', function (): void {
+it("deletes a mod's stats together with the mod", function (): void {
     $mod = Mod::factory()->create();
     $version = ModVersion::factory()->for($mod)->create();
 
@@ -29,7 +29,7 @@ it('deletes a mod\'s stats together with the mod', function (): void {
         ->and(ModCountryDailyDownload::query()->count())->toBe(0);
 });
 
-it('deletes a version\'s stats together with the version', function (): void {
+it("deletes a version's stats together with the version", function (): void {
     $version = ModVersion::factory()->create();
     ModVersionDailyDownload::factory()->create(['mod_version_id' => $version->id, 'mod_id' => $version->mod_id, 'date' => '2026-09-18']);
 

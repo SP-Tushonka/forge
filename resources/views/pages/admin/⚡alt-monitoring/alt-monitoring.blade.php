@@ -39,7 +39,8 @@
             </div>
 
             <section class="rounded-lg border border-gray-700 bg-gray-900 shadow-sm">
-                <h3 class="border-b border-gray-700 px-6 py-4 text-sm font-semibold text-gray-100">Unreviewed matches</h3>
+                <h3 class="border-b border-gray-700 px-6 py-4 text-sm font-semibold text-gray-100">Unreviewed matches
+                </h3>
                 @forelse ($this->unreviewedMatches as $match)
                     <div
                         wire:key="match-{{ $match->id }}"
@@ -58,7 +59,8 @@
                                 class="font-medium text-gray-100 underline hover:text-gray-300"
                             >{{ $match->watch->watchedName() }}</a>
                             <div class="mt-1 text-xs text-gray-400">
-                                {{ implode(', ', $match->matchedKinds()) }} ({{ $match->first_matched_at->diffForHumans() }})
+                                {{ implode(', ', $match->matchedKinds()) }}
+                                ({{ $match->first_matched_at->diffForHumans() }})
                             </div>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">

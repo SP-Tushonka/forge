@@ -69,7 +69,7 @@ describe('Release Shape', function (): void {
     });
 
     it('still sends a notification queued before builds existed', function (): void {
-        $notification = (new ReflectionClass(ModVersionReleasedNotification::class))->newInstanceWithoutConstructor();
+        $notification = new ReflectionClass(ModVersionReleasedNotification::class)->newInstanceWithoutConstructor();
         $notification->modId = 42;
         $notification->modName = 'SAIN';
         $notification->modUrl = 'https://forge.test/mod/42/sain';
@@ -78,6 +78,7 @@ describe('Release Shape', function (): void {
 
         $user = User::factory()->create();
         $user->notifyNow($notification);
+
         $presentation = ModVersionReleasedNotification::presentDatabaseNotification($user->notifications()->sole());
 
         expect($notification->release())->toBe([
@@ -98,6 +99,7 @@ describe('Presentation', function (): void {
     it('presents the release with the mod, version and SPT version', function (): void {
         $user = User::factory()->create();
         $user->notify(releasedNotification());
+
         $record = $user->notifications()->sole();
 
         $presentation = ModVersionReleasedNotification::presentDatabaseNotification($record);

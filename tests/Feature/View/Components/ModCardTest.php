@@ -8,7 +8,7 @@ use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Date;
 
 /**
  * @param  array<string, mixed>  $versionAttributes
@@ -114,7 +114,7 @@ describe('Mod Card updated date', function (): void {
     });
 
     it('puts the full upload time in the viewer timezone in the popup', function (): void {
-        [$mod, $version] = cardFixtureAtVersion('2.0.0', ['created_at' => Carbon::parse('2026-06-15 12:30:00', 'UTC')]);
+        [$mod, $version] = cardFixtureAtVersion('2.0.0', ['created_at' => Date::parse('2026-06-15 12:30:00', 'UTC')]);
 
         $this->actingAs(User::factory()->create(['timezone' => 'Europe/Madrid']))
             ->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod, 'version' => $version])
@@ -123,7 +123,7 @@ describe('Mod Card updated date', function (): void {
     });
 
     it('shows guests the popup time in the app timezone', function (): void {
-        [$mod, $version] = cardFixtureAtVersion('2.0.0', ['created_at' => Carbon::parse('2026-06-15 12:30:00', 'UTC')]);
+        [$mod, $version] = cardFixtureAtVersion('2.0.0', ['created_at' => Date::parse('2026-06-15 12:30:00', 'UTC')]);
 
         $this->blade('<x-mod.card :mod="$mod" :version="$version" />', ['mod' => $mod, 'version' => $version])
             ->assertSee('Monday, June 15, 2026 at 12:30 PM UTC');

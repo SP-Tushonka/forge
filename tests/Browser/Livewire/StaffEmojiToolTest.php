@@ -18,7 +18,7 @@ describe('Staff emoji tool', function (): void {
         $this->actingAs($staff);
 
         // The Save button reads three x-refs. Calling updateEmoji() directly in a feature test cannot catch a
-        // mis-named ref, so the click path is exercised here.
+        // misnamed ref, so the click path is exercised here.
         visit(route('admin.staff-tools').'#reactions')
             ->on()->desktop()
             ->waitForText('Reaction emoji')

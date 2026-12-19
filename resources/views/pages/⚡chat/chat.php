@@ -123,7 +123,7 @@ new #[Layout('layouts::base')] class extends Component
 
         // Only switch conversation if we don't already have one selected or if the hash doesn't match the current
         // selection
-        if ($this->conversationHash && (! $this->selectedConversation || $this->selectedConversation->hash_id !== $this->conversationHash)) {
+        if ($this->conversationHash && (! $this->selectedConversation instanceof Conversation || $this->selectedConversation->hash_id !== $this->conversationHash)) {
             $this->switchConversation($this->conversationHash);
         } elseif (! $this->selectedConversation instanceof Conversation) {
             $this->redirectToLatestIfExists();
@@ -234,7 +234,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleIncomingMessage(array|bool $event): void
     {
         // Handle authorization failure or empty event
-        if (is_bool($event) || ! $this->selectedConversation || ! $this->conversationHash) {
+        if (is_bool($event) || ! $this->selectedConversation instanceof Conversation || ! $this->conversationHash) {
             return;
         }
 
@@ -271,7 +271,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleMessageRead(array|bool $event): void
     {
         // Handle authorization failure or empty event
-        if (is_bool($event) || ! $this->selectedConversation || ! $this->conversationHash) {
+        if (is_bool($event) || ! $this->selectedConversation instanceof Conversation || ! $this->conversationHash) {
             return;
         }
 
@@ -306,7 +306,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function sendMessage(): void
     {
-        if (! $this->selectedConversation || in_array(mb_trim($this->messageText), ['', '0'], true)) {
+        if (! $this->selectedConversation instanceof Conversation || in_array(mb_trim($this->messageText), ['', '0'], true)) {
             return;
         }
 
@@ -407,7 +407,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function loadMoreMessages(): void
     {
-        if (! $this->selectedConversation || ! $this->hasMoreMessages) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->hasMoreMessages) {
             return;
         }
 
@@ -498,7 +498,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function handleTyping(): void
     {
-        if (! $this->selectedConversation || ! Auth::check()) {
+        if (! $this->selectedConversation instanceof Conversation || ! Auth::check()) {
             return;
         }
 
@@ -515,7 +515,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function stopTyping(): void
     {
-        if (! $this->selectedConversation || ! $this->isTyping || ! Auth::check()) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->isTyping || ! Auth::check()) {
             return;
         }
 
@@ -535,7 +535,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleUserStartedTyping(array|bool $event): void
     {
         // Handle authorization failure or when conversation is not selected
-        if (is_bool($event) || ! $this->selectedConversation || ! $this->conversationHash) {
+        if (is_bool($event) || ! $this->selectedConversation instanceof Conversation || ! $this->conversationHash) {
             return;
         }
 
@@ -544,12 +544,10 @@ new #[Layout('layouts::base')] class extends Component
             return;
         }
 
-        if (! isset($this->typingUsers[$event['user_id']])) {
-            $this->typingUsers[$event['user_id']] = [
-                'id' => $event['user_id'],
-                'name' => $event['user_name'],
-            ];
-        }
+        $this->typingUsers[$event['user_id']] ??= [
+            'id' => $event['user_id'],
+            'name' => $event['user_name'],
+        ];
     }
 
     /**
@@ -560,7 +558,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleUserStoppedTyping(array|bool $event): void
     {
         // Handle authorization failure or when conversation is not selected
-        if (is_bool($event) || ! $this->selectedConversation || ! $this->conversationHash) {
+        if (is_bool($event) || ! $this->selectedConversation instanceof Conversation || ! $this->conversationHash) {
             return;
         }
 
@@ -689,7 +687,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleForwardedConversationUpdate(array $event): void
     {
         // Refresh if this is our conversation
-        if ($this->selectedConversation && isset($event['conversation_id']) && $this->selectedConversation->id === $event['conversation_id']) {
+        if ($this->selectedConversation instanceof Conversation && isset($event['conversation_id']) && $this->selectedConversation->id === $event['conversation_id']) {
             $this->dispatch('$refresh');
         }
     }
@@ -733,7 +731,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleForwardedTypingStarted(array $event): void
     {
         // Only process if this is for the current conversation
-        if (! $this->selectedConversation || $this->selectedConversation->hash_id !== $event['conversation_hash']) {
+        if (! $this->selectedConversation instanceof Conversation || $this->selectedConversation->hash_id !== $event['conversation_hash']) {
             return;
         }
 
@@ -742,12 +740,10 @@ new #[Layout('layouts::base')] class extends Component
             return;
         }
 
-        if (! isset($this->typingUsers[$event['user_id']])) {
-            $this->typingUsers[$event['user_id']] = [
-                'id' => $event['user_id'],
-                'name' => $event['user_name'],
-            ];
-        }
+        $this->typingUsers[$event['user_id']] ??= [
+            'id' => $event['user_id'],
+            'name' => $event['user_name'],
+        ];
     }
 
     /**
@@ -758,7 +754,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleForwardedTypingStopped(array $event): void
     {
         // Only process if this is for the current conversation
-        if (! $this->selectedConversation || $this->selectedConversation->hash_id !== $event['conversation_hash']) {
+        if (! $this->selectedConversation instanceof Conversation || $this->selectedConversation->hash_id !== $event['conversation_hash']) {
             return;
         }
 
@@ -834,7 +830,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function isUserBlocked(): bool
     {
-        if (! $this->selectedConversation || ! $this->selectedConversation->other_user) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->selectedConversation->other_user) {
             return false;
         }
 
@@ -852,7 +848,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function isConversationBlocked(): bool
     {
-        if (! $this->selectedConversation || ! $this->selectedConversation->other_user) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->selectedConversation->other_user) {
             return false;
         }
 
@@ -869,7 +865,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function confirmBlock(): void
     {
-        if (! $this->selectedConversation || ! $this->selectedConversation->other_user) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->selectedConversation->other_user) {
             return;
         }
 

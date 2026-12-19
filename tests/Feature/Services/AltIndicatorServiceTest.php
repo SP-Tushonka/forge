@@ -67,7 +67,7 @@ it('ignores moderation actions and ban events filed against the account', functi
 
     $indicators = resolve(AltIndicatorService::class)->forUser($user);
 
-    expect(indicatorValues($indicators, AltIndicatorType::Ip))->toBe([]);
+    expect(indicatorValues($indicators, AltIndicatorType::Ip))->toBeEmpty();
 });
 
 it('counts the other accounts sharing each identifier, and never counts qualifiers', function (): void {
@@ -115,6 +115,6 @@ it('finds the accounts holding an identifier, and nobody through a qualifier', f
     $service = resolve(AltIndicatorService::class);
 
     expect($service->accountsWith(AltIndicatorType::IpRange, '84.12.3.0/24'))->toBe([$user->id])
-        ->and($service->accountsWith(AltIndicatorType::IpRange, '84.12.30.0/24'))->toBe([])
-        ->and($service->accountsWith(AltIndicatorType::Country, 'DE'))->toBe([]);
+        ->and($service->accountsWith(AltIndicatorType::IpRange, '84.12.30.0/24'))->toBeEmpty()
+        ->and($service->accountsWith(AltIndicatorType::Country, 'DE'))->toBeEmpty();
 });

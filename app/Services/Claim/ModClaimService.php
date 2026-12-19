@@ -77,7 +77,7 @@ final readonly class ModClaimService
     {
         $awarded = DB::transaction(function () use ($claim, $method, $verifiedUrl): bool {
             // The mod row before its team rows, the order every team write locks in, so this can't deadlock with them.
-            $mod = Mod::withoutGlobalScopes()->lockForUpdate()->find($claim->mod_id);
+            $mod = Mod::query()->withoutGlobalScopes()->lockForUpdate()->find($claim->mod_id);
 
             if (! $mod instanceof Mod || $mod->owner_id !== null) {
                 return false;

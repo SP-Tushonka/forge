@@ -32,7 +32,7 @@ it('converts stored masks in markdown content and leaves plain fields alone', fu
         ->and($message->refresh()->getRawOriginal('content'))->toBe("B∗∗'s fault");
 });
 
-it('tells masks apart from the author\'s emphasis around them', function (string $stored, string $repaired): void {
+it("tells masks apart from the author's emphasis around them", function (string $stored, string $repaired): void {
     $version = storeLegacyMasked(CommentVersion::class, ['body' => $stored, 'translated_body' => null]);
 
     $this->artisan('censor:repair-masks', ['--force' => true])->assertSuccessful();
@@ -51,7 +51,7 @@ it('tells masks apart from the author\'s emphasis around them', function (string
     'multi-word entry' => ['Play E'.str_repeat('*', 17).' today', 'Play E'.str_repeat('∗', 17).' today'],
 ]);
 
-it('leaves the author\'s own markdown alone', function (string $text): void {
+it("leaves the author's own markdown alone", function (string $text): void {
     $version = storeLegacyMasked(CommentVersion::class, ['body' => $text, 'translated_body' => null]);
 
     $this->artisan('censor:repair-masks', ['--force' => true])->assertSuccessful();

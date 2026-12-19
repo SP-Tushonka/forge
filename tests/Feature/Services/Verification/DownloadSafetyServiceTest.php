@@ -250,7 +250,7 @@ it('sends the verifier user agent on the safety check request', function (): voi
 
 it('rejects a url whose certificate cannot be verified', function (): void {
     Http::fake([
-        '*' => fn () => throw new ConnectionException('cURL error 60: SSL certificate problem: self-signed certificate'),
+        '*' => fn (): never => throw new ConnectionException('cURL error 60: SSL certificate problem: self-signed certificate'),
     ]);
 
     $result = $this->service->validate('https://example.com/mod.zip', $this->maxSize);

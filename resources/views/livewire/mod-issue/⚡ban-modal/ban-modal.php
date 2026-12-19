@@ -98,7 +98,7 @@ new class extends Component
         );
 
         $this->showBanModal = false;
-        Flux::toast(text: __(':name can no longer take part in this mod\'s issues.', ['name' => $target->name]), variant: 'success');
+        Flux::toast(text: __(":name can no longer take part in this mod's issues.", ['name' => $target->name]), variant: 'success');
 
         $this->dispatch('mod-issue-updated');
     }

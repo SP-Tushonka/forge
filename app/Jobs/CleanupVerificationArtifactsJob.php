@@ -10,6 +10,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Throwable;
@@ -128,7 +129,7 @@ final class CleanupVerificationArtifactsJob implements ShouldBeUnique, ShouldQue
         foreach (glob($tempDir.'/'.RunVerificationJob::TEMP_FILE_PREFIX.'*') ?: [] as $file) {
             $modifiedAt = filemtime($file);
             if ($modifiedAt !== false && $modifiedAt < $cutoffTimestamp) {
-                @unlink($file);
+                File::delete($file);
                 $removed++;
             }
         }

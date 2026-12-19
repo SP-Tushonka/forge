@@ -11,7 +11,7 @@ beforeEach(function (): void {
     $this->today = CarbonImmutable::parse('2026-09-18 15:30:00', 'UTC');
 });
 
-it('sanitises values from the URL', function (): void {
+it('sanitizes values from the URL', function (): void {
     $fallback = StatsRange::make('abc', 'hourly', $this->today);
     $weekly = StatsRange::make('90', 'weekly', $this->today);
     $shortWeekly = StatsRange::make('7', 'weekly', $this->today);

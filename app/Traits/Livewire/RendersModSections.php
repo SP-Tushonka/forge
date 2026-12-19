@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
 /**
- * Shared plumbing for the homepage's cached, ordered mod sections: the section sizing, the id-list normalisation, and
+ * Shared plumbing for the homepage's cached, ordered mod sections: the section sizing, the id-list normalization, and
  * the hydrate-then-reorder pass that turns a cached id snapshot back into live models.
  *
  * @phpstan-ignore trait.unused

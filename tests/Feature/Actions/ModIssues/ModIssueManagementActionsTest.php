@@ -49,7 +49,7 @@ describe('details', function (): void {
             ->and($event->from)->toBeNull()
             ->and($event->to)->toBe('3');
 
-        resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->owner, ModIssueType::Bug, '1.0.1', null);
+        resolve(UpdateModIssueDetails::class)->execute($this->issue, $this->owner, ModIssueType::Bug, '1.0.1');
 
         expect($this->issue->fixed_spt_line)->toBeNull()
             ->and($this->issue->events()->count())->toBe(2);

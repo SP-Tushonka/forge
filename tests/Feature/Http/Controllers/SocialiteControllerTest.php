@@ -369,6 +369,7 @@ describe('OAuth callback archived account recovery', function (): void {
 
         $response->assertRedirect(route('login'));
         $response->assertSessionHasErrors();
+
         expect($user->oAuthConnections()->exists())->toBeFalse();
         $this->assertGuest();
     });
@@ -500,6 +501,7 @@ describe('OAuth callback with registration disabled', function (): void {
 
         $response->assertRedirect(route('login'));
         $response->assertSessionHasErrors();
+
         expect(User::query()->where('email', 'stranger@example.com')->exists())->toBeFalse();
         $this->assertGuest();
     });

@@ -11,6 +11,7 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use ReflectionProperty;
 
 final class VerificationResultUpdated implements ShouldBroadcast
 {
@@ -38,7 +39,7 @@ final class VerificationResultUpdated implements ShouldBroadcast
     {
         $slug = $this->verifiableType === ModVersion::class ? 'mod-version' : 'addon-version';
         // A payload queued before builds existed unserializes with buildId uninitialised.
-        $buildId = $this->buildId ?? null;
+        $buildId = new ReflectionProperty($this, 'buildId')->isInitialized($this) ? $this->buildId : null;
 
         return [
             $buildId !== null

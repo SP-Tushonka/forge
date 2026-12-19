@@ -109,7 +109,7 @@ new class extends Component
 
         $notification = $this->findNotification($user, $notificationId);
 
-        if ($notification && ! $notification->read_at) {
+        if ($notification instanceof DatabaseNotification && ! $notification->read_at) {
             $notification->markAsRead();
             $this->loadUnreadCount();
         }

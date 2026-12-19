@@ -17,9 +17,9 @@ final class SptVersionFactory extends Factory
     public function definition(): array
     {
         return [
-            'version' => $this->faker->unique()->numerify('#.#.#'),
-            'color_class' => $this->faker->randomElement(['red', 'green', 'emerald', 'lime', 'yellow', 'grey']),
-            'link' => $this->faker->url(),
+            'version' => fake()->unique()->numerify('#.#.#'),
+            'color_class' => fake()->randomElement(['red', 'green', 'emerald', 'lime', 'yellow', 'grey']),
+            'link' => fake()->url(),
             'publish_date' => Date::now()->subDays(7), // Default to published (a week ago)
             'created_at' => Date::now(),
             'updated_at' => Date::now(),

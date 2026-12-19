@@ -136,7 +136,8 @@
 
     <h4 id="your-devices">Your Devices:</h4>
     <p>When you sign in, your browser is given a random identifier in a cookie (see section 9). For each browser you
-        sign in from we keep its browser name and full identifying string (user agent), operating system, device type, the last IP address and approximate location it
+        sign in from we keep its browser name and full identifying string (user agent), operating system, device type,
+        the last IP address and approximate location it
         was used from, when it was first and last used, and any name you give it. You can see, rename and sign out
         these devices on your profile page. We use this to warn you by email when your account is signed in from a
         browser it has not used before, and to spot accounts created to get around a ban.</p>
@@ -215,12 +216,15 @@
     <h4 id="legitimate-interests-art-6-1-f">Legitimate Interests (Art. 6(1)(f)):</h4>
     <ul>
         <li>Keeping the site secure and free of spam and abuse</li>
-        <li>Moderation, including comparing IP addresses and devices to detect ban evasion, monitoring accounts suspected
+        <li>Moderation, including comparing IP addresses and devices to detect ban evasion, monitoring accounts
+            suspected
             of abuse or ban evasion, and keeping ban records permanently so bans stay enforceable</li>
         <li>Activity records, to understand and improve how the site is used</li>
         <li>Announcing newly published mods and addons on our Discord server</li>
-        <li>Keeping our moderation team informed of moderation actions through a private staff channel on our Discord server</li>
-        <li>Showing a mod's approved Discord thread on its mod page to members who can see that thread on our Discord server</li>
+        <li>Keeping our moderation team informed of moderation actions through a private staff channel on our Discord
+            server</li>
+        <li>Showing a mod's approved Discord thread on its mod page to members who can see that thread on our Discord
+            server</li>
     </ul>
     <p>You can object to processing based on legitimate interests (see section 8).</p>
 
@@ -293,7 +297,8 @@
         <li><strong>While your account exists:</strong> we keep your account and what you post</li>
         <li><strong>When you delete your account:</strong> it is deleted immediately, along with your comments,
             reactions, endorsements, issues, mod lists, the record of which mod versions you downloaded, your mod
-            subscriptions, follows, blocks, the mods and members you ignore, the reports you filed, the warnings on your account, your Discord link,
+            subscriptions, follows, blocks, the mods and members you ignore, the reports you filed, the warnings on your
+            account, your Discord link,
             and your private conversations. Deleting a conversation this way removes it for the other person too.
             Activity records and notifications linked to your account are deleted within a day. Ban records and account
             monitoring are the exceptions; see 6.3 and 6.4</li>
@@ -334,7 +339,8 @@
             as your account exists. A warning counts toward automatic bans for 2 years; after that it stays on record,
             marked as expired</li>
     </ul>
-    <p>While an account ban is in force, we also keep the email addresses, IP addresses and device identifiers linked to the banned
+    <p>While an account ban is in force, we also keep the email addresses, IP addresses and device identifiers linked to
+        the banned
         account, even if the account is deleted, so the ban can be enforced. They are deleted within a day of the ban
         being lifted or expiring.</p>
 
@@ -390,7 +396,8 @@
 
     <p>To use any of these rights, email clodan-spt@hotmail.com. We may ask you to confirm you own the account. We
         will reply within one month. Some requests have legal limits: for example, we will not delete a ban record,
-        or the email addresses, IP addresses and device identifiers kept with a ban that is still in force, because they are needed to keep the ban
+        or the email addresses, IP addresses and device identifiers kept with a ban that is still in force, because they
+        are needed to keep the ban
         enforceable.</p>
 
     <h2 id="cookies-tracking">9. Cookies</h2>
@@ -399,7 +406,7 @@
     <ul>
         <li>Your sign-in session, and a "remember me" cookie if you choose to stay signed in</li>
         <li>A security token that protects forms</li>
-        <li>A random device identifier, set only once you sign in, that lets us recognise your browser for the
+        <li>A random device identifier, set only once you sign in, that lets us recognize your browser for the
             sign-in alerts and device list described in section 2.2, and spot accounts created to get around a ban. It
             lasts up to 400 days and stays after you sign out</li>
         <li>Short-lived security cookies set by Cloudflare to tell people apart from bots</li>

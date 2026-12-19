@@ -10,6 +10,7 @@ use App\Services\ModeratorChatService;
 use Carbon\CarbonImmutable;
 use Database\Factories\ConversationFactory;
 use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\RouteKey;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -45,6 +46,7 @@ use Override;
  * @property User $user2
  */
 #[Appends(['other_user', 'unread_count'])]
+#[RouteKey('hash_id')]
 final class Conversation extends Model
 {
     /** @use HasFactory<ConversationFactory> */
@@ -92,15 +94,6 @@ final class Conversation extends Model
         ], [
             'created_by' => $creator instanceof User ? $creator->id : $user1->id,
         ]);
-    }
-
-    /**
-     * Get the route key for the model.
-     */
-    #[Override]
-    public function getRouteKeyName(): string
-    {
-        return 'hash_id';
     }
 
     /**

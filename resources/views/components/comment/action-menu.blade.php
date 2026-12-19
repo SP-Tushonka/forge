@@ -35,7 +35,8 @@
             data-test="comment-actions-{{ $comment->id }}"
         />
         <flux:menu class="action-comments">
-            @if ($permissions->can($comment->id, 'modOwnerSoftDelete') ||
+            @if (
+                $permissions->can($comment->id, 'modOwnerSoftDelete') ||
                     $permissions->can($comment->id, 'modOwnerRestore') ||
                     $permissions->can($comment->id, 'showOwnerPinAction') ||
                     $permissions->can($comment->id, 'banFromIssues') ||

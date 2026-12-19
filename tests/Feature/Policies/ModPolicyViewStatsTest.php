@@ -26,7 +26,7 @@ it('lets a member with ViewStats view stats', function (): void {
     ]);
 });
 
-it('lets staff administrators view any mod\'s stats', function (): void {
+it("lets staff administrators view any mod's stats", function (): void {
     expect($this->policy->viewStats(User::factory()->admin()->create(), $this->mod))->toBeTrue();
 });
 

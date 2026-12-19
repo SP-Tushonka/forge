@@ -62,7 +62,7 @@ describe('ClaimRepositoryUrl', function (): void {
 
     describe('rejected input', function (): void {
         it('returns no candidates, routing the claim to manual review', function (string $url): void {
-            expect(ClaimRepositoryUrl::candidates($url))->toBe([])
+            expect(ClaimRepositoryUrl::candidates($url))->toBeEmpty()
                 ->and(ClaimRepositoryUrl::methodFor($url))->toBeNull()
                 ->and(ClaimRepositoryUrl::defaultBranchFileUrl($url, 'LICENSE.md'))->toBeNull()
                 ->and(ClaimRepositoryUrl::repository($url))->toBeNull();

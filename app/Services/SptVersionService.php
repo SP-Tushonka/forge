@@ -44,14 +44,13 @@ final readonly class SptVersionService
             }
         }
 
-        $pinned = array_flip($modVersion->sptVersions()
+        $pinned = $modVersion->sptVersions()
             ->wherePivot('pinned_to_spt_publish', true)
-            ->pluck('spt_versions.id')
-            ->all());
+            ->pluck('spt_versions.id');
 
         $pivotData = [];
         foreach (array_unique($union) as $sptVersionId) {
-            $pivotData[$sptVersionId] = ['pinned_to_spt_publish' => isset($pinned[$sptVersionId])];
+            $pivotData[$sptVersionId] = ['pinned_to_spt_publish' => $pinned->contains($sptVersionId)];
         }
 
         $modVersion->sptVersions()->sync($pivotData);

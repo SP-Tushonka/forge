@@ -594,6 +594,7 @@ describe('mod version publishing functionality', function (): void {
         $author = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $mod->addCollaborator($author);
+
         $version = ModVersion::factory()->create(['mod_id' => $mod->id, 'published_at' => null]);
 
         $publishDate = Date::now()->format('Y-m-d');

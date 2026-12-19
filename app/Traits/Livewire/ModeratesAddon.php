@@ -31,7 +31,7 @@ trait ModeratesAddon
 
         // Captured before the delete: the co-author links may not survive it
         $chats = resolve(ModeratorChatService::class);
-        $recipients = $isModerationAction ? $chats->recipientsFor($addon) : collect();
+        $recipients = $isModerationAction ? $chats->recipientsFor($addon) : new Collection;
 
         if ($isModerationAction) {
             $this->validateAddonModeration($reason, $userMessage, $recipients);
@@ -70,7 +70,7 @@ trait ModeratesAddon
         $isModerationAction = $user && $version->addon->staffModeration($user, null);
 
         $chats = resolve(ModeratorChatService::class);
-        $recipients = $isModerationAction ? $chats->recipientsFor($version) : collect();
+        $recipients = $isModerationAction ? $chats->recipientsFor($version) : new Collection;
 
         if ($isModerationAction) {
             $this->validateAddonModeration($reason, $userMessage, $recipients);

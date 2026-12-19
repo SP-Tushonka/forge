@@ -28,7 +28,7 @@ final class DeduplicateDeprecations
         $directory = storage_path('framework/deprecations');
 
         $monolog->setHandlers(array_map(
-            fn (HandlerInterface $handler) => new DeduplicatingHandler($handler, $directory, $seconds),
+            fn (HandlerInterface $handler): DeduplicatingHandler => new DeduplicatingHandler($handler, $directory, $seconds),
             $monolog->getHandlers(),
         ));
     }

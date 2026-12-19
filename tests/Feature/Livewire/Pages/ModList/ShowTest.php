@@ -140,11 +140,11 @@ describe('item rows', function (): void {
 
         $guestResponse = $this->get($list->detailUrl());
         $guestResponse->assertOk();
-        $guestResponse->assertDontSee('confirmRemoveItem('.$item->id.')', false);
+        $guestResponse->assertDontSeeHtml('confirmRemoveItem('.$item->id.')');
 
         $ownerResponse = $this->actingAs($owner)->get($list->detailUrl());
         $ownerResponse->assertOk();
-        $ownerResponse->assertSee('confirmRemoveItem('.$item->id.')', false);
+        $ownerResponse->assertSeeHtml('confirmRemoveItem('.$item->id.')');
     });
 
     it('renders every group card on a single page', function (): void {
@@ -224,7 +224,7 @@ describe('item rows', function (): void {
         $response = $this->actingAs($owner)->get($list->detailUrl());
         $response->assertOk();
         $response->assertSee('This mod is no longer available.');
-        $response->assertSee('confirmRemoveItem('.$item->id.')', false);
+        $response->assertSeeHtml('confirmRemoveItem('.$item->id.')');
 
         Livewire::actingAs($owner)
             ->test('pages::list.show', ['listId' => $list->id, 'slug' => $list->slug])
@@ -249,7 +249,7 @@ describe('item rows', function (): void {
 
         $response->assertOk();
         $response->assertSee('This mod is no longer available.');
-        $response->assertDontSee('confirmRemoveItem('.$item->id.')', false);
+        $response->assertDontSeeHtml('confirmRemoveItem('.$item->id.')');
     });
 
     it('lets the owner remove an addon that is no longer available', function (): void {
@@ -273,7 +273,7 @@ describe('item rows', function (): void {
         $response = $this->actingAs($owner)->get($list->detailUrl());
         $response->assertOk();
         $response->assertSee('This addon is no longer available.');
-        $response->assertSee('confirmRemoveItem('.$addonItem->id.')', false);
+        $response->assertSeeHtml('confirmRemoveItem('.$addonItem->id.')');
 
         Livewire::actingAs($owner)
             ->test('pages::list.show', ['listId' => $list->id, 'slug' => $list->slug])
@@ -502,11 +502,11 @@ describe('reordering', function (): void {
 
         $guestResponse = $this->get($list->detailUrl());
         $guestResponse->assertOk();
-        $guestResponse->assertDontSee('wire:sort:handle', false);
+        $guestResponse->assertDontSeeHtml('wire:sort:handle');
 
         $ownerResponse = $this->actingAs($owner)->get($list->detailUrl());
         $ownerResponse->assertOk();
-        $ownerResponse->assertSee('wire:sort:handle', false);
+        $ownerResponse->assertSeeHtml('wire:sort:handle');
     });
 
     it('reorders mods via the drag handler', function (): void {
@@ -890,14 +890,10 @@ describe('note editing', function (): void {
             'listable_id' => $mod->id,
         ]);
 
-        $this->get($list->detailUrl())
-            ->assertOk()
-            ->assertDontSee('startEditingNote('.$item->id.')', false);
+        $this->get($list->detailUrl())->assertOk()->assertDontSeeHtml('startEditingNote('.$item->id.')');
 
         $this->actingAs($owner)
-            ->get($list->detailUrl())
-            ->assertOk()
-            ->assertSee('startEditingNote('.$item->id.')', false);
+            ->get($list->detailUrl())->assertOk()->assertSeeHtml('startEditingNote('.$item->id.')');
     });
 });
 

@@ -48,14 +48,11 @@ it('posts nothing without a webhook', function (): void {
 });
 
 it('posts nothing when the action rolls back', function (): void {
-    try {
-        DB::transaction(function (): void {
-            Track::eventSync(TrackingEventType::USER_WARN, $this->target, isModerationAction: true);
+    expect(fn () => DB::transaction(function (): void {
+        Track::eventSync(TrackingEventType::USER_WARN, $this->target, isModerationAction: true);
 
-            throw new RuntimeException('Action failed');
-        });
-    } catch (RuntimeException) {
-    }
+        throw new RuntimeException('Action failed');
+    }))->toThrow(RuntimeException::class);
 
     Http::assertNothingSent();
 });

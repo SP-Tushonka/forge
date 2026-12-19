@@ -121,8 +121,14 @@
                             icon="arrow-path"
                             data-test="mod-claim-verify"
                         >
-                            <span wire:loading.remove wire:target="verify">{{ __('Verify') }}</span>
-                            <span wire:loading wire:target="verify">{{ __('Checking...') }}</span>
+                            <span
+                                wire:loading.remove
+                                wire:target="verify"
+                            >{{ __('Verify') }}</span>
+                            <span
+                                wire:loading
+                                wire:target="verify"
+                            >{{ __('Checking...') }}</span>
                         </flux:button>
                     @endif
 

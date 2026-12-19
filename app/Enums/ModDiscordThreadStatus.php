@@ -15,4 +15,16 @@ enum ModDiscordThreadStatus: string
     case Revoked = 'revoked';
     case Withdrawn = 'withdrawn';
     case Removed = 'removed';
+
+    /**
+     * Get the Flux badge colour for the status.
+     */
+    public function badgeColor(): string
+    {
+        return match ($this) {
+            self::Approved => 'green',
+            self::Denied, self::Revoked => 'red',
+            default => 'zinc',
+        };
+    }
 }

@@ -44,8 +44,10 @@
                                         size="sm"
                                     />
                                     <div class="min-w-0">
-                                        <div class="truncate text-sm font-medium text-gray-100">{{ $user->name }}</div>
-                                        <div class="truncate text-xs text-gray-400">{{ $user->email }}, ID {{ $user->id }}</div>
+                                        <div class="truncate text-sm font-medium text-gray-100">{{ $user->name }}
+                                        </div>
+                                        <div class="truncate text-xs text-gray-400">{{ $user->email }}, ID
+                                            {{ $user->id }}</div>
                                     </div>
                                 </button>
                             @empty
@@ -55,7 +57,8 @@
                     @endif
                 </div>
             @else
-                <div class="flex items-start justify-between gap-4 rounded-lg border border-gray-700 bg-gray-900 p-6 shadow-sm">
+                <div
+                    class="flex items-start justify-between gap-4 rounded-lg border border-gray-700 bg-gray-900 p-6 shadow-sm">
                     <div class="min-w-0">
                         <div class="text-xs uppercase tracking-wide text-gray-500">Watched user</div>
                         @if ($this->watchedUser)
@@ -64,9 +67,11 @@
                                 target="_blank"
                                 class="text-base font-semibold text-gray-100 underline hover:text-gray-300"
                             >{{ $this->watchedUser->name }}</a>
-                            <div class="text-xs text-gray-400">{{ $this->watchedUser->email }}, ID {{ $this->watchedUser->id }}</div>
+                            <div class="text-xs text-gray-400">{{ $this->watchedUser->email }}, ID
+                                {{ $this->watchedUser->id }}</div>
                         @else
-                            <div class="text-base font-semibold text-gray-100">{{ $this->watch?->watched_user_name }}</div>
+                            <div class="text-base font-semibold text-gray-100">{{ $this->watch?->watched_user_name }}
+                            </div>
                             <div class="text-xs text-gray-400">Account deleted</div>
                         @endif
                     </div>
@@ -94,7 +99,8 @@
                         >
                             @forelse ($this->groupedIndicators() as $group => $indicators)
                                 <div class="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                    {{ $group }} ({{ $indicators[0]->type->isIdentifier() ? 'identifier' : 'qualifier' }})
+                                    {{ $group }}
+                                    ({{ $indicators[0]->type->isIdentifier() ? 'identifier' : 'qualifier' }})
                                 </div>
                                 @foreach ($indicators as $indicator)
                                     <flux:checkbox
@@ -105,12 +111,14 @@
                                     />
                                 @endforeach
                             @empty
-                                <p class="mt-3 text-sm text-gray-400">No activity is recorded for this user yet, so there is nothing to watch.</p>
+                                <p class="mt-3 text-sm text-gray-400">No activity is recorded for this user yet, so
+                                    there is nothing to watch.</p>
                             @endforelse
                         </flux:checkbox.group>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-6 rounded-lg border border-gray-700 bg-gray-900 p-6 shadow-sm lg:grid-cols-2">
+                    <div
+                        class="grid grid-cols-1 gap-6 rounded-lg border border-gray-700 bg-gray-900 p-6 shadow-sm lg:grid-cols-2">
                         <flux:radio.group
                             wire:model.live="mode"
                             label="Match when"
@@ -131,10 +139,12 @@
                             label="Expires"
                         >
                             @if ($watchId !== null)
-                                <flux:select.option value="">Keep the current expiry ({{ $this->watch?->expires_at->toFormattedDateString() }})</flux:select.option>
+                                <flux:select.option value="">Keep the current expiry
+                                    ({{ $this->watch?->expires_at->toFormattedDateString() }})</flux:select.option>
                             @endif
                             @foreach ($this->expiryOptions() as $option)
-                                <flux:select.option value="{{ $option }}">{{ $option }} days from now</flux:select.option>
+                                <flux:select.option value="{{ $option }}">{{ $option }} days from now
+                                </flux:select.option>
                             @endforeach
                         </flux:select>
 

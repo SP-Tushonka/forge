@@ -144,7 +144,9 @@ final class CommentVersion extends Model
     {
         return Attribute::make(
             get: function (): ?string {
-                if ($this->translated_body === null) {
+                $body = $this->translated_body;
+
+                if ($body === null) {
                     return null;
                 }
 
@@ -152,7 +154,7 @@ final class CommentVersion extends Model
                 $clean = Purify::config('comments')->clean(
                     EmojiRenderContext::scoped(
                         EmojiSurface::Comments,
-                        fn (): string => Markdown::convert($this->translated_body)->getContent(),
+                        fn (): string => Markdown::convert($body)->getContent(),
                     )
                 );
 

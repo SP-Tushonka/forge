@@ -51,7 +51,7 @@ final class ReactionSummaryService
                 ->all(),
         );
 
-        return Emoji::hydrate($rows);
+        return Emoji::query()->hydrate($rows);
     }
 
     /**

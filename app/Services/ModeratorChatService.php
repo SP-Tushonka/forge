@@ -42,17 +42,17 @@ final class ModeratorChatService
     public function recipientsFor(Model $subject): Collection
     {
         $recipients = match (true) {
-            $subject instanceof Mod, $subject instanceof Addon => collect([$subject->owner])->merge($subject->collaborators),
-            $subject instanceof ModVersion => $this->recipientsFor($subject->mod),
-            $subject instanceof ModVersionBuild => $this->recipientsFor($subject->modVersion->mod),
-            $subject instanceof AddonVersion => $this->recipientsFor($subject->addon),
-            $subject instanceof Comment, $subject instanceof ModClaim => collect([$subject->user]),
-            $subject instanceof ModList => collect([$subject->owner]),
-            $subject instanceof User => collect([$subject]),
-            default => collect(),
+            $subject instanceof Mod, $subject instanceof Addon => [$subject->owner, ...$subject->collaborators->all()],
+            $subject instanceof ModVersion => $this->recipientsFor($subject->mod)->all(),
+            $subject instanceof ModVersionBuild => $this->recipientsFor($subject->modVersion->mod)->all(),
+            $subject instanceof AddonVersion => $this->recipientsFor($subject->addon)->all(),
+            $subject instanceof Comment, $subject instanceof ModClaim => [$subject->user],
+            $subject instanceof ModList => [$subject->owner],
+            $subject instanceof User => [$subject],
+            default => [],
         };
 
-        return $recipients->filter()->unique('id')->values();
+        return new Collection($recipients)->filter()->unique('id')->values();
     }
 
     /**
@@ -77,7 +77,7 @@ final class ModeratorChatService
         } catch (Throwable $throwable) {
             report($throwable);
 
-            return collect();
+            return new Collection;
         }
     }
 
@@ -122,8 +122,7 @@ final class ModeratorChatService
             ->where('notifications_enabled', true)
             ->with('user')
             ->get()
-            ->filter(fn (ConversationSubscription $subscription): bool => $subscription->user instanceof User
-                && Gate::forUser($subscription->user)->allows('moderate', $chat))
+            ->filter(fn (ConversationSubscription $subscription): bool => Gate::forUser($subscription->user)->allows('moderate', $chat))
             ->values()
             ->toBase();
     }
@@ -139,13 +138,13 @@ final class ModeratorChatService
         $title = $event->getEventType()?->moderatorChatTitle();
 
         if ($title === null) {
-            return collect();
+            return new Collection;
         }
 
         $recipients ??= $this->recipientsFor($subject);
 
         if ($recipients->isEmpty()) {
-            return collect();
+            return new Collection;
         }
 
         $header = $subject instanceof User

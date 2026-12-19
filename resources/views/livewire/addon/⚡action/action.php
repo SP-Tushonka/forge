@@ -349,7 +349,7 @@ new class extends Component
     }
 
     /**
-     * Attaching and detaching are authorised on the parent mod, so moderation is judged there too.
+     * Attaching and detaching are authorized on the parent mod, so moderation is judged there too.
      */
     private function moderatesParentMod(User $user): bool
     {

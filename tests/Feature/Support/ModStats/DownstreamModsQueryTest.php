@@ -48,7 +48,7 @@ it('excludes a mod that dropped the dependency in its latest version', function 
     ($this->release)($former, '1.0.0', true);
     ($this->release)($former, '2.0.0', false);
 
-    expect($this->query->dependentModIds($this->library))->toBe([]);
+    expect($this->query->dependentModIds($this->library))->toBeEmpty();
 });
 
 it('uses the latest publicly visible version, skipping disabled ones', function (): void {
@@ -63,7 +63,7 @@ it('excludes unpublished and disabled dependent mods', function (): void {
     ($this->release)(Mod::factory()->unpublished()->create(), '1.0.0', true);
     ($this->release)(Mod::factory()->disabled()->create(), '1.0.0', true);
 
-    expect($this->query->dependentModIds($this->library))->toBe([]);
+    expect($this->query->dependentModIds($this->library))->toBeEmpty();
 });
 
 describe('per SPT version', function (): void {
@@ -94,7 +94,7 @@ describe('per SPT version', function (): void {
         expect($this->query->dependentVersionIds($this->library))->toBe([
             'latest' => [],
             'bySpt' => [$this->spt3->id => [$former->id => $old->id]],
-        ])->and($this->query->dependentModIds($this->library))->toBe([]);
+        ])->and($this->query->dependentModIds($this->library))->toBeEmpty();
     });
 
     it('leaves out an SPT version when each mod newest version for it dropped the dependency', function (): void {
@@ -102,7 +102,7 @@ describe('per SPT version', function (): void {
         ($this->release)($mod, '1.0.0', true, spt: '3.11.4');
         ($this->release)($mod, '1.1.0', false, spt: '3.11.4');
 
-        expect($this->query->dependentVersionIds($this->library)['bySpt'])->toBe([]);
+        expect($this->query->dependentVersionIds($this->library)['bySpt'])->toBeEmpty();
     });
 
     it('ignores disabled versions, hidden mods and unpublished SPT versions', function (): void {

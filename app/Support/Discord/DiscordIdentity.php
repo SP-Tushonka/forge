@@ -45,7 +45,7 @@ final readonly class DiscordIdentity
             nickname: (string) ($data['nickname'] ?? ''),
             email: (string) ($data['email'] ?? ''),
             avatar: (string) ($data['avatar'] ?? ''),
-            mfaEnabled: isset($data['mfaEnabled']) ? (bool) $data['mfaEnabled'] : null,
+            mfaEnabled: $data['mfaEnabled'] ?? null,
             emailVerified: (bool) ($data['emailVerified'] ?? false),
         );
     }

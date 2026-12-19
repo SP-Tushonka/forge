@@ -87,12 +87,14 @@ final class ListRow extends Component
             return new Collection;
         }
 
-        if (! $this->listModIds instanceof Collection) {
+        $listModIds = $this->listModIds;
+
+        if (! $listModIds instanceof Collection) {
             return $this->dependencyVersions;
         }
 
         return $this->dependencyVersions
-            ->reject(fn (ModVersion $depVersion): bool => $this->listModIds->contains($depVersion->mod_id))
+            ->reject(fn (ModVersion $depVersion): bool => $listModIds->contains($depVersion->mod_id))
             ->values();
     }
 

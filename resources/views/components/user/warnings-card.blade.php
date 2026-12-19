@@ -1,8 +1,8 @@
 @props(['warnings', 'detailed' => false])
 
 @php
-    $active = $warnings->filter(fn ($warning) => $warning->expires_at->isFuture());
-    $past = $warnings->reject(fn ($warning) => $warning->expires_at->isFuture());
+    $active = $warnings->filter(fn($warning) => $warning->expires_at->isFuture());
+    $past = $warnings->reject(fn($warning) => $warning->expires_at->isFuture());
 @endphp
 
 <div
@@ -28,7 +28,8 @@
 
     @if ($detailed && $past->isNotEmpty())
         <details class="mt-4">
-            <summary class="cursor-pointer text-sm text-gray-400">{{ __('Past warnings (:count)', ['count' => $past->count()]) }}</summary>
+            <summary class="cursor-pointer text-sm text-gray-400">
+                {{ __('Past warnings (:count)', ['count' => $past->count()]) }}</summary>
             <div class="mt-3 flex flex-col gap-4">
                 @foreach ($past as $warning)
                     <x-user.warning-item

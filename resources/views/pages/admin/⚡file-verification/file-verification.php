@@ -15,8 +15,8 @@ use App\Support\VersionMatcher;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -89,10 +89,14 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
                 'updated_at',
             ])
             ->with([
-                'verifiable' => fn (MorphTo $morphTo) => $morphTo->morphWith([ // @phpstan-ignore argument.type
-                    ModVersion::class => ['mod'],
-                    AddonVersion::class => ['addon'],
-                ]),
+                'verifiable' => function (Relation $relation): void {
+                    if ($relation instanceof MorphTo) {
+                        $relation->morphWith([
+                            ModVersion::class => ['mod'],
+                            AddonVersion::class => ['addon'],
+                        ]);
+                    }
+                },
                 ...self::BUILD_RELATIONS,
             ]);
 
@@ -201,7 +205,7 @@ new #[Layout('layouts::base')] #[Title('File Verification - The Forge')] class e
             return new Collection;
         }
 
-        $hasLink = fn (Builder|HasMany $query): Builder|HasMany => $query->where('link', '!=', '');
+        $hasLink = fn (Builder|Relation $query): Builder|Relation => $query->where('link', '!=', '');
 
         return $mod->versions()
             ->whereHas('builds', $hasLink)

@@ -73,7 +73,7 @@ it('an action entry opens a chat between the user and Moderator', function (): v
     $mod = Mod::factory()->create(['name' => 'Foo']);
     $event = moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff);
 
-    $message = app(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.')->sole();
+    $message = resolve(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.')->sole();
 
     $moderator = User::moderatorAccount();
     $chat = Conversation::query()->moderatorChats()->sole();
@@ -91,7 +91,7 @@ it('an action entry opens a chat between the user and Moderator', function (): v
 it('a second action while a chat is open goes into the same chat', function (): void {
     $staff = User::factory()->moderator()->create();
     $mod = Mod::factory()->create();
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
 
     $service->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff), $mod, 'First.');
     $this->travel(1)->hours();
@@ -104,7 +104,7 @@ it('a second action while a chat is open goes into the same chat', function (): 
 it('an action after the chat closed opens chat number 2', function (): void {
     $staff = User::factory()->moderator()->create();
     $mod = Mod::factory()->create();
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
 
     $service->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff), $mod, 'First.');
     Conversation::query()->moderatorChats()->sole()->update(['last_message_at' => now()->subDays(7)]);
@@ -121,7 +121,7 @@ it('an action after the chat closed opens chat number 2', function (): void {
 it('a chat is open at 6 days 23 hours and closed at 7 days', function (): void {
     $user = User::factory()->create();
     $staff = User::factory()->moderator()->create();
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
     $chat = $service->openChatFor($user);
     $service->postStaffReply($chat, $staff, 'Hello.');
 
@@ -152,7 +152,7 @@ it('openChatFor returns the open chat when another request already created it', 
         'created_at' => now(),
     ]);
 
-    $chat = app(ModeratorChatService::class)->openChatFor($user);
+    $chat = resolve(ModeratorChatService::class)->openChatFor($user);
 
     expect($chat->id)->toBe($existing->id)
         ->and(Conversation::query()->where('moderator_chat_number', 2)->exists())->toBeFalse();
@@ -162,7 +162,7 @@ it('normal chats keep one conversation per pair', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
     $moderator = User::moderatorAccount();
-    app(ModeratorChatService::class)->openChatFor($user);
+    resolve(ModeratorChatService::class)->openChatFor($user);
 
     $first = Conversation::findOrCreateBetween($user, $moderator);
     $second = Conversation::findOrCreateBetween($moderator, $user);
@@ -182,7 +182,7 @@ it('a mod action reaches the owner and every co-author once each', function (): 
     $mod = Mod::factory()->create(['owner_id' => $owner->id]);
     $coAuthors->each(fn (User $coAuthor) => $mod->addCollaborator($coAuthor));
 
-    $messages = app(ModeratorChatService::class)
+    $messages = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff), $mod, 'Please fix.');
 
     $chatUserIds = Conversation::query()->moderatorChats()->get()
@@ -197,7 +197,7 @@ it('content with no owner or authors posts nothing', function (): void {
     $staff = User::factory()->moderator()->create();
     $mod = Mod::factory()->create(['owner_id' => null]);
 
-    $messages = app(ModeratorChatService::class)
+    $messages = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff), $mod, 'Please fix.');
 
     expect($messages)->toBeEmpty()
@@ -212,7 +212,7 @@ it('a recipient loaded with only its id still gets its entry under strict mode',
     $mod = Mod::factory()->create(['name' => 'Foo']);
     $owner = User::query()->select('id')->findOrFail($mod->owner_id);
 
-    $message = app(ModeratorChatService::class)
+    $message = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff), $mod, 'Please fix.', collect([$owner]))
         ->sole();
 
@@ -224,7 +224,7 @@ it('account actions have no item in the header', function (): void {
     $staff = User::factory()->moderator()->create();
     $user = User::factory()->create();
 
-    $message = app(ModeratorChatService::class)
+    $message = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::USER_EMAIL_CHANGE, $user, $staff), $user, 'We updated your email.')
         ->sole();
 
@@ -236,7 +236,7 @@ it('item names are escaped', function (): void {
     $staff = User::factory()->moderator()->create();
     $mod = Mod::factory()->create(['name' => '*Bold* [x]']);
 
-    $message = app(ModeratorChatService::class)
+    $message = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff), $mod, 'Please fix.')
         ->sole();
 
@@ -247,7 +247,7 @@ it('actions without a chat title post nothing', function (): void {
     $staff = User::factory()->moderator()->create();
     $mod = Mod::factory()->create();
 
-    $messages = app(ModeratorChatService::class)
+    $messages = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_FEATURE, $mod, $staff), $mod, 'Congratulations.');
 
     expect($messages)->toBeEmpty()
@@ -258,7 +258,7 @@ it('a mod list entry names the list and reaches its owner', function (): void {
     $staff = User::factory()->moderator()->create();
     $list = ModList::factory()->create(['title' => 'Starter Pack']);
 
-    $message = app(ModeratorChatService::class)
+    $message = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_LIST_DISABLE, $list, $staff), $list, 'Please rename it.')
         ->sole();
 
@@ -271,9 +271,10 @@ it('an addon version entry names the addon and version and reaches its authors',
     $coAuthor = User::factory()->create();
     $addon = Addon::factory()->create(['name' => 'Bar']);
     $addon->addCollaborator($coAuthor);
+
     $version = AddonVersion::factory()->for($addon)->create(['version' => '1.2.3']);
 
-    $messages = app(ModeratorChatService::class)
+    $messages = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::ADDON_VERSION_DISABLE, $version, $staff), $version, 'Broken link.');
 
     $chatUserIds = $messages->map(fn (Message $message): ?int => $message->conversation->moderatorChatUser()?->id)
@@ -289,7 +290,7 @@ it('a claim entry names the mod and reaches only the claimant', function (): voi
     $mod = Mod::factory()->create(['name' => 'Foo']);
     $claim = ModClaim::factory()->for($mod)->create();
 
-    $message = app(ModeratorChatService::class)
+    $message = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_CLAIM_VERIFIED, $claim, $staff), $claim, 'Welcome aboard.')
         ->sole();
 
@@ -305,7 +306,7 @@ it('an unknown subject is refused rather than posting an empty item', function (
 
     Exceptions::fake();
 
-    $posted = app(ModeratorChatService::class)->postActionEntry($event, $license, 'Hello.', collect([$user]));
+    $posted = resolve(ModeratorChatService::class)->postActionEntry($event, $license, 'Hello.', collect([$user]));
 
     Exceptions::assertReported(InvalidArgumentException::class);
 
@@ -346,7 +347,7 @@ it('the service broadcasts MessageSent as Moderator', function (): void {
     $staff = User::factory()->moderator()->create(['name' => 'Staffer Alexandria']);
     $mod = Mod::factory()->create(['name' => 'Foo']);
 
-    app(ModeratorChatService::class)
+    resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff), $mod, 'Please fix the readme.');
 
     $moderator = User::moderatorAccount();
@@ -368,7 +369,7 @@ it('a broadcast failure does not throw', function (): void {
     $staff = User::factory()->moderator()->create();
     $mod = Mod::factory()->create();
 
-    $message = app(ModeratorChatService::class)
+    $message = resolve(ModeratorChatService::class)
         ->postActionEntry(moderatorChatEvent(TrackingEventType::MOD_DISABLE, $mod, $staff), $mod, 'Please fix.')
         ->sole();
 
@@ -378,7 +379,7 @@ it('a broadcast failure does not throw', function (): void {
 it('a staff reply is stored as Moderator with its author', function (): void {
     $user = User::factory()->create();
     $staff = User::factory()->moderator()->create();
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
     $chat = $service->openChatFor($user);
 
     $message = $service->postStaffReply($chat, $staff, 'We are looking into it.');
@@ -394,7 +395,7 @@ it('a staff reply is stored as Moderator with its author', function (): void {
 it('a staff reply to a closed chat is refused and writes nothing', function (): void {
     $user = User::factory()->create();
     $staff = User::factory()->moderator()->create();
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
     $chat = $service->openChatFor($user);
     $service->postStaffReply($chat, $staff, 'Hello.');
     $chat->update(['last_message_at' => now()->subDays(ModeratorChatService::OPEN_DAYS)]);
@@ -407,7 +408,7 @@ it('a staff reply to a closed chat is refused and writes nothing', function (): 
 it('sendMessage is denied in a closed moderator chat and allowed in an open one', function (): void {
     $user = User::factory()->create();
     $staff = User::factory()->moderator()->create();
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
     $chat = $service->openChatFor($user);
     $service->postStaffReply($chat, $staff, 'Hello.');
 
@@ -422,7 +423,7 @@ it("moderate is denied to regular users and to the staff member who is the chat'
     $regular = User::factory()->create();
     $staffUser = User::factory()->moderator()->create();
     $otherStaff = User::factory()->moderator()->create();
-    $chat = app(ModeratorChatService::class)->openChatFor($staffUser);
+    $chat = resolve(ModeratorChatService::class)->openChatFor($staffUser);
     $normalChat = Conversation::findOrCreateBetween($regular, $staffUser);
 
     expect(Gate::forUser($regular)->allows('moderate', $chat))->toBeFalse()

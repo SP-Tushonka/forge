@@ -17,9 +17,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 
-final class RemoveUserEmail
+final readonly class RemoveUserEmail
 {
-    public function __construct(private readonly DetachUserEmail $detach) {}
+    public function __construct(private DetachUserEmail $detach) {}
 
     public function execute(User $staff, User $target, bool $recoverable, string $reason, string $userMessage): void
     {

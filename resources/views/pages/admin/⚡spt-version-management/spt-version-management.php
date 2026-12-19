@@ -265,7 +265,8 @@ new #[Layout('layouts::base')] #[Title('SPT Version Management - The Forge')] cl
     /**
      * Get the selected version for modals.
      */
-    public function getSelectedVersionProperty(): ?SptVersion
+    #[Computed]
+    public function selectedVersion(): ?SptVersion
     {
         return $this->selectedVersionId ? SptVersion::query()->withoutGlobalScope(PublishedSptVersionScope::class)->find($this->selectedVersionId) : null;
     }

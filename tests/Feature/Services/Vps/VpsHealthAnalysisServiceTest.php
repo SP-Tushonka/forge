@@ -110,7 +110,7 @@ afterEach(function (): void {
 it('reports a clean bill of health when every reading is measured and within threshold', function (): void {
     $analyzer = analyzeVpsHealth();
 
-    expect($analyzer->findings())->toBe([])
+    expect($analyzer->findings())->toBeEmpty()
         ->and($analyzer->verdict())->toBe(VpsHealthStatus::Ok)
         ->and($analyzer->headline())->toBe('Everything checked is healthy. No action needed.');
 });
@@ -131,7 +131,7 @@ describe('immediate actions', function (): void {
 
         $analyzer = analyzeVpsHealth();
 
-        expect($analyzer->immediate())->toBe([])
+        expect($analyzer->immediate())->toBeEmpty()
             ->and(vpsFindingTitles($analyzer->recommended()))->toContain('nginx is changing state');
     });
 
@@ -179,7 +179,7 @@ describe('recommended actions', function (): void {
 
         $analyzer = analyzeVpsHealth();
 
-        expect($analyzer->immediate())->toBe([])
+        expect($analyzer->immediate())->toBeEmpty()
             ->and(vpsFindingTitles($analyzer->recommended()))->toContain('Disk is filling up')
             ->and($analyzer->verdict())->toBe(VpsHealthStatus::Warning);
     });
@@ -219,10 +219,8 @@ describe('recommended actions', function (): void {
         expect($titles)->not->toContain('Disk is trending toward full')
             ->and($titles)->not->toContain('Memory use is trending upward')
             ->and($titles)->toContain('The last health check did not collect everything')
-            ->and($analyzer->verdict())->not->toBe(VpsHealthStatus::Ok);
-
-        expect(vpsFinding($analyzer, 'The last health check did not collect everything')->detail)
-            ->toContain('disk growth trend')
+            ->and($analyzer->verdict())->not->toBe(VpsHealthStatus::Ok)
+            ->and(vpsFinding($analyzer, 'The last health check did not collect everything')->detail)->toContain('disk growth trend')
             ->toContain('memory growth trend');
     });
 
@@ -306,7 +304,7 @@ describe('trustworthiness of the inputs', function (): void {
 
         $analyzer = analyzeVpsHealth();
 
-        expect($analyzer->immediate())->toBe([])
+        expect($analyzer->immediate())->toBeEmpty()
             ->and(vpsFindingTitles($analyzer->recommended()))->toBe(['The health snapshot is stale']);
     });
 

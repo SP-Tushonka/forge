@@ -128,9 +128,8 @@ describe('mod page shell authorization', function (): void {
         $component = Livewire::test('comment-component', ['commentable' => $this->publicMod]);
 
         expect(fn () => $component->set('viewingVersionId', $version->id))
-            ->toThrow(CannotUpdateLockedPropertyException::class);
-        expect(fn () => $component->set('viewingVersionCommentId', $comment->id))
-            ->toThrow(CannotUpdateLockedPropertyException::class);
+            ->toThrow(CannotUpdateLockedPropertyException::class)
+            ->and(fn () => $component->set('viewingVersionCommentId', $comment->id))->toThrow(CannotUpdateLockedPropertyException::class);
     });
 
     it('rejects swapping the mod after mount', function (): void {

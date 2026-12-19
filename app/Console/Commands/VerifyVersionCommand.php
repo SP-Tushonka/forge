@@ -26,7 +26,8 @@ final class VerifyVersionCommand extends Command
      */
     public function handle(): int
     {
-        $type = $this->argument('type');
+        $argument = $this->argument('type');
+        $type = is_string($argument) ? $argument : '';
         $id = (int) $this->argument('id');
 
         $version = match ($type) {

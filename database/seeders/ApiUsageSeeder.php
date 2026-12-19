@@ -71,7 +71,7 @@ final class ApiUsageSeeder extends Seeder
         $this->seedMinuteClients($now);
         $this->seedDailyClients($now);
 
-        $this->command->info('Seeded API usage metrics and clients for the analytics dashboard.');
+        $this->command?->info('Seeded API usage metrics and clients for the analytics dashboard.');
     }
 
     /**
@@ -147,7 +147,7 @@ final class ApiUsageSeeder extends Seeder
         $ips = $this->ipPool(40);
         $totals = [];
 
-        foreach (range(1, 150) as $ignored) {
+        for ($sample = 0; $sample < 150; $sample++) {
             $minute = $now->subMinutes(random_int(1, 1439))->startOfMinute()->format('Y-m-d H:i:s');
             $key = $minute.'|'.$ips[random_int(0, count($ips) - 1)];
             $totals[$key] = ($totals[$key] ?? 0) + random_int(5, 600);
@@ -164,7 +164,7 @@ final class ApiUsageSeeder extends Seeder
         $ips = $this->ipPool(50);
         $totals = [];
 
-        foreach (range(1, 400) as $ignored) {
+        for ($sample = 0; $sample < 400; $sample++) {
             $day = $now->subDays(random_int(0, 89))->startOfDay()->format('Y-m-d H:i:s');
             $key = $day.'|'.$ips[random_int(0, count($ips) - 1)];
             $totals[$key] = ($totals[$key] ?? 0) + random_int(20, 8000);

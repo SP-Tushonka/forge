@@ -1,9 +1,10 @@
 @php
     $userAgent = (string) request()->userAgent();
     // Android user agents also contain "Linux".
-    $installerUrl = str_contains($userAgent, 'Linux') && ! str_contains($userAgent, 'Android')
-        ? 'https://patcher.sp-tushonka.com/SPTInstaller'
-        : 'https://patcher.sp-tushonka.com/SPTInstaller.exe';
+    $installerUrl =
+        str_contains($userAgent, 'Linux') && !str_contains($userAgent, 'Android')
+            ? 'https://patcher.sp-tushonka.com/SPTInstaller'
+            : 'https://patcher.sp-tushonka.com/SPTInstaller.exe';
 @endphp
 <x-layouts::base>
     <x-slot name="title">
@@ -126,7 +127,8 @@
                                 SPT Installer
                             </h1>
                             <p class="mb-6 text-lg text-gray-300">
-                                Get up and running with Single Player Tushonka in a few clicks. Our installer handles all
+                                Get up and running with Single Player Tushonka in a few clicks. Our installer handles
+                                all
                                 the complex setup for you.
                             </p>
 
@@ -273,7 +275,8 @@
                                     <span
                                         class="mr-3 mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-green-900 text-sm font-medium text-green-200"
                                     >1</span>
-                                    <span class="text-green-200">Ensure your Live game is updated to the latest version</span>
+                                    <span class="text-green-200">Ensure your Live game is updated to the latest
+                                        version</span>
                                 </li>
                                 <li class="flex items-start">
                                     <span

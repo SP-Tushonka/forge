@@ -193,7 +193,7 @@ final class PrunePersonalData extends Command
             $deleted = $rows->isEmpty() ? 0 : $query()->whereIn($key, $rows->pluck($key))->delete();
             $total += $deleted;
 
-            if ($deleted > 0 && $afterDelete !== null) {
+            if ($deleted > 0 && $afterDelete instanceof Closure) {
                 $afterDelete($rows);
             }
         } while ($deleted > 0);

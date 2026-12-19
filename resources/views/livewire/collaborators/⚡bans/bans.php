@@ -105,7 +105,7 @@ new class extends Component
         $this->reset('liftReason');
         unset($this->commentBans);
 
-        Flux::modal('lift-comment-ban-'.$banId)->close();
+        $this->dispatch('modal-close', name: 'lift-comment-ban-'.$banId);
         Flux::toast(text: __('Ban lifted.'), variant: 'success');
     }
 

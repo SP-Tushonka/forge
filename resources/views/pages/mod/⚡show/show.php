@@ -21,6 +21,7 @@ use App\Traits\Livewire\ModeratesMod;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -316,9 +317,13 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function displayBuilds(): Collection
     {
-        $builds = $this->getDisplayVersion()?->builds ?? new Collection;
+        $version = $this->getDisplayVersion();
 
-        return ModVersionBuild::newestSptFirst($builds->filter(fn (ModVersionBuild $build): bool => $build->isVisible()));
+        if (! $version instanceof ModVersion) {
+            return new Collection;
+        }
+
+        return ModVersionBuild::newestSptFirst($version->builds->filter(fn (ModVersionBuild $build): bool => $build->isVisible())->toBase());
     }
 
     /**
@@ -366,7 +371,7 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Reacting to the mod itself. Distinct from the summarised figure on mod cards, which staff restrict separately.
+     * Reacting to the mod itself. Distinct from the summarized figure on mod cards, which staff restrict separately.
      */
     protected function reactionSurface(): EmojiSurface
     {
@@ -467,7 +472,9 @@ new #[Layout('layouts::base')] class extends Component
      */
     protected function getMod(int $modId): Mod
     {
-        $builds = fn (HasMany $query) => $query->chaperone('modVersion')->with(['latestSptVersion', 'visibleSptVersions', 'virusTotalLinks']);
+        $builds = fn (Relation $relation): Relation => $relation instanceof HasMany
+            ? $relation->chaperone('modVersion')->with(['latestSptVersion', 'visibleSptVersions', 'virusTotalLinks'])
+            : $relation;
 
         return Mod::query()
             ->with(['sourceCodeLinks', 'category', 'owner', 'collaborators', 'memberships.grants', 'license', 'latestVersion.latestSptVersion', 'latestVersion.latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id', 'latestVersion.latestDependenciesResolved.mod.owner.role', 'latestVersion.builds' => $builds, 'latestLegacyVersion.builds' => $builds])

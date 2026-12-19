@@ -100,7 +100,7 @@ final readonly class DeviceService
     public function isRevoked(User $user, Request $request): bool
     {
         $hash = $this->hash($request);
-        $cached = Cache::get(self::stateKey($user->id, $hash));
+        $cached = Cache::get($this->stateKey($user->id, $hash));
 
         if (is_bool($cached)) {
             return $cached;
@@ -113,7 +113,7 @@ final readonly class DeviceService
             ->exists();
 
         if ($revoked) {
-            Cache::put(self::stateKey($user->id, $hash), true, self::STATE_TTL_SECONDS);
+            Cache::put($this->stateKey($user->id, $hash), true, self::STATE_TTL_SECONDS);
 
             return true;
         }
@@ -125,7 +125,7 @@ final readonly class DeviceService
     {
         $device->forceFill(['revoked_at' => CarbonImmutable::now()])->save();
 
-        Cache::put(self::stateKey($device->user_id, $device->device_hash), true, self::STATE_TTL_SECONDS);
+        Cache::put($this->stateKey($device->user_id, $device->device_hash), true, self::STATE_TTL_SECONDS);
     }
 
     /**
@@ -143,12 +143,12 @@ final readonly class DeviceService
         return $devices->count();
     }
 
-    private static function stateKey(int $userId, string $hash): string
+    private function stateKey(int $userId, string $hash): string
     {
         return sprintf('user-device:%d:%s', $userId, $hash);
     }
 
-    private static function nullableString(mixed $value): ?string
+    private function nullableString(mixed $value): ?string
     {
         return is_string($value) && $value !== '' ? $value : null;
     }
@@ -173,8 +173,8 @@ final readonly class DeviceService
             'device_type' => $agent['device_type'],
             'useragent' => $userAgent === '' ? null : mb_substr($userAgent, 0, 512),
             'last_ip' => $ip === '' ? null : $ip,
-            'country_code' => self::nullableString($location['country_code'] ?? null),
-            'city_name' => self::nullableString($location['city_name'] ?? null),
+            'country_code' => $this->nullableString($location['country_code'] ?? null),
+            'city_name' => $this->nullableString($location['city_name'] ?? null),
             'last_seen_at' => $now,
         ]);
 
@@ -188,17 +188,15 @@ final readonly class DeviceService
 
         try {
             $device->save();
-        } catch (UniqueConstraintViolationException $e) {
-            if ($retried) {
-                throw $e;
-            }
+        } catch (UniqueConstraintViolationException $uniqueConstraintViolationException) {
+            throw_if($retried, $uniqueConstraintViolationException);
 
             // A concurrent request created the row first; the retry finds and updates it.
             return $this->touchDevice($user, $request, $interactiveLogin, retried: true);
         }
 
         Cookie::queue(Cookie::make(self::COOKIE, $this->token($request), self::COOKIE_MINUTES, sameSite: 'lax'));
-        Cache::put(self::stateKey($user->id, $hash), $device->revoked_at !== null, self::STATE_TTL_SECONDS);
+        Cache::put($this->stateKey($user->id, $hash), $device->revoked_at !== null, self::STATE_TTL_SECONDS);
 
         return new DeviceTouch($device, $created, $wasRevoked);
     }

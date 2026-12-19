@@ -34,12 +34,12 @@ final class TrackingEventFactory extends Factory
     public function definition(): array
     {
         /** @var TrackingEventType $eventType */
-        $eventType = $this->faker->randomElement(TrackingEventType::cases());
-        $isAuthenticated = $this->faker->boolean(70); // 70% chance of authenticated user
+        $eventType = fake()->randomElement(TrackingEventType::cases());
+        $isAuthenticated = fake()->boolean(70); // 70% chance of authenticated user
 
         $data = [
             'event_name' => $eventType->value,
-            'url' => $this->faker->randomElement([
+            'url' => fake()->randomElement([
                 '/mods',
                 '/mods/create',
                 '/dashboard',
@@ -47,22 +47,22 @@ final class TrackingEventFactory extends Factory
                 '/api/mods',
                 '/search',
             ]),
-            'referer' => $this->faker->optional(0.6)->url(),
-            'languages' => [$this->faker->randomElement(['en-US', 'en-GB', 'es-ES', 'fr-FR', 'de-DE'])],
-            'useragent' => $this->faker->userAgent(),
-            'device' => $this->faker->randomElement(['desktop', 'mobile', 'tablet']),
-            'platform' => $this->faker->randomElement(['Windows', 'macOS', 'Linux', 'iOS', 'Android']),
-            'browser' => $this->faker->randomElement(['Chrome', 'Firefox', 'Safari', 'Edge', 'Opera']),
-            'ip' => $this->faker->ipv4(),
-            'country_code' => $this->faker->countryCode(),
-            'country_name' => $this->faker->country(),
-            'region_name' => $this->faker->randomElement([
+            'referer' => fake()->optional(0.6)->url(),
+            'languages' => [fake()->randomElement(['en-US', 'en-GB', 'es-ES', 'fr-FR', 'de-DE'])],
+            'useragent' => fake()->userAgent(),
+            'device' => fake()->randomElement(['desktop', 'mobile', 'tablet']),
+            'platform' => fake()->randomElement(['Windows', 'macOS', 'Linux', 'iOS', 'Android']),
+            'browser' => fake()->randomElement(['Chrome', 'Firefox', 'Safari', 'Edge', 'Opera']),
+            'ip' => fake()->ipv4(),
+            'country_code' => fake()->countryCode(),
+            'country_name' => fake()->country(),
+            'region_name' => fake()->randomElement([
                 'California', 'New York', 'Texas', 'Florida', 'Illinois',
                 'Pennsylvania', 'Ohio', 'Georgia', 'North Carolina', 'Michigan',
             ]),
-            'city_name' => $this->faker->city(),
-            'timezone' => $this->faker->timezone(),
-            'created_at' => $this->faker->dateTimeBetween('-6 months', 'now'),
+            'city_name' => fake()->city(),
+            'timezone' => fake()->timezone(),
+            'created_at' => fake()->dateTimeBetween('-6 months', 'now'),
         ];
 
         // Add authenticated user data
@@ -142,7 +142,7 @@ final class TrackingEventFactory extends Factory
     public function recent(): static
     {
         return $this->state(fn (array $attributes): array => [
-            'created_at' => $this->faker->dateTimeBetween('-30 days', 'now'),
+            'created_at' => fake()->dateTimeBetween('-30 days', 'now'),
         ]);
     }
 
@@ -198,8 +198,8 @@ final class TrackingEventFactory extends Factory
 
         // Add event-specific data for downloads
         if ($eventType === TrackingEventType::MOD_DOWNLOAD) {
-            $eventData['download_size'] = $this->faker->numberBetween(1024, 104857600);
-            $eventData['download_method'] = $this->faker->randomElement(['direct', 'api']);
+            $eventData['download_size'] = fake()->numberBetween(1024, 104857600);
+            $eventData['download_method'] = fake()->randomElement(['direct', 'api']);
         }
 
         return $eventData;

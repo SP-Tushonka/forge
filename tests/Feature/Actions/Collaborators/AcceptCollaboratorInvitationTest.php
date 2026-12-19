@@ -66,7 +66,7 @@ it('is void once the sender cannot edit the team', function (): void {
 
     resolve(RemoveCollaborator::class)->execute($this->rickyRow, $this->owner);
 
-    expect(AcceptCollaboratorInvitation::survivingPermissions($invitation->fresh()))->toBe([])
+    expect(AcceptCollaboratorInvitation::survivingPermissions($invitation->fresh()))->toBeEmpty()
         ->and(fn () => resolve(AcceptCollaboratorInvitation::class)->execute($invitation, $this->invitee))
         ->toThrow(CollaboratorActionException::class, 'no longer available')
         ->and(CollaboratorInvitation::query()->whereKey($invitation->id)->exists())->toBeFalse()
@@ -124,7 +124,7 @@ it('makes the mod visible immediately', function (): void {
     expect(Mod::query()->whereKey($mod->id)->exists())->toBeTrue();
 });
 
-it('lifts the invitee\'s comment ban on that subject when they join', function (): void {
+it("lifts the invitee's comment ban on that subject when they join", function (): void {
     CommentBan::factory()->for($this->mod, 'bannable')->for($this->invitee, 'user')->create();
     $elsewhere = CommentBan::factory()->for($this->invitee, 'user')->create();
     $invitation = CollaboratorInvitation::factory()->for($this->mod, 'authorable')->for($this->invitee, 'user')

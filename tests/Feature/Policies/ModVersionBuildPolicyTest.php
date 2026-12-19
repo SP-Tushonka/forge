@@ -28,9 +28,8 @@ it('lets version managers with MFA add builds, never to legacy versions', functi
         'stranger' => false,
         'moderator' => false,
         'admin' => false,
-    ]);
-
-    expect(array_filter(rolesAllowed($roles, 'create', [ModVersionBuild::class, $legacy])))->toBeEmpty();
+    ])
+        ->and(array_filter(rolesAllowed($roles, 'create', [ModVersionBuild::class, $legacy])))->toBeEmpty();
 
     $noMfa = User::factory()->create();
     $mod->addCollaborator($noMfa, [CollaboratorPermission::ManageVersions]);
@@ -91,10 +90,10 @@ it('only lets moderators and admins with verified email disable and enable build
         'admin' => true,
     ];
 
-    expect(rolesAllowed($roles, 'disable', $enabled))->toBe($staffOnly);
-    expect(array_filter(rolesAllowed($roles, 'disable', $disabled)))->toBeEmpty();
-    expect(rolesAllowed($roles, 'enable', $disabled))->toBe($staffOnly);
-    expect(array_filter(rolesAllowed($roles, 'enable', $enabled)))->toBeEmpty();
+    expect(rolesAllowed($roles, 'disable', $enabled))->toBe($staffOnly)
+        ->and(array_filter(rolesAllowed($roles, 'disable', $disabled)))->toBeEmpty()
+        ->and(rolesAllowed($roles, 'enable', $disabled))->toBe($staffOnly)
+        ->and(array_filter(rolesAllowed($roles, 'enable', $enabled)))->toBeEmpty();
 
     $unverified = User::factory()->moderator()->unverified()->create();
 

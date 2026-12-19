@@ -181,7 +181,7 @@ final readonly class SocialiteService
         $username = $providerUser->getName() ?: $providerUser->getNickname();
         $suffix = '';
 
-        while (User::isReservedName($username.$suffix) || User::withoutGlobalScope(ExcludeSystemUsersScope::class)->whereName($username.$suffix)->exists()) {
+        while (User::isReservedName($username.$suffix) || User::query()->withoutGlobalScope(ExcludeSystemUsersScope::class)->whereName($username.$suffix)->exists()) {
             $suffix = '-'.Str::random(5);
         }
 

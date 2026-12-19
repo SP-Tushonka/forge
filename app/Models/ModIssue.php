@@ -157,7 +157,7 @@ final class ModIssue extends Model implements Commentable, Reactable, Reportable
      */
     public function events(): HasMany
     {
-        return $this->hasMany(ModIssueEvent::class)->orderBy('created_at')->orderBy('id');
+        return $this->hasMany(ModIssueEvent::class)->oldest()->orderBy('id');
     }
 
     /**
@@ -178,7 +178,11 @@ final class ModIssue extends Model implements Commentable, Reactable, Reportable
      */
     public function canBeManagedBy(User $user): bool
     {
-        return $user->isModOrAdmin() || $this->mod->isCollaborator($user);
+        if ($user->isModOrAdmin()) {
+            return true;
+        }
+
+        return $this->mod->isCollaborator($user);
     }
 
     public function url(): string

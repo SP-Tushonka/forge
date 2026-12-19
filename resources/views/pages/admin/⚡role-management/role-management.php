@@ -219,7 +219,8 @@ new #[Layout('layouts::base')] #[Title('Role Management - The Forge')] class ext
     /**
      * Get the selected user for the assign modal.
      */
-    public function getSelectedUserProperty(): ?User
+    #[Computed]
+    public function selectedUser(): ?User
     {
         return $this->selectedUserId ? User::query()->with('role')->find($this->selectedUserId) : null;
     }
@@ -227,7 +228,8 @@ new #[Layout('layouts::base')] #[Title('Role Management - The Forge')] class ext
     /**
      * Get the user for the remove modal.
      */
-    public function getUserToRemoveRoleProperty(): ?User
+    #[Computed]
+    public function userToRemoveRole(): ?User
     {
         return $this->userToRemoveRoleId ? User::query()->with('role')->find($this->userToRemoveRoleId) : null;
     }

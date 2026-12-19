@@ -45,7 +45,6 @@ final class CustomLicenseUnpublishedNotification extends Notification implements
                 HeadlineSegment::muted(' '.__('has been unpublished until you fix your license').'.'),
             ],
             summary: __('unpublished until you fix your license'),
-            preview: null,
             previewQuoted: false,
             url: $data['mod_url'] ?? null,
         );

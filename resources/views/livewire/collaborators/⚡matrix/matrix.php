@@ -18,7 +18,7 @@ use App\Models\User;
 use App\Support\DataTransferObjects\StaffModeration;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
@@ -97,8 +97,8 @@ new class extends Component
         $subject = $query->withoutGlobalScope(PublishedScope::class)
             ->with([
                 'owner',
-                'memberships' => fn (MorphMany $memberships): MorphMany => $memberships->with(['grants', 'user'])->orderBy('id'),
-                'collaboratorInvitations' => fn (MorphMany $invitations): MorphMany => $invitations->with('user')->orderBy('id'),
+                'memberships' => fn (Relation $memberships): Relation => $memberships->with(['grants', 'user'])->orderBy('id'),
+                'collaboratorInvitations' => fn (Relation $invitations): Relation => $invitations->with('user')->orderBy('id'),
             ])
             ->findOrFail($this->subjectId);
 
@@ -204,25 +204,15 @@ new class extends Component
     #[Computed]
     public function locks(): array
     {
-        $viewer = $this->viewer();
-        $gate = Gate::forUser($viewer);
         $locks = [];
 
         foreach (CollaboratorPermission::applicableTo($this->subject) as $permission) {
-            $locks['owner'][$permission->value] = __('The owner holds every permission');
+            $locks['owner'][$permission->value] = $this->ownerLockReason();
         }
 
         foreach ($this->targets() as $key => $target) {
             foreach ($this->original[$key] ?? [] as $value => $held) {
-                $permission = CollaboratorPermission::from($value);
-
-                $locks[$key][$value] = match (true) {
-                    ! $this->canEdit => __("You can't edit this team"),
-                    $gate->allows('changePermission', [Collaborator::class, $target, $permission, ! $held]) => null,
-                    $target->user_id === $viewer->id => __("You can't change your own permissions"),
-                    $gate->denies('grant', [Collaborator::class, $this->subject, $permission]) => __("You don't hold this permission"),
-                    default => __('Only the owner or staff can remove this'),
-                };
+                $locks[$key][$value] = $this->lockReason($target, CollaboratorPermission::from($value), $held);
             }
         }
 
@@ -248,12 +238,11 @@ new class extends Component
     {
         $manage = CollaboratorPermission::ManageCollaborators->value;
 
-        return collect($this->columns)
+        return array_values(collect($this->columns)
             ->filter(fn (array $column): bool => ($this->original[$column['key']][$manage] ?? true) === false
                 && (bool) ($this->cells[$column['key']][$manage] ?? false))
             ->map(fn (array $column): string => $column['user']->name)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -284,7 +273,7 @@ new class extends Component
     #[On('updateAuthorIds')]
     public function updateAuthorIds(array $ids): void
     {
-        $id = array_values($ids)[0] ?? null;
+        $id = array_first($ids);
 
         $this->inviteeId = $id === null ? null : (int) $id;
     }
@@ -421,8 +410,37 @@ new class extends Component
         if ($sent) {
             $this->reset('inviteeId');
             $this->inviteBoxes = $this->presetBoxes('maintainer');
-            Flux::modal('collaborator-invite')->close();
+            $this->dispatch('modal-close', name: 'collaborator-invite');
         }
+    }
+
+    private function ownerLockReason(): string
+    {
+        return __('The owner holds every permission');
+    }
+
+    private function lockReason(Collaborator|CollaboratorInvitation $target, CollaboratorPermission $permission, bool $held): ?string
+    {
+        $viewer = $this->viewer();
+        $gate = Gate::forUser($viewer);
+
+        if (! $this->canEdit) {
+            return __("You can't edit this team");
+        }
+
+        if ($gate->allows('changePermission', [Collaborator::class, $target, $permission, ! $held])) {
+            return null;
+        }
+
+        if ($target->user_id === $viewer->id) {
+            return __("You can't change your own permissions");
+        }
+
+        if ($gate->denies('grant', [Collaborator::class, $this->subject, $permission])) {
+            return __("You don't hold this permission");
+        }
+
+        return __('Only the owner or staff can remove this');
     }
 
     /**

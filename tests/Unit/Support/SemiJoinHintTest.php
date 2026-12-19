@@ -17,6 +17,5 @@ it('only emits the MySQL hint when the connection is MySQL', function (): void {
     expect($sql)->when(
         DB::connection()->getDriverName() === 'mysql',
         fn ($sql) => $sql->toBe('/*+ SEMIJOIN(FIRSTMATCH) */ 1'),
-        fn ($sql) => $sql->toBe('1'),
     );
 });

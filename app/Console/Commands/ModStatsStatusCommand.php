@@ -19,6 +19,7 @@ final class ModStatsStatusCommand extends Command
     {
         $maxAge = $this->option('max-age');
         $maxAge = is_numeric($maxAge) ? (int) $maxAge : 120;
+
         $now = CarbonImmutable::now('UTC');
         $healthy = true;
 

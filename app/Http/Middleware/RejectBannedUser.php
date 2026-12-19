@@ -11,13 +11,14 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class RejectBannedUser
 {
+    /**
+     * @param  Closure(Request): (Response)  $next
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
 
-        if ($user !== null && $user->isBanned()) {
-            throw new AccountBannedException($user);
-        }
+        throw_if($user !== null && $user->isBanned(), AccountBannedException::class, $user);
 
         return $next($request);
     }

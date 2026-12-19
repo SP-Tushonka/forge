@@ -53,8 +53,8 @@ it('refuses a watch that matches more than 100 accounts', function (): void {
     $draft = new AltWatchDraft($watched->id, AltWatchMatchMode::Any, [new AltIndicator(AltIndicatorType::EmailDomain, 'crowd.test', 'crowd.test')]);
 
     expect(fn () => resolve(SaveAltWatch::class)->handle(newWatchOn($watched, $admin), $draft, 90))
-        ->toThrow(AltWatchTooBroadException::class);
-    expect(AltWatch::query()->count())->toBe(0);
+        ->toThrow(AltWatchTooBroadException::class)
+        ->and(AltWatch::query()->count())->toBe(0);
 });
 
 it('saves a watch that matches an account deleted before its activity was pruned, recording only existing accounts', function (): void {

@@ -16,9 +16,4 @@ return new class extends Migration
         Schema::dropIfExists('pulse_entries');
         Schema::dropIfExists('pulse_aggregates');
     }
-
-    /**
-     * Reverse the migrations.
-     */
-    public function down(): void {}
 };

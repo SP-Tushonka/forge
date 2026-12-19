@@ -180,6 +180,7 @@ describe('delete', function (): void {
         $author = User::factory()->create();
         $mod = Mod::factory()->create();
         $mod->addCollaborator($author, CollaboratorPermission::applicableTo($mod));
+
         $version = ModVersion::factory()->for($mod)->create();
 
         expect($this->policy->delete($author, $version))->toBeFalse();

@@ -10,7 +10,7 @@
                 <div class="flex items-center">
                     <flux:icon.bell
                         variant="outline"
-                        class="sm:mr-1.5 size-4 text-white"
+                        class="size-4 text-white sm:mr-1.5"
                     />
                     <span class="hidden sm:inline">{{ __('Subscribe') }}</span>
                 </div>
@@ -32,13 +32,13 @@
                     @if ($this->isSubscribed)
                         <flux:icon.bell-alert
                             variant="solid"
-                            class="sm:mr-1.5 size-4 text-cyan-400"
+                            class="size-4 text-cyan-400 sm:mr-1.5"
                         />
                         <span class="hidden sm:inline">{{ __('Subscribed') }}</span>
                     @else
                         <flux:icon.bell
                             variant="outline"
-                            class="sm:mr-1.5 size-4 text-white"
+                            class="size-4 text-white sm:mr-1.5"
                         />
                         <span class="hidden sm:inline">{{ __('Subscribe') }}</span>
                     @endif

@@ -122,7 +122,7 @@ final class VerifyModClaimJob implements ShouldBeUnique, ShouldQueue
 
             $method = ClaimRepositoryUrl::methodFor($link->url);
 
-            if ($method === null) {
+            if (! $method instanceof ClaimVerificationMethod) {
                 continue;
             }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -14,9 +16,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class ModVersionBuildBackfill
 {
-    private const string MOD_VERSION = 'App\Models\ModVersion';
+    private const string MOD_VERSION = ModVersion::class;
 
-    private const string MOD_VERSION_BUILD = 'App\Models\ModVersionBuild';
+    private const string MOD_VERSION_BUILD = ModVersionBuild::class;
 
     /**
      * Returns the number of builds created. Every step is guarded, so a re-run only fills what is missing.

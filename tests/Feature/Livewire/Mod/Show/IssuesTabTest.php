@@ -96,6 +96,7 @@ it('mutes and unmutes the mod issues', function (): void {
         ->test('mod.show.issues-tab', ['modId' => $this->mod->id]);
 
     $tab->call('toggleModMute');
+
     expect($member->hasMuted($this->mod))->toBeTrue();
 
     $tab->call('toggleModMute');
@@ -105,9 +106,7 @@ it('mutes and unmutes the mod issues', function (): void {
 it('shows the Issues tab with the open count only to viewers who may see it', function (): void {
     ModIssue::factory()->for($this->mod)->count(2)->create();
 
-    $this->get($this->mod->detail_url)
-        ->assertSeeHtml('data-test="issues-tab"')
-        ->assertSeeInOrder(['data-test="issues-tab"', '>2</span>'], false);
+    $this->get($this->mod->detail_url)->assertSeeHtml('data-test="issues-tab"')->assertSeeHtmlInOrder(['data-test="issues-tab"', '>2</span>']);
 
     $this->mod->update(['issues_enabled' => false]);
 

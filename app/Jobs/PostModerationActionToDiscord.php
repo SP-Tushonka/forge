@@ -48,7 +48,7 @@ final class PostModerationActionToDiscord implements ShouldQueue
         $fields = array_values(array_filter([
             self::field('Target', self::target($trackable, linked: ! str_ends_with($type->value, '_delete'))),
             self::field('User', self::affectedUser($event)),
-            self::field('Moderator', self::escape($event->user?->name ?? 'System')),
+            self::field('Moderator', self::escape($event->user->name ?? 'System')),
             self::field('Reason', $event->reason),
         ]));
 
@@ -83,7 +83,7 @@ final class PostModerationActionToDiscord implements ShouldQueue
         $fields = array_values(array_filter([
             self::field('Target', self::target($reportable, linked: true)),
             self::field('Report reason', $report->reason->label()),
-            self::field('Moderator', self::escape($note->user?->name ?? 'System')),
+            self::field('Moderator', self::escape($note->user->name ?? 'System')),
             self::field('Note', $note->body),
         ]));
 
@@ -111,7 +111,9 @@ final class PostModerationActionToDiscord implements ShouldQueue
         $response = Http::post($webhook, $this->payload);
 
         if ($response->status() === 429) {
-            $this->release((int) ceil((float) $response->json('retry_after', 1)));
+            $retryAfter = $response->json('retry_after');
+
+            $this->release((int) ceil(is_numeric($retryAfter) ? (float) $retryAfter : 1.0));
 
             return;
         }
@@ -122,7 +124,7 @@ final class PostModerationActionToDiscord implements ShouldQueue
     public function failed(?Throwable $exception): void
     {
         Log::error('Failed to post moderation action to Discord', [
-            'title' => $this->payload['embeds'][0]['title'] ?? null,
+            'title' => data_get($this->payload, 'embeds.0.title'),
             'error' => $exception?->getMessage(),
         ]);
     }

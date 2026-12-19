@@ -86,13 +86,13 @@
                                                 size="sm"
                                                 class="flex-shrink-0"
                                             >{{ __('Closed') }}</flux:badge>
-                                        @endif                                        @if ($selectedConversation?->id !== $conversation->id && $conversation->unread_count > 0)
-                                            <flux:badge
-                                                color="red"
-                                                size="sm"
-                                                class="flex-shrink-0"
-                                            >{{ $conversation->unread_count }}</flux:badge>
-                                        @endif
+                                            @endif @if ($selectedConversation?->id !== $conversation->id && $conversation->unread_count > 0)
+                                                <flux:badge
+                                                    color="red"
+                                                    size="sm"
+                                                    class="flex-shrink-0"
+                                                >{{ $conversation->unread_count }}</flux:badge>
+                                            @endif
                                     </div>
                                     @if ($conversation->lastMessage)
                                         <div class="flex-shrink-0 text-xs text-gray-400">

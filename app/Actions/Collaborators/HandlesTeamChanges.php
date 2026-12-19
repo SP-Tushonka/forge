@@ -112,7 +112,10 @@ trait HandlesTeamChanges
      */
     private function hasBlockRelationship(User $user, array $userIds): bool
     {
-        return $user->blocking()->whereIn('blocked_id', $userIds)->exists()
-            || $user->blockedBy()->whereIn('blocker_id', $userIds)->exists();
+        if ($user->blocking()->whereIn('blocked_id', $userIds)->exists()) {
+            return true;
+        }
+
+        return $user->blockedBy()->whereIn('blocker_id', $userIds)->exists();
     }
 }

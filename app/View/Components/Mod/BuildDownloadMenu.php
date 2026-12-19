@@ -6,6 +6,7 @@ namespace App\View\Components\Mod;
 
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
+use App\Models\SptVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\View\Component;
@@ -45,7 +46,7 @@ final class BuildDownloadMenu extends Component
      */
     public function sptVersions(ModVersionBuild $build): array
     {
-        return $build->visibleSptVersions->pluck('version')->values()->all();
+        return array_values($build->visibleSptVersions->map(fn (SptVersion $sptVersion): string => $sptVersion->version)->all());
     }
 
     /**

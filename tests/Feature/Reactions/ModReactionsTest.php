@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\EmojiSurface;
+use App\Models\Comment;
 use App\Models\Emoji;
 use App\Models\Mod;
 use App\Models\Reaction;
@@ -233,12 +235,12 @@ describe('Emoji surface restrictions on the write path', function () use ($host)
 
         protected function reactableClass(): string
         {
-            return App\Models\Comment::class;
+            return Comment::class;
         }
 
-        protected function reactionSurface(): App\Enums\EmojiSurface
+        protected function reactionSurface(): EmojiSurface
         {
-            return App\Enums\EmojiSurface::CommentReactions;
+            return EmojiSurface::CommentReactions;
         }
     };
 
@@ -267,7 +269,7 @@ describe('Emoji surface restrictions on the write path', function () use ($host)
     });
 
     it('refuses an emoji restricted on comment reactions when reacting to a comment', function () use ($commentHost): void {
-        $comment = App\Models\Comment::factory()->create(['commentable_type' => Mod::class, 'commentable_id' => $this->mod->id]);
+        $comment = Comment::factory()->create(['commentable_type' => Mod::class, 'commentable_id' => $this->mod->id]);
 
         Emoji::query()->whereKey($this->heart->id)->update(['allow_comment_reactions' => false]);
         resolve(ReactionSummaryService::class)->forgetWhitelist();

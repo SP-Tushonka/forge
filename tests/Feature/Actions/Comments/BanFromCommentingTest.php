@@ -53,6 +53,7 @@ it('replaces the terms when banning someone already banned', function (): void {
     $action = resolve(BanFromCommenting::class);
 
     $action->execute($mod, $this->target, $mod->owner, 'Spam', now()->addDays(7));
+
     $ban = $action->execute($mod, $this->target, $holder, 'Still spamming', null)->fresh();
 
     expect(CommentBan::query()->count())->toBe(1)
@@ -95,7 +96,7 @@ it('records a ban by the team, or by staff holding the box, as a plain event wit
         ->and(CommentBan::query()->where('user_id', $this->target->id)->value('reason'))->toBe('Spam');
 });
 
-it('stops the banned user watching that subject\'s comments', function (Mod|Addon $subject): void {
+it("stops the banned user watching that subject's comments", function (Mod|Addon $subject): void {
     $elsewhere = Mod::factory()->create();
     $subject->subscribeUser($this->target);
     $elsewhere->subscribeUser($this->target);

@@ -108,7 +108,7 @@ describe('initiating', function (): void {
 
         expect($claim)->not->toBeNull()
             ->and($claim->status)->toBe(ModClaimStatus::Pending)
-            ->and(mb_strlen($claim->token))->toBe(32)
+            ->and($claim->token)->toHaveLength(32)
             ->and($claim->expires_at)->not->toBeNull();
     });
 
@@ -137,7 +137,7 @@ describe('verifying', function (): void {
             ->and($claim->verified_via)->toBe(ClaimVerificationMethod::GitHub);
     });
 
-    it('fetches only the URL derived from the mod\'s stored source link', function (): void {
+    it("fetches only the URL derived from the mod's stored source link", function (): void {
         $mod = unownedMod('https://github.com/real-owner/real-repo');
         $user = claimant();
         $claim = ModClaim::factory()->create(['mod_id' => $mod->id, 'user_id' => $user->id]);
@@ -147,7 +147,7 @@ describe('verifying', function (): void {
         Livewire::actingAs($user)->test('mod-claim', ['modId' => $mod->id])->call('verify');
 
         Http::assertSent(fn ($request): bool => str_starts_with(
-            $request->url(),
+            (string) $request->url(),
             'https://raw.githubusercontent.com/real-owner/real-repo/',
         ));
     });
@@ -183,6 +183,7 @@ describe('mods with several source repositories', function (): void {
     it('accepts the token in any listed repository, recording which one proved it', function (): void {
         $mod = unownedMod('https://github.com/first/repo');
         $mod->addSourceCodeLink('https://gitlab.com/second/repo');
+
         $user = claimant();
         $claim = ModClaim::factory()->create(['mod_id' => $mod->id, 'user_id' => $user->id]);
 
@@ -202,6 +203,7 @@ describe('mods with several source repositories', function (): void {
     it('skips links on hosts that cannot be checked but still tries the rest', function (): void {
         $mod = unownedMod('https://git.selfhosted-example.net/someone/mod');
         $mod->addSourceCodeLink('https://github.com/real/repo');
+
         $user = claimant();
         $claim = ModClaim::factory()->create(['mod_id' => $mod->id, 'user_id' => $user->id]);
 
@@ -210,12 +212,13 @@ describe('mods with several source repositories', function (): void {
         Livewire::actingAs($user)->test('mod-claim', ['modId' => $mod->id])->call('verify');
 
         expect($mod->refresh()->owner_id)->toBe($user->id);
-        Http::assertNotSent(fn ($request): bool => str_contains($request->url(), 'selfhosted-example.net'));
+        Http::assertNotSent(fn ($request): bool => str_contains((string) $request->url(), 'selfhosted-example.net'));
     });
 
     it('stops at the first repository that matches', function (): void {
         $mod = unownedMod('https://github.com/aaa/repo');
         $mod->addSourceCodeLink('https://github.com/zzz/repo');
+
         $user = claimant();
         $claim = ModClaim::factory()->create(['mod_id' => $mod->id, 'user_id' => $user->id]);
 
@@ -230,8 +233,9 @@ describe('mods with several source repositories', function (): void {
     it('caps how many repositories are tried', function (): void {
         $mod = unownedMod('https://github.com/one/repo');
         foreach (['two', 'three', 'four', 'five', 'six', 'seven'] as $name) {
-            $mod->addSourceCodeLink("https://github.com/{$name}/repo");
+            $mod->addSourceCodeLink(sprintf('https://github.com/%s/repo', $name));
         }
+
         $user = claimant();
         ModClaim::factory()->create(['mod_id' => $mod->id, 'user_id' => $user->id]);
 

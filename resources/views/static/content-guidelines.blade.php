@@ -333,7 +333,7 @@ public override SemanticVersioning.Range SptVersion { get; } = new("4.0.0");</co
     <h3 id="code-quality">4.2 Code Quality Standards</h3>
     <h4 id="security-requirements">Security Requirements:</h4>
     <p>No obfuscated or minified code may be present in executable or source files, as this prevents proper security
-        review and violates transparency standards. Source code must be available for review through publicly 
+        review and violates transparency standards. Source code must be available for review through publicly
         accessible repositories that contain the exact code used to generate submitted binaries. No unauthorized
         network connections or data collection may be implemented without explicit user consent and clear documentation
         of the purpose and scope of such activities. Modifications to system files outside the SPT directory are
@@ -619,7 +619,8 @@ public override SemanticVersioning.Range SptVersion { get; } = new("4.0.0");</co
     <p>A moderator may independently choose to remove any content at its own discretion, and without warning.
         <strong>ANY</strong> content uploaded to The Forge is considered applicable. You are free to request
         an appeal, but the final decision is made by the moderator team. Moderators may give you a formal
-        reason for a removal, but this is understood to be a courtesy and not mandatory.</p>
+        reason for a removal, but this is understood to be a courtesy and not mandatory.
+    </p>
 
     <h3 id="appeals-process">9.3 Appeals Process</h3>
     <h4 id="content-removal-appeals">Content Removal Appeals:</h4>

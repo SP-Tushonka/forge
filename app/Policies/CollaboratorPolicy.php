@@ -23,7 +23,11 @@ final class CollaboratorPolicy
             return false;
         }
 
-        return $user->isModOrAdmin() || $subject->isCollaborator($user);
+        if ($user->isModOrAdmin()) {
+            return true;
+        }
+
+        return $subject->isCollaborator($user);
     }
 
     public function manageTeam(User $user, Mod|Addon $subject): bool
@@ -49,7 +53,11 @@ final class CollaboratorPolicy
             return false;
         }
 
-        return $this->isOwnerOrStaff($user, $subject) || $subject->collaboratorCan($user, $permission);
+        if ($this->isOwnerOrStaff($user, $subject)) {
+            return true;
+        }
+
+        return $subject->collaboratorCan($user, $permission);
     }
 
     public function changePermission(User $user, Collaborator|CollaboratorInvitation $target, CollaboratorPermission $permission, bool $grant): bool
@@ -75,7 +83,11 @@ final class CollaboratorPolicy
             return false;
         }
 
-        return ! $target->isManager() || $this->isOwnerOrStaff($user, $subject);
+        if (! $target->isManager()) {
+            return true;
+        }
+
+        return $this->isOwnerOrStaff($user, $subject);
     }
 
     public function cancel(User $user, CollaboratorInvitation $invitation): bool
@@ -95,6 +107,10 @@ final class CollaboratorPolicy
 
     private function isOwnerOrStaff(User $user, Mod|Addon $subject): bool
     {
-        return $user->isModOrAdmin() || $user->id === $subject->owner_id;
+        if ($user->isModOrAdmin()) {
+            return true;
+        }
+
+        return $user->id === $subject->owner_id;
     }
 }

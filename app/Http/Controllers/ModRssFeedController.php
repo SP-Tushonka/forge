@@ -70,7 +70,7 @@ final class ModRssFeedController extends Controller
     private function parseSptVersions(Request $request): string|array
     {
         /** @var string|array<int, string>|null $versions */
-        $versions = $request->get('versions');
+        $versions = $request->input('versions');
 
         if (! $versions) {
             // Default to latest minor versions if not specified

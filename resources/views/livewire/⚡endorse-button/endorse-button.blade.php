@@ -1,6 +1,8 @@
 <div>
     @guest
-        <flux:tooltip content="{{ $kind === 'addon' ? __('Log in to endorse this addon.') : __('Log in to endorse this mod.') }}">
+        <flux:tooltip
+            content="{{ $kind === 'addon' ? __('Log in to endorse this addon.') : __('Log in to endorse this mod.') }}"
+        >
             <flux:button
                 href="{{ route('login') }}"
                 variant="outline"

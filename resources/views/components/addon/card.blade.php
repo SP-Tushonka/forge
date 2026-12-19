@@ -80,7 +80,9 @@
                         </div>
 
                         {{-- Action menu --}}
-                        @if (auth()->user()?->isModOrAdmin() || CachedGate::allows('viewActions', $addon) || CachedGate::allows($addon->isDetached() ? 'attach' : 'detach', $addon))
+                        @if (auth()->user()?->isModOrAdmin() ||
+                                CachedGate::allows('viewActions', $addon) ||
+                                CachedGate::allows($addon->isDetached() ? 'attach' : 'detach', $addon))
                             <livewire:addon.action
                                 wire:key="addon-action-card-{{ $addon->id }}"
                                 :addon-id="$addon->id"

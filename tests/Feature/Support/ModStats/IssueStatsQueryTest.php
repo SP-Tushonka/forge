@@ -67,7 +67,7 @@ it('ignores deleted issues', function (): void {
 
     $counts = ($this->counts)();
 
-    expect($counts['opened'])->toBe([])
+    expect($counts['opened'])->toBeEmpty()
         ->and($counts['open_now'])->toBe(0);
 });
 
@@ -78,8 +78,8 @@ it('returns empty counts for a mod without issues', function (): void {
         CarbonImmutable::parse('2026-09-20', 'UTC'),
     );
 
-    expect($counts['opened'])->toBe([])
-        ->and($counts['closed'])->toBe([])
-        ->and($counts['close_seconds'])->toBe([])
+    expect($counts['opened'])->toBeEmpty()
+        ->and($counts['closed'])->toBeEmpty()
+        ->and($counts['close_seconds'])->toBeEmpty()
         ->and($counts['open_now'])->toBe(0);
 });

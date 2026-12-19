@@ -327,10 +327,12 @@
                             @endif
                         </li>
                         @if ($pending['emoji']->isCustom())
-                            <li>{{ __('The uploaded artwork is deleted from storage. Unlike a standard emoji it cannot be restored by picking it from the catalogue again - it would have to be re-uploaded.') }}</li>
+                            <li>{{ __('The uploaded artwork is deleted from storage. Unlike a standard emoji it cannot be restored by picking it from the catalogue again - it would have to be re-uploaded.') }}
+                            </li>
                         @endif
                         <li>{{ __('It disappears from every reaction picker at once.') }}</li>
-                        <li>{{ __('None of this can be undone. Switching it to Disabled instead keeps the reactions and is reversible.') }}</li>
+                        <li>{{ __('None of this can be undone. Switching it to Disabled instead keeps the reactions and is reversible.') }}
+                        </li>
                     </ul>
                 </flux:callout>
 

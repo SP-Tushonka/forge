@@ -50,7 +50,7 @@ describe('word censoring on write', function (): void {
             ->and($issue->getRawOriginal('body'))->toBe('T∗∗∗∗∗ breaks it.');
     });
 
-    it('renders masks intact inside the author\'s markdown', function (string $model, string $attribute, string $html): void {
+    it("renders masks intact inside the author's markdown", function (string $model, string $attribute, string $html): void {
         config()->set('censor.words', 'bsg');
 
         $record = $model::factory()->create([$attribute => "**prior to BSG adding zoom, BSG claimed** `BSG`\n\n```\n{\"side\": \"BSG\"}\n```"]);

@@ -86,7 +86,7 @@ final class ConversationPolicy
 
         // Check if users have blocked each other
         $otherUser = $conversation->getOtherUser($user);
-        if ($otherUser && $user->isBlockedMutually($otherUser)) {
+        if ($otherUser instanceof User && $user->isBlockedMutually($otherUser)) {
             return false;
         }
 

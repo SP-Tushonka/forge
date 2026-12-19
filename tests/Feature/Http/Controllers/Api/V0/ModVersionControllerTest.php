@@ -403,7 +403,7 @@ describe('index', function (): void {
         $unfiltered->assertJsonPath('data.0.link', route('mod.version.download', [$mod->id, $mod->slug, '1.0.0']));
     });
 
-    it('reports the first visible build\'s size and VirusTotal links when the default build covers only unreleased SPT', function (): void {
+    it("reports the first visible build's size and VirusTotal links when the default build covers only unreleased SPT", function (): void {
         SptVersion::factory()->unpublished()->state(['version' => '5.0.0'])->create();
         SptVersion::factory()->state(['version' => '4.0.1'])->create();
 

@@ -11,6 +11,7 @@ use App\Models\ModCategory;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\Scopes\PublishedScope;
+use App\Models\SptVersion;
 use App\Rules\Semver as SemverRule;
 use App\Rules\SemverConstraint as SemverConstraintRule;
 use App\Support\VersionMatcher;
@@ -270,10 +271,10 @@ new #[Layout('layouts::base')] class extends Component
     {
         return $this->builds
             ->reject(fn (ModVersionBuild $build): bool => $build->disabled)
-            ->flatMap(fn (ModVersionBuild $build) => $build->sptVersions)
+            ->flatMap(fn (ModVersionBuild $build): Collection => $build->sptVersions)
             ->unique('id')
-            ->reject(fn ($sptVersion): bool => $sptVersion->is_published)
-            ->map(fn ($sptVersion): array => [
+            ->reject(fn (SptVersion $sptVersion): bool => $sptVersion->is_published)
+            ->map(fn (SptVersion $sptVersion): array => [
                 'id' => $sptVersion->id,
                 'version' => $sptVersion->version,
                 'color_class' => $sptVersion->color_class,

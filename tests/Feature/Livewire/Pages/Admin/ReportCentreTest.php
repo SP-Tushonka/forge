@@ -845,7 +845,7 @@ describe('case timeline', function (): void {
         submitReportNote($this->report, 'update', 'Second look');
 
         Livewire::test('pages::admin.report-centre')
-            ->assertSeeInOrder(['Context-xyz', 'First step', "Resolved by {$name}", 'Done', "Reopened by {$name}", 'Second look']);
+            ->assertSeeInOrder(['Context-xyz', 'First step', 'Resolved by '.$name, 'Done', 'Reopened by '.$name, 'Second look']);
     });
 
     it('names a deleted author as a deleted account', function (): void {

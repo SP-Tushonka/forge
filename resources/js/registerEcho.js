@@ -1,7 +1,7 @@
 import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 
-// Annonymous users get slightly outdated version data, but this helps
+// Anonymous users get slightly outdated version data, but this helps
 // by reducing traffic to the host considerably
 if (document.documentElement.dataset.authenticated === '1') {
     window.Pusher = Pusher;

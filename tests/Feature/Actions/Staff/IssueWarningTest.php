@@ -43,8 +43,8 @@ it('records a warning, logs it and messages the member', function (): void {
         ->and($this->target->fresh()->isBanned())->toBeFalse();
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::USER_WARN->value)->sole();
-    expect($event->is_moderation_action)->toBeTrue()->and($event->reason)->toBe('Spam in comments');
-    expect(warningChatEntriesFor($this->target))->toBe(["**Warning**\n\nPlease stop posting links.\n\nYou now have 1 active warning. Warnings expire 2 years after they are issued."]);
+    expect($event->is_moderation_action)->toBeTrue()->and($event->reason)->toBe('Spam in comments')
+        ->and(warningChatEntriesFor($this->target))->toBe(["**Warning**\n\nPlease stop posting links.\n\nYou now have 1 active warning. Warnings expire 2 years after they are issued."]);
     Notification::assertNotSentTo($this->target, UserBannedNotification::class);
 });
 
@@ -61,8 +61,8 @@ it('bans automatically at each step', function (int $existing, string $duration,
         ->and($ban->expired_at?->toIso8601String())->toBe($endsAt instanceof Closure ? $endsAt()->toIso8601String() : null);
     Notification::assertSentTo($this->target, UserBannedNotification::class);
     expect(TrackingEvent::query()->where('event_name', TrackingEventType::USER_BAN->value)->sole()->reason)
-        ->toBe("Automatic ban: {$count} active warnings");
-    expect(warningChatEntriesFor($this->target)[0])->toEndWith("You now have {$count} active warnings. Warnings expire 2 years after they are issued.\n\nBecause of this, your account has been banned {$span}.");
+        ->toBe(sprintf('Automatic ban: %d active warnings', $count))
+        ->and(warningChatEntriesFor($this->target)[0])->toEndWith("You now have {$count} active warnings. Warnings expire 2 years after they are issued.\n\nBecause of this, your account has been banned {$span}.");
 })->with([
     [1, '7_days', fn () => now()->addWeek(), 'for 7 days'],
     [2, '30_days', fn () => now()->addMonth(), 'for 30 days'],
@@ -108,10 +108,9 @@ it('refuses a warning the policy denies', function (): void {
     $senior = User::factory()->seniorModerator()->create();
 
     expect(fn () => resolve(IssueWarning::class)->execute($this->staff, $senior, 'Reason', 'Nope.'))
-        ->toThrow(AuthorizationException::class);
-
-    expect(UserWarning::query()->count())->toBe(0)
-        ->and(warningChatEntriesFor($senior))->toBe([]);
+        ->toThrow(AuthorizationException::class)
+        ->and(UserWarning::query()->count())->toBe(0)
+        ->and(warningChatEntriesFor($senior))->toBeEmpty();
 });
 
 it('previews what the next warning will do', function (): void {

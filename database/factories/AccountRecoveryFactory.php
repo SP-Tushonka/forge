@@ -23,7 +23,7 @@ final class AccountRecoveryFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'email' => $this->faker->unique()->safeEmail(),
+            'email' => fake()->unique()->safeEmail(),
             'token' => hash('sha256', Str::random(64)),
             'expires_at' => now()->addHour(),
             'consumed_at' => null,

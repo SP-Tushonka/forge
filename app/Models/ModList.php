@@ -210,6 +210,7 @@ final class ModList extends Model implements Commentable, Reportable
         $modItems = $this->items->filter(fn (ModListItem $item): bool => $item->listable_type === Mod::class);
         $addonItems = $this->items->filter(fn (ModListItem $item): bool => $item->listable_type === Addon::class);
 
+        /** @var Collection<string, array{mod: ?Mod, mod_item: ?ModListItem, addons: Collection<int, ModListItem>}> $grouped */
         $grouped = new Collection;
 
         foreach ($modItems as $modItem) {
@@ -218,7 +219,7 @@ final class ModList extends Model implements Commentable, Reportable
             $grouped->put((string) $modItem->listable_id, [
                 'mod' => $mod,
                 'mod_item' => $modItem,
-                'addons' => new Collection,
+                'addons' => $this->noItems(),
             ]);
         }
 
@@ -227,16 +228,7 @@ final class ModList extends Model implements Commentable, Reportable
             $addon = $addonItem->listable;
             $parentKey = $addon?->mod_id !== null ? (string) $addon->mod_id : 'detached-'.$addonItem->id;
 
-            if (! $grouped->has($parentKey)) {
-                $grouped->put($parentKey, [
-                    'mod' => $addon?->mod,
-                    'mod_item' => null,
-                    'addons' => new Collection,
-                ]);
-            }
-
-            /** @var array{mod: ?Mod, mod_item: ?ModListItem, addons: Collection<int, ModListItem>} $entry */
-            $entry = $grouped->get($parentKey);
+            $entry = $grouped->get($parentKey) ?? ['mod' => $addon?->mod, 'mod_item' => null, 'addons' => $this->noItems()];
             $entry['addons']->push($addonItem);
             $grouped->put($parentKey, $entry);
         }
@@ -419,7 +411,8 @@ final class ModList extends Model implements Commentable, Reportable
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    protected function scopePublic(Builder $query): Builder
+    #[Scope]
+    protected function public(Builder $query): Builder
     {
         return $query->where('visibility', ListVisibility::Public)
             ->where('disabled', false);
@@ -433,7 +426,8 @@ final class ModList extends Model implements Commentable, Reportable
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    protected function scopeDiscoverable(Builder $query): Builder
+    #[Scope]
+    protected function discoverable(Builder $query): Builder
     {
         return $query->where('visibility', ListVisibility::Public)
             ->where('is_default', false)
@@ -501,6 +495,14 @@ final class ModList extends Model implements Commentable, Reportable
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return Collection<int, ModListItem>
+     */
+    private function noItems(): Collection
+    {
+        return new Collection;
     }
 
     /**

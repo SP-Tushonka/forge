@@ -88,7 +88,7 @@
             "./vendor/bin/rector process --dry-run --config=rector.php"
         ],
         "coverage": [
-            "./vendor/bin/pest --type-coverage --min=100"
+            "@php -d memory_limit=1G ./vendor/bin/pest --type-coverage --min=100"
         ],
         "phpstan": [
             "./vendor/bin/phpstan analyse --memory-limit=512M"
@@ -103,10 +103,9 @@
             "typos . --config ./typos.toml && echo 'DONE'"
         ],
         "test": [
-            "npm install playwright@latest",
             "npx playwright install",
-            "./vendor/bin/pest --parallel --compact --testsuite=Feature,Unit",
-            "./vendor/bin/pest --parallel --compact --testsuite=Browser"
+            "./vendor/bin/pest --no-tia --parallel --compact --testsuite=Feature,Unit",
+            "./vendor/bin/pest --no-tia --parallel --compact --testsuite=Browser"
         ],
         "test:pgsql": [
             "DB_CONNECTION=pgsql DB_DATABASE=testing DB_CHARSET=utf8 ./vendor/bin/pest --no-tia --parallel --compact --testsuite=Feature,Unit"

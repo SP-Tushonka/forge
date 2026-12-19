@@ -7,6 +7,7 @@ use App\Enums\ModDiscordThreadDecision;
 use App\Enums\ModDiscordThreadStatus;
 use App\Models\ModDiscordThread;
 use App\Models\OAuthConnection;
+use App\Models\User;
 use App\Support\Discord\Snowflake;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -72,12 +73,19 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
     #[Computed]
     public function approvedElsewhere(): Illuminate\Support\Collection
     {
-        return ModDiscordThread::query()
+        $approved = ModDiscordThread::query()
             ->with('mod')
             ->where('status', ModDiscordThreadStatus::Approved)
             ->whereIn('discord_thread_id', $this->pending->pluck('discord_thread_id'))
-            ->get()
-            ->groupBy('discord_thread_id');
+            ->get();
+
+        $byThread = [];
+
+        foreach ($approved as $thread) {
+            $byThread[$thread->discord_thread_id][] = $thread;
+        }
+
+        return collect($byThread)->map(fn (array $threads): Illuminate\Support\Collection => collect($threads));
     }
 
     /**
@@ -93,12 +101,12 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
             ->whereIn('user_id', $this->pending->pluck('mod.owner_id')->filter()->unique())
             ->get(['user_id', 'provider_id'])
             ->groupBy('user_id')
-            ->map(fn ($rows) => $rows->map(fn ($row): ?int => Snowflake::parse((string) $row->provider_id))->filter());
+            ->map(fn (Collection $rows): array => $rows->map(fn (OAuthConnection $row): ?int => Snowflake::parse((string) $row->provider_id))->all());
 
         return $this->pending
             ->mapWithKeys(fn (ModDiscordThread $request): array => [
                 $request->id => $request->thread?->owner_discord_id !== null
-                    && ($connections->get($request->mod->owner_id)?->contains($request->thread->owner_discord_id) ?? false),
+                    && in_array($request->thread->owner_discord_id, $connections->get($request->mod->owner_id, []), true),
             ])
             ->all();
     }
@@ -110,7 +118,7 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
         $this->authorize('review', $request);
         $this->resetErrorBag();
 
-        $review->execute(Auth::user(), $request, ModDiscordThreadDecision::Approve, null);
+        $review->execute($this->viewer(), $request, ModDiscordThreadDecision::Approve, null);
 
         Flux::toast(heading: __('Thread approved'), text: __('The thread is now available on the mod page.'), variant: 'success');
 
@@ -161,7 +169,7 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
         $this->authorize('review', $request);
         $this->resetErrorBag();
 
-        $review->execute(Auth::user(), $request, $decision, $this->reason);
+        $review->execute($this->viewer(), $request, $decision, $this->reason);
 
         $this->cancel();
         $this->refreshLists();
@@ -170,5 +178,14 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
     private function refreshLists(): void
     {
         unset($this->pending, $this->history, $this->approvedElsewhere, $this->startedByOwner);
+    }
+
+    private function viewer(): User
+    {
+        $user = Auth::user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 };

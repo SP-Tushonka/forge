@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Carbon\CarbonImmutable;
+use Database\Factories\ModSptLineDailyDownloadFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Override;
@@ -21,6 +23,9 @@ use Override;
  */
 final class ModSptLineDailyDownload extends Model
 {
+    /** @use HasFactory<ModSptLineDailyDownloadFactory> */
+    use HasFactory;
+
     /**
      * The mod these downloads belong to.
      *

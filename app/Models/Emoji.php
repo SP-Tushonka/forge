@@ -8,6 +8,7 @@ use App\Enums\EmojiSurface;
 use Carbon\CarbonImmutable;
 use Database\Factories\EmojiFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
@@ -36,16 +37,11 @@ use Illuminate\Support\Facades\Storage;
  * @property-read string $alt_text
  * @property-read Collection<int, Reaction> $reactions
  */
+#[Table(name: 'emojis')]
 final class Emoji extends Model
 {
     /** @use HasFactory<EmojiFactory> */
     use HasFactory;
-
-    /**
-     * Set explicitly: Laravel's inflector treats "emoji" as uncountable, so it would resolve the table to "emoji"
-     * while every other table in this schema is plural.
-     */
-    protected $table = 'emojis';
 
     /**
      * Every reaction that uses this emoji. Guarded by a restrictOnDelete foreign key, so the only thing that may

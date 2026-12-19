@@ -46,7 +46,7 @@ function vpsTile(string $html, string $label): string
     $text = (string) preg_replace('/\s+/', ' ', strip_tags($html));
     $start = mb_strpos($text, $label);
 
-    expect($start)->not->toBeFalse("The page has no [{$label}] tile.");
+    expect($start)->not->toBeFalse(sprintf('The page has no [%s] tile.', $label));
 
     $start += mb_strlen($label);
     $end = mb_strlen($text);
@@ -338,7 +338,7 @@ describe('VpsHealth Refresh', function (): void {
         expect($component->get('refreshError'))->toContain('did not finish');
     });
 
-    it('keeps the deadline of a pending check out of the browser\'s reach', function (): void {
+    it("keeps the deadline of a pending check out of the browser's reach", function (): void {
         $component = Livewire::actingAs(User::factory()->admin()->create())
             ->test('pages::admin.vps-health')
             ->call('requestRefresh');

@@ -33,6 +33,10 @@ final class CommentBanPolicy
             return false;
         }
 
-        return $user->isModOrAdmin() || $subject->collaboratorCan($user, CollaboratorPermission::BanFromComments);
+        if ($user->isModOrAdmin()) {
+            return true;
+        }
+
+        return $subject->collaboratorCan($user, CollaboratorPermission::BanFromComments);
     }
 }

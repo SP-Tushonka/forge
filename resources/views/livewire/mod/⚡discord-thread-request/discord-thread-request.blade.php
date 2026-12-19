@@ -1,6 +1,10 @@
 <div class="space-y-4 bg-gray-900 px-4 py-5 shadow-sm sm:rounded-md sm:p-6">
     @error('request')
-        <flux:callout variant="danger" icon="exclamation-triangle" :heading="$message" />
+        <flux:callout
+            variant="danger"
+            icon="exclamation-triangle"
+            :heading="$message"
+        />
     @enderror
 
     @if ($this->access === 'not-linked')
@@ -21,11 +25,17 @@
         </p>
     @else
         @if ($this->approved)
-            <div wire:key="approved-{{ $this->approved->id }}" class="space-y-2">
+            <div
+                wire:key="approved-{{ $this->approved->id }}"
+                class="space-y-2"
+            >
                 @if ($this->approved->thread)
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span class="font-medium text-gray-100">{{ $this->approved->thread->name }}</span>
-                        <flux:badge size="sm" color="green">{{ __('Approved') }}</flux:badge>
+                        <flux:badge
+                            size="sm"
+                            color="green"
+                        >{{ __('Approved') }}</flux:badge>
                         <a
                             href="{{ $this->approved->thread->url() }}"
                             class="text-sm text-cyan-400 hover:underline"
@@ -34,7 +44,11 @@
                         >{{ __('Open in Discord') }}</a>
                     </div>
                 @else
-                    <flux:callout variant="warning" icon="exclamation-triangle" :heading="__('This thread was deleted in Discord.')" />
+                    <flux:callout
+                        variant="warning"
+                        icon="exclamation-triangle"
+                        :heading="__('This thread was deleted in Discord.')"
+                    />
                 @endif
                 <flux:button
                     wire:click="withdraw({{ $this->approved->id }})"
@@ -47,14 +61,20 @@
         @endif
 
         @if ($this->pending)
-            <div wire:key="pending-{{ $this->pending->id }}" class="space-y-2">
+            <div
+                wire:key="pending-{{ $this->pending->id }}"
+                class="space-y-2"
+            >
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                     @if ($this->pending->thread)
                         <span class="font-medium text-gray-100">{{ $this->pending->thread->name }}</span>
                     @else
                         <span class="text-gray-400">{{ __('Deleted in Discord') }}</span>
                     @endif
-                    <flux:badge size="sm" color="amber">{{ __('Waiting for moderator review') }}</flux:badge>
+                    <flux:badge
+                        size="sm"
+                        color="amber"
+                    >{{ __('Waiting for moderator review') }}</flux:badge>
                 </div>
                 <flux:button
                     wire:click="withdraw({{ $this->pending->id }})"
@@ -93,7 +113,10 @@
             </flux:button>
         @endunless
 
-        <flux:modal wire:model.self="showModal" class="md:w-[500px]">
+        <flux:modal
+            wire:model.self="showModal"
+            class="md:w-[500px]"
+        >
             <div class="flex flex-col gap-4">
                 <flux:heading size="lg">{{ __('Request a Discord thread') }}</flux:heading>
 
@@ -109,7 +132,10 @@
                     </x-slot>
 
                     @foreach ($this->threads as $thread)
-                        <flux:select.option :value="(string) $thread->id" wire:key="thread-{{ $thread->id }}">
+                        <flux:select.option
+                            :value="(string) $thread->id"
+                            wire:key="thread-{{ $thread->id }}"
+                        >
                             {{ $thread->name }}
                             @if ($thread->owner_discord_id !== null && in_array($thread->owner_discord_id, $this->ownDiscordIds, true))
                                 <span class="ml-2 text-xs text-green-400">{{ __('Started by you') }}</span>
@@ -125,11 +151,17 @@
                 </flux:select>
 
                 @error('threadId')
-                    <flux:text class="text-red-400" data-test="discord-thread-error">{{ $message }}</flux:text>
+                    <flux:text
+                        class="text-red-400"
+                        data-test="discord-thread-error"
+                    >{{ $message }}</flux:text>
                 @enderror
 
                 <div class="flex justify-end gap-2">
-                    <flux:button variant="ghost" wire:click="$set('showModal', false)">{{ __('Cancel') }}</flux:button>
+                    <flux:button
+                        variant="ghost"
+                        wire:click="$set('showModal', false)"
+                    >{{ __('Cancel') }}</flux:button>
                     <flux:button
                         wire:click="submit"
                         x-bind:disabled="!$wire.threadId"

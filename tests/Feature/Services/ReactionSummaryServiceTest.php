@@ -24,6 +24,7 @@ describe('ReactionSummaryService counts', function (): void {
         foreach (User::factory()->count(3)->create() as $user) {
             $modA->reactions()->create(['user_id' => $user->id, 'emoji_id' => $this->heart->id]);
         }
+
         $modA->reactions()->create(['user_id' => User::factory()->create()->id, 'emoji_id' => $this->fire->id]);
         $modB->reactions()->create(['user_id' => User::factory()->create()->id, 'emoji_id' => $this->fire->id]);
 
@@ -38,7 +39,7 @@ describe('ReactionSummaryService counts', function (): void {
     it('returns an empty array for a reactable with no reactions', function (): void {
         $mod = Mod::factory()->create();
 
-        expect($this->service->for(Mod::class, [$mod->id], null)->countsFor($mod->id))->toBe([]);
+        expect($this->service->for(Mod::class, [$mod->id], null)->countsFor($mod->id))->toBeEmpty();
     });
 
     it('reports which emoji the viewer picked', function (): void {
@@ -58,14 +59,14 @@ describe('ReactionSummaryService counts', function (): void {
         $mod = Mod::factory()->create();
         $mod->reactions()->create(['user_id' => User::factory()->create()->id, 'emoji_id' => $this->heart->id]);
 
-        expect($this->service->for(Mod::class, [$mod->id], null)->mineFor($mod->id))->toBe([]);
+        expect($this->service->for(Mod::class, [$mod->id], null)->mineFor($mod->id))->toBeEmpty();
     });
 
     it('does not leak counts from another reactable type', function (): void {
         $mod = Mod::factory()->create();
         $mod->reactions()->create(['user_id' => User::factory()->create()->id, 'emoji_id' => $this->heart->id]);
 
-        expect($this->service->for(Comment::class, [$mod->id], null)->countsFor($mod->id))->toBe([]);
+        expect($this->service->for(Comment::class, [$mod->id], null)->countsFor($mod->id))->toBeEmpty();
     });
 });
 
@@ -92,8 +93,8 @@ describe('ReactionSummaryService query budget', function (): void {
 
         $summary = $this->service->for(Mod::class, [], null);
 
-        expect(DB::getQueryLog())->toHaveCount(0)
-            ->and($summary->counts)->toBe([]);
+        expect(DB::getQueryLog())->toBeEmpty()
+            ->and($summary->counts)->toBeEmpty();
     });
 });
 
@@ -114,7 +115,7 @@ describe('ReactionSummaryService whitelist', function (): void {
 
         $this->service->whitelist();
 
-        expect(DB::getQueryLog())->toHaveCount(0);
+        expect(DB::getQueryLog())->toBeEmpty();
     });
 
     it('caches plain attribute rows, never eloquent models', function (): void {

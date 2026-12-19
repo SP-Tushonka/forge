@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Emoji;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Storage;
 
 describe('Emoji whitelist', function (): void {
@@ -29,7 +30,7 @@ describe('Emoji whitelist', function (): void {
 
     it('refuses a second emoji with the same codepoints', function (): void {
         expect(fn () => Emoji::factory()->create(['codepoints' => '2764']))
-            ->toThrow(Illuminate\Database\QueryException::class);
+            ->toThrow(QueryException::class);
     });
 
     it('excludes disabled emoji from the enabled scope', function (): void {
@@ -71,6 +72,6 @@ describe('Custom emoji', function (): void {
         Emoji::factory()->custom()->create(['image_hash' => $hash]);
 
         expect(fn () => Emoji::factory()->custom()->create(['image_hash' => $hash]))
-            ->toThrow(Illuminate\Database\QueryException::class);
+            ->toThrow(QueryException::class);
     });
 });

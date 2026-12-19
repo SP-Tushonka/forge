@@ -19,7 +19,7 @@ enum VersionChange: string
      * The most significant part that differs between two versions, or null when they are the same version.
      *
      * A difference only in the label (pre-release or build metadata) counts as a patch change: on the Forge a label
-     * usually marks a hotfix build or a different SPT target. Unparseable versions count as a major change because
+     * usually marks a hotfix build or a different SPT target. Unparsable versions count as a major change because
      * there is no telling how far apart they are.
      */
     public static function between(string $from, string $to): ?self

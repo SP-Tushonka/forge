@@ -98,7 +98,7 @@ final readonly class DiscordLinkService
      */
     public function pending(User $user): ?array
     {
-        /** @var array{user_id: int|string, identity: array<string, mixed>, return: string|null, expires_at: int}|null $pending */
+        /** @var array{user_id: int|string, identity: array{id: string, name?: string, nickname?: string, email?: string, avatar?: string, mfaEnabled?: bool|null, emailVerified?: bool}, return: string|null, expires_at: int}|null $pending */
         $pending = session()->get(self::PENDING);
 
         if (! is_array($pending)) {

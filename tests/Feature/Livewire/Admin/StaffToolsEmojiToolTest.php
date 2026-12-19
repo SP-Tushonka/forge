@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\EmojiSurface;
 use App\Enums\TrackingEventType;
 use App\Models\Emoji;
 use App\Models\Mod;
@@ -9,7 +10,10 @@ use App\Models\Reaction;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Services\ReactionSummaryService;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -23,7 +27,7 @@ beforeEach(function (): void {
  * Asserting only that no row appeared would pass just as happily if a completely different guard fired first -
  * which is exactly what happens locally, where the image processor is missing and its guard catches everything.
  */
-function expectToastHeading(\Livewire\Features\SupportTesting\Testable $component, string $heading): void
+function expectToastHeading(Testable $component, string $heading): void
 {
     $component->assertDispatched(
         'toast-show',
@@ -156,7 +160,7 @@ describe('EmojiTool editing', function (): void {
             'label' => 'Another thumbs up',
             'sort_order' => 90,
             'enabled' => true,
-        ]))->toThrow(Illuminate\Database\QueryException::class);
+        ]))->toThrow(QueryException::class);
     });
 
     it('updates the shortcode, label and sort order', function (): void {
@@ -315,8 +319,7 @@ describe('EmojiTool editing', function (): void {
         $component = Livewire::actingAs($this->staff)->test('admin.staff-tools.emoji-tool');
 
         foreach ($component->instance()->candidates as $candidate) {
-            expect(is_file(public_path('vendor/twemoji/svg/'.$candidate['codepoints'].'.svg')))
-                ->toBeTrue('Offered '.$candidate['shortcode'].' with no artwork.');
+            expect(public_path('vendor/twemoji/svg/'.$candidate['codepoints'].'.svg'))->toBeFile();
         }
     });
 });
@@ -417,7 +420,7 @@ describe('EmojiTool deletion', function (): void {
         };
 
         // The attribute, not the string: Flux's class list carries disabled:opacity-75 in both states.
-        expect($button())->not->toBe('')->and($button())->not->toContain('disabled="disabled"');
+        expect($button())->not->toBeEmpty()->and($button())->not->toContain('disabled="disabled"');
 
         $heart = Emoji::query()->where('shortcode', 'heart')->sole();
         Emoji::query()->whereKeyNot($heart->id)->delete();
@@ -599,7 +602,7 @@ describe('EmojiTool custom uploads', function (): void {
             ->test('admin.staff-tools.emoji-tool')
             ->set('uploadShortcode', 'partyblob')
             ->set('uploadLabel', 'Party blob')
-            ->set('upload', Illuminate\Http\UploadedFile::fake()->image('e.png', 128, 128))
+            ->set('upload', UploadedFile::fake()->image('e.png', 128, 128))
             ->call('addCustomEmoji')
             ->assertHasNoErrors();
 
@@ -624,7 +627,7 @@ describe('EmojiTool custom upload processing', function (): void {
             ->test('admin.staff-tools.emoji-tool')
             ->set('uploadShortcode', 'sneaky')
             ->set('uploadLabel', 'Sneaky')
-            ->set('upload', Illuminate\Http\UploadedFile::fake()->create('e.svg', 8, 'image/svg+xml'))
+            ->set('upload', UploadedFile::fake()->create('e.svg', 8, 'image/svg+xml'))
             ->call('addCustomEmoji')
             ->assertHasErrors('upload');
 
@@ -636,19 +639,19 @@ describe('EmojiTool custom upload processing', function (): void {
             ->test('admin.staff-tools.emoji-tool')
             ->set('uploadShortcode', 'huge')
             ->set('uploadLabel', 'Huge')
-            ->set('upload', Illuminate\Http\UploadedFile::fake()->create('e.png', 2048, 'image/png'))
+            ->set('upload', UploadedFile::fake()->create('e.png', 2048, 'image/png'))
             ->call('addCustomEmoji')
             ->assertHasErrors('upload');
 
         expect(Emoji::query()->count())->toBe(5);
     });
 
-    it('stores normalised artwork and adds it to the whitelist', function (): void {
+    it('stores normalized artwork and adds it to the whitelist', function (): void {
         Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
             ->set('uploadShortcode', 'PartyBlob')
             ->set('uploadLabel', 'Party blob')
-            ->set('upload', Illuminate\Http\UploadedFile::fake()->image('e.png', 256, 256))
+            ->set('upload', UploadedFile::fake()->image('e.png', 256, 256))
             ->call('addCustomEmoji')
             ->assertHasNoErrors();
 
@@ -663,7 +666,7 @@ describe('EmojiTool custom upload processing', function (): void {
     });
 
     it('refuses artwork that is already on the list under another shortcode', function (): void {
-        $upload = fn (): Illuminate\Http\UploadedFile => Illuminate\Http\UploadedFile::fake()->image('e.png', 256, 256);
+        $upload = fn (): UploadedFile => UploadedFile::fake()->image('e.png', 256, 256);
 
         Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
@@ -672,7 +675,7 @@ describe('EmojiTool custom upload processing', function (): void {
             ->set('upload', $upload())
             ->call('addCustomEmoji');
 
-        // Identity is the hash of the normalised bytes, not the shortcode - the same rule the Twemoji catalogue
+        // Identity is the hash of the normalized bytes, not the shortcode - the same rule the Twemoji catalogue
         // follows through codepoints.
         Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
@@ -692,7 +695,7 @@ describe('EmojiTool surface restrictions', function (): void {
 
         $component = Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
-            ->call('toggleSurface', $fire->id, App\Enums\EmojiSurface::Comments->value)
+            ->call('toggleSurface', $fire->id, EmojiSurface::Comments->value)
             ->assertSuccessful();
 
         expectToastHeading($component, 'Saved');
@@ -711,12 +714,12 @@ describe('EmojiTool surface restrictions', function (): void {
 
         Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
-            ->call('toggleSurface', $fire->id, App\Enums\EmojiSurface::ModDescription->value);
+            ->call('toggleSurface', $fire->id, EmojiSurface::ModDescription->value);
 
         expect($fire->refresh()->allow_mod_description)->toBeTrue();
     });
 
-    it('ignores a surface it does not recognise', function (): void {
+    it('ignores a surface it does not recognize', function (): void {
         $fire = Emoji::query()->where('shortcode', 'fire')->sole();
 
         Livewire::actingAs($this->staff)
@@ -735,13 +738,13 @@ describe('EmojiTool surface restrictions', function (): void {
         $fire = Emoji::query()->where('shortcode', 'fire')->sole();
 
         // Warm it first: the toggle has to clear the cache, not merely miss it.
-        resolve(ReactionSummaryService::class)->whitelistFor(App\Enums\EmojiSurface::Comments);
+        resolve(ReactionSummaryService::class)->whitelistFor(EmojiSurface::Comments);
 
         Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
-            ->call('toggleSurface', $fire->id, App\Enums\EmojiSurface::Comments->value);
+            ->call('toggleSurface', $fire->id, EmojiSurface::Comments->value);
 
-        expect(resolve(ReactionSummaryService::class)->whitelistFor(App\Enums\EmojiSurface::Comments)->pluck('shortcode')->all())
+        expect(resolve(ReactionSummaryService::class)->whitelistFor(EmojiSurface::Comments)->pluck('shortcode')->all())
             ->not->toContain('fire');
     });
 
@@ -750,7 +753,7 @@ describe('EmojiTool surface restrictions', function (): void {
 
         Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
-            ->call('toggleSurface', $fire->id, App\Enums\EmojiSurface::ModDescription->value);
+            ->call('toggleSurface', $fire->id, EmojiSurface::ModDescription->value);
 
         $event = TrackingEvent::query()
             ->where('event_name', TrackingEventType::EMOJI_UPDATE->value)
@@ -769,7 +772,7 @@ describe('EmojiTool surface restrictions', function (): void {
 
         Livewire::actingAs($this->staff)
             ->test('admin.staff-tools.emoji-tool')
-            ->call('toggleSurface', $fire->id, App\Enums\EmojiSurface::ModReactions->value);
+            ->call('toggleSurface', $fire->id, EmojiSurface::ModReactions->value);
 
         expect(Reaction::query()->where('emoji_id', $fire->id)->count())->toBe(1);
     });

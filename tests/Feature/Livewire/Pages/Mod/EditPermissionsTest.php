@@ -92,7 +92,7 @@ it('asks an uploader without Edit details to have a teammate set the GUID', func
         ->call('saveGuid')
         ->assertForbidden();
 
-    expect($mod->fresh()->guid ?? '')->toBe('')
+    expect($mod->fresh()->guid ?? '')->toBeEmpty()
         ->and($mod->versions()->count())->toBe(0);
 });
 

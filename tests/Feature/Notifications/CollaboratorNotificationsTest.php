@@ -52,7 +52,7 @@ describe('CollaboratorInvitationNotification', function (): void {
 
     it('stores plain values that survive the invitation being deleted', function (): void {
         $invitation = makeInvitation();
-        $data = (new CollaboratorInvitationNotification($invitation))->toArray($invitation->user);
+        $data = new CollaboratorInvitationNotification($invitation)->toArray($invitation->user);
 
         expect($data)->toMatchArray([
             'invitation_id' => $invitation->id,
@@ -76,7 +76,7 @@ describe('CollaboratorInvitationNotification', function (): void {
 
     it('names the subject and links the invitation in the mail', function (): void {
         $invitation = makeInvitation();
-        $mail = (new CollaboratorInvitationNotification($invitation))->toMail($invitation->user);
+        $mail = new CollaboratorInvitationNotification($invitation)->toMail($invitation->user);
 
         expect($mail->subject)->toContain('Example Mod')
             ->and($mail->actionUrl)->toContain('/collaborator-invitations/'.$invitation->id)

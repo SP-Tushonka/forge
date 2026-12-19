@@ -12,7 +12,7 @@ final class Snowflake
      */
     public static function parse(mixed $value): ?int
     {
-        if (! is_string($value) || preg_match('/^[1-9][0-9]{16,18}$/', $value) !== 1) {
+        if (! is_string($value) || preg_match('/^[1-9]\d{16,18}$/', $value) !== 1) {
             return null;
         }
 

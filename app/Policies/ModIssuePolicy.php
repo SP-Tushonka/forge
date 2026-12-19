@@ -206,11 +206,19 @@ final class ModIssuePolicy
 
     private function isStaffOrMember(User $user, Mod $mod): bool
     {
-        return $user->isModOrAdmin() || $mod->isCollaborator($user);
+        if ($user->isModOrAdmin()) {
+            return true;
+        }
+
+        return $mod->isCollaborator($user);
     }
 
     private function isStaffOrHolds(User $user, Mod $mod, CollaboratorPermission $permission): bool
     {
-        return $user->isModOrAdmin() || $mod->collaboratorCan($user, $permission);
+        if ($user->isModOrAdmin()) {
+            return true;
+        }
+
+        return $mod->collaboratorCan($user, $permission);
     }
 }

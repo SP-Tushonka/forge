@@ -11,7 +11,7 @@ namespace App\Enums;
  * Two of them govern text rather than reacting - a shortcode written into a comment or into a mod's description -
  * and a restriction there leaves the shortcode on the page as the author typed it.
  *
- * The summarised figure on mod cards has no surface of its own: it is a rollup of mod reactions and follows that
+ * The summarized figure on mod cards has no surface of its own: it is a rollup of mod reactions and follows that
  * permission, so an emoji kept off mod reactions leaves the card totals too.
  */
 enum EmojiSurface: string

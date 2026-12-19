@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\Comment;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
@@ -44,7 +45,7 @@ describe('Emoji autocomplete', function () use ($box): void {
         $author = User::factory()->create();
 
         // A comment underneath is what the menu was rendering behind.
-        App\Models\Comment::factory()->create([
+        Comment::factory()->create([
             'commentable_id' => $this->mod->id,
             'commentable_type' => Mod::class,
             'user_id' => $author->id,

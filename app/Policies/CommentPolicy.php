@@ -417,11 +417,7 @@ final class CommentPolicy
             }
         }
 
-        if ($this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads, CollaboratorPermission::BanFromIssues)) {
-            return true;
-        }
-
-        return false;
+        return $this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads, CollaboratorPermission::BanFromIssues);
     }
 
     /**
@@ -537,11 +533,7 @@ final class CommentPolicy
             }
         }
 
-        if ($this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads)) {
-            return true;
-        }
-
-        return false;
+        return $this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads);
     }
 
     /**
@@ -704,11 +696,7 @@ final class CommentPolicy
             }
         }
 
-        if ($this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads)) {
-            return true;
-        }
-
-        return false;
+        return $this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads);
     }
 
     /**
@@ -754,11 +742,7 @@ final class CommentPolicy
             }
         }
 
-        if ($this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads)) {
-            return true;
-        }
-
-        return false;
+        return $this->holdsOnIssue($user, $comment, CollaboratorPermission::ModerateIssueThreads);
     }
 
     /**

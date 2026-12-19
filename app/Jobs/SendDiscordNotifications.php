@@ -80,7 +80,8 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
                     $this->markBuildsSent(ModVersionBuild::query()
                         ->visible()
                         ->whereIn('mod_version_id', $publishedVersions->clone()->select('mod_versions.id'))
-                        ->pluck('id')
+                        ->get(['id'])
+                        ->map(fn (ModVersionBuild $build): int => $build->id)
                         ->all());
                     $publishedVersions->update(['discord_notification_sent' => true]);
 
@@ -385,7 +386,7 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
         }
 
         $builds = ModVersionBuild::newestSptFirst($latestVersion->visibleBuilds);
-        $downloadSize = $builds->first()?->formatted_file_size ?? $latestVersion->formatted_file_size;
+        $downloadSize = $builds->first()->formatted_file_size ?? $latestVersion->formatted_file_size;
 
         if ($builds->count() > 1) {
             $embed['fields'][] = [

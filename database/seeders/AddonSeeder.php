@@ -184,10 +184,17 @@ final class AddonSeeder extends Seeder
         $users = User::query()->whereIn('id', $userIds)->get(['id']);
 
         foreach (Addon::query()->withoutGlobalScopes()->whereIn('id', $addonIds)->get(['id', 'owner_id']) as $addon) {
-            $candidates = $users->where('id', '!=', $addon->owner_id)->values()->all();
+            $candidates = array_values($users->where('id', '!=', $addon->owner_id)->all());
             $count = min(random_int(1, 2), count($candidates));
+            if (random_int(0, 9) >= 3) {
+                continue;
+            }
 
-            if (random_int(0, 9) >= 3 || $count === 0) {
+            if ($count === 0) {
+                continue;
+            }
+
+            if ($candidates === []) {
                 continue;
             }
 
