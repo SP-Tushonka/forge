@@ -419,7 +419,8 @@ final class ModList extends Model implements Commentable, Reportable
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    protected function scopePublic(Builder $query): Builder
+    #[Scope]
+    protected function public(Builder $query): Builder
     {
         return $query->where('visibility', ListVisibility::Public)
             ->where('disabled', false);
@@ -433,7 +434,8 @@ final class ModList extends Model implements Commentable, Reportable
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    protected function scopeDiscoverable(Builder $query): Builder
+    #[Scope]
+    protected function discoverable(Builder $query): Builder
     {
         return $query->where('visibility', ListVisibility::Public)
             ->where('is_default', false)

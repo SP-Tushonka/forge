@@ -32,14 +32,14 @@ final class ModPolicy
 
         // Check if mod is published and not scheduled for future
         if (! $mod->published_at || $mod->published_at->isFuture()) {
-            $isPrivilegedUser = $user && ($mod->isCollaborator($user) || $user->isModOrAdmin());
+            $isPrivilegedUser = $user instanceof User && ($mod->isCollaborator($user) || $user->isModOrAdmin());
             if (! $isPrivilegedUser) {
                 return false;
             }
         }
 
         // For non-privileged users, check if mod is publicly visible
-        $isPrivilegedUser = $user && ($mod->isCollaborator($user) || $user->isModOrAdmin());
+        $isPrivilegedUser = $user instanceof User && ($mod->isCollaborator($user) || $user->isModOrAdmin());
 
         return $isPrivilegedUser || $mod->isPubliclyVisible();
     }

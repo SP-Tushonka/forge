@@ -146,7 +146,7 @@ new class extends Component
     public function hasContext(TrackingEvent $event): bool
     {
         $eventType = $this->getEventType($event);
-        $shouldShowContext = ! $eventType || $eventType->shouldShowContext();
+        $shouldShowContext = ! $eventType instanceof TrackingEventType || $eventType->shouldShowContext();
 
         return $shouldShowContext && ! empty($event->event_context);
     }
@@ -158,7 +158,7 @@ new class extends Component
     {
         $eventType = $this->getEventType($event);
 
-        return $eventType && $eventType->isPrivate();
+        return $eventType instanceof TrackingEventType && $eventType->isPrivate();
     }
 
     /**

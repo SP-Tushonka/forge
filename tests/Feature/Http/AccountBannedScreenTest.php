@@ -52,9 +52,7 @@ it('escapes the message', function (): void {
     $user = User::factory()->create();
     $user->ban(['comment' => '<script>alert(1)</script>']);
 
-    $this->actingAs($user)->get(route('home'))
-        ->assertStatus(403)
-        ->assertDontSee('<script>alert(1)</script>', false);
+    $this->actingAs($user)->get(route('home'))->assertStatus(403)->assertDontSeeHtml('<script>alert(1)</script>');
 });
 
 it('lets members who are not banned through', function (): void {

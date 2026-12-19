@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Database\Factories\ModListItemFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -82,7 +83,8 @@ final class ModListItem extends Model
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    protected function scopeActive(Builder $query): Builder
+    #[Scope]
+    protected function active(Builder $query): Builder
     {
         return $query->whereNull('tombstoned_at');
     }
@@ -93,7 +95,8 @@ final class ModListItem extends Model
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    protected function scopeTombstoned(Builder $query): Builder
+    #[Scope]
+    protected function tombstoned(Builder $query): Builder
     {
         return $query->whereNotNull('tombstoned_at');
     }

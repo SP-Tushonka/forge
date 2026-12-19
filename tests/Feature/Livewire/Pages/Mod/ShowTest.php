@@ -197,9 +197,7 @@ describe('dependents tab', function (): void {
             ->forModVersion($dependent->versions()->firstOrFail())
             ->create(['dependent_mod_id' => $library->id]);
 
-        renderShow($library)
-            ->assertSuccessful()
-            ->assertSee("selectedTab = 'dependents'", false)
+        renderShow($library)->assertSuccessful()->assertSeeHtml("selectedTab = 'dependents'")
             ->assertViewHas('dependentCount', 1);
     });
 
@@ -213,9 +211,7 @@ describe('dependents tab', function (): void {
     });
 
     it('omits the tab when no mod depends on this one', function (): void {
-        renderShow(createVisibleModForShow())
-            ->assertSuccessful()
-            ->assertDontSee("selectedTab = 'dependents'", false);
+        renderShow(createVisibleModForShow())->assertSuccessful()->assertDontSeeHtml("selectedTab = 'dependents'");
     });
 });
 
@@ -312,19 +308,14 @@ describe('collaborators', function (): void {
         $mod->addCollaborator(User::factory()->create(['name' => 'MaintainerMira']), [CollaboratorPermission::ManageVersions]);
         $mod->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
 
-        $this->get(route('mod.show', [$mod->id, $mod->slug]))
-            ->assertOk()
-            ->assertSeeInOrder(['data-test="maintainers"', 'MaintainerMira', 'data-test="collaborators"', 'CollaboratorLua'], false);
+        $this->get(route('mod.show', [$mod->id, $mod->slug]))->assertOk()->assertSeeHtmlInOrder(['data-test="maintainers"', 'MaintainerMira', 'data-test="collaborators"', 'CollaboratorLua']);
     });
 
     it('leaves out a heading with nobody under it', function (): void {
         $mod = createVisibleModForShow();
         $mod->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
 
-        $this->get(route('mod.show', [$mod->id, $mod->slug]))
-            ->assertOk()
-            ->assertSee('data-test="collaborators"', false)
-            ->assertDontSee('data-test="maintainers"', false);
+        $this->get(route('mod.show', [$mod->id, $mod->slug]))->assertOk()->assertSeeHtml('data-test="collaborators"')->assertDontSeeHtml('data-test="maintainers"');
     });
 
     it('offers Create Mod Version to an uploader without Edit details but not to a member without Manage versions', function (): void {

@@ -82,9 +82,7 @@ describe('AltDetection Authorization', function (): void {
         Queue::fake();
         $suspect = User::factory()->create();
 
-        $this->actingAs(User::factory()->admin()->create())
-            ->get(route('admin.alt-detection', $suspect))
-            ->assertSee(route('admin.alt-monitoring.watches.create', ['user' => $suspect->id]), false);
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.alt-detection', $suspect))->assertSeeHtml(route('admin.alt-monitoring.watches.create', ['user' => $suspect->id]));
     });
 });
 

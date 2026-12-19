@@ -19,7 +19,7 @@ final class AddonVersionFactory extends Factory
 {
     public function definition(): array
     {
-        $versionString = $this->faker->numerify('#.#.#');
+        $versionString = fake()->numerify('#.#.#');
 
         // Parse the version components directly in the factory to ensure that version segments are always set
         try {
@@ -44,7 +44,7 @@ final class AddonVersionFactory extends Factory
             'version_pre_release' => $versionLabels,
             'description' => fake()->text(),
             'link' => 'https://example.com/'.fake()->slug().'.7z',
-            'mod_version_constraint' => $this->faker->randomElement(['^1.0.0', '^2.0.0', '>=3.0.0', '<4.0.0']),
+            'mod_version_constraint' => fake()->randomElement(['^1.0.0', '^2.0.0', '>=3.0.0', '<4.0.0']),
             'content_length' => fake()->numberBetween(1000, 10000000),
             'downloads' => fake()->randomNumber(),
             'disabled' => false,

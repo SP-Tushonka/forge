@@ -16,11 +16,11 @@ final class UserRoleFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => $this->faker->name(),
-            'short_name' => $this->faker->word(),
-            'description' => $this->faker->text(),
-            'color_class' => $this->faker->randomElement(['sky', 'red', 'green', 'emerald', 'lime']),
-            'icon' => $this->faker->randomElement(['shield-check', 'star', 'wrench', 'flag']),
+            'name' => fake()->name(),
+            'short_name' => fake()->word(),
+            'description' => fake()->text(),
+            'color_class' => fake()->randomElement(['sky', 'red', 'green', 'emerald', 'lime']),
+            'icon' => fake()->randomElement(['shield-check', 'star', 'wrench', 'flag']),
             'created_at' => Date::now(),
             'updated_at' => Date::now(),
         ];

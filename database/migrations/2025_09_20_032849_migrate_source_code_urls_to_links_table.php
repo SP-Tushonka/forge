@@ -55,9 +55,7 @@ return new class extends Migration
         foreach ($links as $link) {
             /** @var int $modId */
             $modId = $link->mod_id;
-            if (! isset($modUrls[$modId])) {
-                $modUrls[$modId] = [];
-            }
+            $modUrls[$modId] ??= [];
 
             /** @var string $url */
             $url = $link->url;

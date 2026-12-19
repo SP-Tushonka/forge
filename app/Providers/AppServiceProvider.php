@@ -81,7 +81,7 @@ final class AppServiceProvider extends ServiceProvider
         // API usage counters need a shared, atomic store (Redis) in production so every Octane worker and app server
         // increments the same buckets. Tests run without Redis, so fall back to an in-memory store there. Both are
         // singletons: the Redis store only holds scalars, and the array store must persist across a test's requests.
-        $this->app->singleton(ApiUsageStore::class, function (): ApiUsageStore {
+        $this->app->singleton(function (): ApiUsageStore {
             if ($this->app->runningUnitTests()) {
                 return new ArrayApiUsageStore;
             }
@@ -93,7 +93,7 @@ final class AppServiceProvider extends ServiceProvider
         });
 
         // Verification resolves download link hostnames before connecting to them.
-        $this->app->singleton(DnsResolver::class, function (): DnsResolver {
+        $this->app->singleton(function (): DnsResolver {
             if ($this->app->runningUnitTests()) {
                 return new ArrayDnsResolver;
             }

@@ -76,30 +76,22 @@ function recheckFromPage(User $user, Mod $mod): Testable
 describe('the warning', function (): void {
     it('tells the owner why and offers the button', function (): void {
         showPageAs($this->owner, flaggedMod())
-            ->assertOk()
-            ->assertSee(LICENSE_RECHECK_WARNING)
-            ->assertSee(LICENSE_RECHECK_BUTTON, false)
+            ->assertOk()->assertSee(LICENSE_RECHECK_WARNING)->assertSeeHtml(LICENSE_RECHECK_BUTTON)
             ->assertDontSee(PLAIN_UNPUBLISHED_WARNING);
     });
 
     it('keeps the plain warning and no button on a draft that was never flagged', function (): void {
-        showPageAs($this->owner, flaggedMod(['license_unpublished_at' => null]))
-            ->assertSee(PLAIN_UNPUBLISHED_WARNING)
-            ->assertDontSee(LICENSE_RECHECK_BUTTON, false);
+        showPageAs($this->owner, flaggedMod(['license_unpublished_at' => null]))->assertSee(PLAIN_UNPUBLISHED_WARNING)->assertDontSeeHtml(LICENSE_RECHECK_BUTTON);
     });
 
     it('keeps the plain warning on a flagged mod whose license is no longer custom', function (): void {
         $mod = flaggedMod(['license_id' => License::factory()->create(['name' => 'MIT'])->id]);
 
-        showPageAs($this->owner, $mod)
-            ->assertSee(PLAIN_UNPUBLISHED_WARNING)
-            ->assertDontSee(LICENSE_RECHECK_BUTTON, false);
+        showPageAs($this->owner, $mod)->assertSee(PLAIN_UNPUBLISHED_WARNING)->assertDontSeeHtml(LICENSE_RECHECK_BUTTON);
     });
 
     it('shows staff the message but not the button', function (): void {
-        showPageAs(User::factory()->moderator()->create(), flaggedMod())
-            ->assertSee(LICENSE_RECHECK_WARNING)
-            ->assertDontSee(LICENSE_RECHECK_BUTTON, false);
+        showPageAs(User::factory()->moderator()->create(), flaggedMod())->assertSee(LICENSE_RECHECK_WARNING)->assertDontSeeHtml(LICENSE_RECHECK_BUTTON);
     });
 });
 
@@ -178,9 +170,7 @@ describe('the Create Version button', function (): void {
     });
 
     it('shows next to the license button on a flagged mod without versions', function (): void {
-        showPageAs($this->owner, flaggedMod(withVersion: false))
-            ->assertSee('Create Version')
-            ->assertSee(LICENSE_RECHECK_BUTTON, false);
+        showPageAs($this->owner, flaggedMod(withVersion: false))->assertSee('Create Version')->assertSeeHtml(LICENSE_RECHECK_BUTTON);
     });
 
     it('hides from a collaborator who cannot upload versions', function (): void {

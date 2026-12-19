@@ -24,10 +24,10 @@ final class MessageFactory extends Factory
         return [
             'conversation_id' => Conversation::factory(),
             'user_id' => User::factory(),
-            'content' => $this->faker->randomElement([
-                $this->faker->sentence(),
-                $this->faker->paragraph(2),
-                $this->faker->text(100),
+            'content' => fake()->randomElement([
+                fake()->sentence(),
+                fake()->paragraph(2),
+                fake()->text(100),
                 'Hey, how are you doing?',
                 'Did you see the latest update?',
                 'Thanks for your help!',
@@ -39,7 +39,7 @@ final class MessageFactory extends Factory
                 "That's a great idea!",
                 "I'm working on it now.",
             ]),
-            'created_at' => $this->faker->dateTimeBetween('-1 month', 'now'),
+            'created_at' => fake()->dateTimeBetween('-1 month', 'now'),
         ];
     }
 
@@ -49,7 +49,7 @@ final class MessageFactory extends Factory
     public function short(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'content' => $this->faker->randomElement([
+            'content' => fake()->randomElement([
                 'Thanks!',
                 'Sure!',
                 'Ok',
@@ -70,7 +70,7 @@ final class MessageFactory extends Factory
     public function long(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'content' => $this->faker->paragraphs(3, true),
+            'content' => fake()->paragraphs(3, true),
         ]);
     }
 
@@ -80,7 +80,7 @@ final class MessageFactory extends Factory
     public function recent(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'created_at' => $this->faker->dateTimeBetween('-1 hour', 'now'),
+            'created_at' => fake()->dateTimeBetween('-1 hour', 'now'),
         ]);
     }
 
@@ -90,7 +90,7 @@ final class MessageFactory extends Factory
     public function old(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'created_at' => $this->faker->dateTimeBetween('-6 months', '-1 month'),
+            'created_at' => fake()->dateTimeBetween('-6 months', '-1 month'),
         ]);
     }
 }

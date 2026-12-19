@@ -39,7 +39,7 @@ final class VerificationResultUpdated implements ShouldBroadcast
     {
         $slug = $this->verifiableType === ModVersion::class ? 'mod-version' : 'addon-version';
         // A payload queued before builds existed unserializes with buildId uninitialised.
-        $buildId = (new ReflectionProperty($this, 'buildId'))->isInitialized($this) ? $this->buildId : null;
+        $buildId = new ReflectionProperty($this, 'buildId')->isInitialized($this) ? $this->buildId : null;
 
         return [
             $buildId !== null

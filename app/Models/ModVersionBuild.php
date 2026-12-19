@@ -369,7 +369,7 @@ final class ModVersionBuild extends Model implements Trackable
      */
     private function orderedSptVersions(): BelongsToMany
     {
-        return $this->belongsToMany(SptVersion::class, 'mod_version_build_spt_version')
+        return $this->belongsToMany(SptVersion::class, ModVersionBuildSptVersion::class)
             ->using(ModVersionBuildSptVersion::class)
             ->withTimestamps()
             ->orderByDesc('version_major')

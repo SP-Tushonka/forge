@@ -33,7 +33,7 @@ final class AddonPolicy
         }
 
         // For non-privileged users, check if addon is publicly visible
-        $isPrivilegedUser = $user && ($addon->isCollaborator($user) || $user->isModOrAdmin());
+        $isPrivilegedUser = $user instanceof User && ($addon->isCollaborator($user) || $user->isModOrAdmin());
         if (! $isPrivilegedUser) {
             if (! $addon->isPubliclyVisible()) {
                 return false;

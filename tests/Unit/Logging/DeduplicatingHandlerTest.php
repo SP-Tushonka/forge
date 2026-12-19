@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Logging\DeduplicatingHandler;
+use Illuminate\Support\Facades\File;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\LogRecord;
@@ -19,7 +20,7 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     if (is_dir($this->markers)) {
-        array_map(unlink(...), (array) glob($this->markers.'/*'));
+        array_map(File::delete(...), (array) glob($this->markers.'/*'));
         rmdir($this->markers);
     }
 });
@@ -71,7 +72,7 @@ it('still writes when the marker directory cannot be created', function (): void
     $handler->handle(deprecationRecord('first'));
     $handler->handle(deprecationRecord('second'));
 
-    unlink($blocker);
+    File::delete($blocker);
 
     expect($this->inner->getRecords())->toHaveCount(2);
 });

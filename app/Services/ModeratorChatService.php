@@ -52,7 +52,7 @@ final class ModeratorChatService
             default => [],
         };
 
-        return (new Collection($recipients))->filter()->unique('id')->values();
+        return new Collection($recipients)->filter()->unique('id')->values();
     }
 
     /**

@@ -25,7 +25,7 @@ final class VerificationResultFactory extends Factory
     public function definition(): array
     {
         return [
-            'verifiable_type' => $this->faker->randomElement([ModVersion::class, AddonVersion::class]),
+            'verifiable_type' => fake()->randomElement([ModVersion::class, AddonVersion::class]),
             'verifiable_id' => function (array $attributes) {
                 /** @var class-string<ModVersion>|class-string<AddonVersion> $modelClass */
                 $modelClass = $attributes['verifiable_type'];
@@ -42,7 +42,7 @@ final class VerificationResultFactory extends Factory
                 : null,
             'status' => VerificationStatus::Pending,
             'trigger' => VerificationTrigger::Manual,
-            'download_url' => $this->faker->url().'/'.$this->faker->slug().'.zip',
+            'download_url' => fake()->url().'/'.fake()->slug().'.zip',
         ];
     }
 
@@ -91,8 +91,8 @@ final class VerificationResultFactory extends Factory
         return $this->state([
             'status' => VerificationStatus::Passed,
             'download_ok' => true,
-            'downloaded_size' => $this->faker->numberBetween(1024, 50 * 1024 * 1024),
-            'downloaded_sha256' => $this->faker->sha256(),
+            'downloaded_size' => fake()->numberBetween(1024, 50 * 1024 * 1024),
+            'downloaded_sha256' => fake()->sha256(),
             'archive_ok' => true,
             'file_tree' => ['package.json', 'src/mod.ts', 'README.md'],
             'started_at' => now()->subMinutes(2),

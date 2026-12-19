@@ -71,7 +71,7 @@ describe('edit page', function (): void {
         $response = $this->actingAs($user)->get(route('list.edit', ['listId' => $favourites->id]));
 
         $response->assertOk();
-        $response->assertSeeInOrder(['Title', 'Locked', 'Visibility', 'Locked'], false);
+        $response->assertSeeHtmlInOrder(['Title', 'Locked', 'Visibility', 'Locked']);
         $response->assertSee('Your Favourites list has a fixed title and cannot be renamed.');
         $response->assertSee('Your Favourites list is always private and only visible to you.');
     });

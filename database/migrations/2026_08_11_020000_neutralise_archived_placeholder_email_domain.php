@@ -19,9 +19,4 @@ return new class extends Migration
             ->where('email', 'like', '%@unclaimed.account')
             ->update(['email' => DB::raw("REPLACE(email, '@unclaimed.account', '@unclaimed.invalid')")]);
     }
-
-    /**
-     * Deliberately irreversible: putting these addresses back on a registrable domain re-opens the takeover above.
-     */
-    public function down(): void {}
 };

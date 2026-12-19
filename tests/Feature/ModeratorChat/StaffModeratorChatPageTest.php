@@ -61,10 +61,7 @@ it('staff see open chats, and waiting chats are marked', function (): void {
         ->assertSee('Open')
         ->assertSee('Closed')
         ->assertSee('Waiting Wanda')
-        ->assertSee('Answered Arnold')
-        ->assertDontSee('Closed Clara')
-        ->assertSee('data-test="waiting-'.$waiting->hash_id.'"', false)
-        ->assertDontSee('data-test="waiting-'.$answered->hash_id.'"', false);
+        ->assertSee('Answered Arnold')->assertDontSee('Closed Clara')->assertSeeHtml('data-test="waiting-'.$waiting->hash_id.'"')->assertDontSeeHtml('data-test="waiting-'.$answered->hash_id.'"');
 });
 
 it('the closed filter lists only closed chats', function (): void {

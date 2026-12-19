@@ -21,12 +21,12 @@ final class VirusTotalLinkFactory extends Factory
      */
     public function definition(): array
     {
-        $hash = $this->faker->sha256();
+        $hash = fake()->sha256();
 
         return [
             'url' => 'https://www.virustotal.com/gui/file/'.$hash,
-            'label' => $this->faker->optional(0.3, '')->randomElement(['Main File', 'Alternative Download', 'Mirror']),
-            'linkable_type' => $this->faker->randomElement([ModVersion::class, AddonVersion::class]),
+            'label' => fake()->optional(0.3, '')->randomElement(['Main File', 'Alternative Download', 'Mirror']),
+            'linkable_type' => fake()->randomElement([ModVersion::class, AddonVersion::class]),
             'linkable_id' => function (array $attributes) {
                 /** @var class-string<ModVersion>|class-string<AddonVersion> $modelClass */
                 $modelClass = $attributes['linkable_type'];

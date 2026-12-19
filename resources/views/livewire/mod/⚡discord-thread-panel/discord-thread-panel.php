@@ -154,7 +154,7 @@ new #[Lazy] class extends Component
         return [
             'newer' => $firstNewer === null ? '' : $render($result->newer, $firstNewer),
             'changed' => $result->changed
-                ->mapWithKeys(fn (DiscordMessage $message): array => [(string) $message->id => $render((new Collection([$message]))->values(), $message)])
+                ->mapWithKeys(fn (DiscordMessage $message): array => [(string) $message->id => $render(new Collection([$message])->values(), $message)])
                 ->all(),
             'deleted' => $result->deletedIds,
         ];

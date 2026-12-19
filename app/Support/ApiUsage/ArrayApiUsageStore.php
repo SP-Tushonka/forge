@@ -22,9 +22,7 @@ final class ArrayApiUsageStore implements ApiUsageStore
 
     public function record(string $bucket, string $dimension, int $latencyMs, string $latencyColumn, ?string $ip, ?string $unmatchedDimension = null): void
     {
-        if (! isset($this->buckets[$bucket])) {
-            $this->buckets[$bucket] = $this->emptyBucket();
-        }
+        $this->buckets[$bucket] ??= $this->emptyBucket();
 
         $this->buckets[$bucket]['requests'][$dimension] = ($this->buckets[$bucket]['requests'][$dimension] ?? 0) + 1;
         $this->buckets[$bucket]['latency'][$dimension] = ($this->buckets[$bucket]['latency'][$dimension] ?? 0) + $latencyMs;

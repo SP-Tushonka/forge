@@ -51,11 +51,7 @@ describe('mod card reactions', function (): void {
             $mod->reactions()->create(['user_id' => $reactor->id, 'emoji_id' => $this->heart->id]);
         }
 
-        $this->get('/mods')
-            ->assertOk()
-            ->assertSee('reaction-summary-'.$mod->id, false)
-            ->assertDontSee('reaction-bar-mod-'.$mod->id, false)
-            ->assertDontSee('reaction-add-'.$mod->id, false);
+        $this->get('/mods')->assertOk()->assertSeeHtml('reaction-summary-'.$mod->id)->assertDontSeeHtml('reaction-bar-mod-'.$mod->id)->assertDontSeeHtml('reaction-add-'.$mod->id);
     });
 
     it('shows the most used emoji as the representative glyph with the overall total', function (): void {
@@ -86,9 +82,7 @@ describe('mod card reactions', function (): void {
     it('renders nothing at all for a mod with no reactions', function (): void {
         $mod = reactableMods(1)->sole();
 
-        $this->get('/mods')
-            ->assertOk()
-            ->assertDontSee('reaction-summary-'.$mod->id, false);
+        $this->get('/mods')->assertOk()->assertDontSeeHtml('reaction-summary-'.$mod->id);
     });
 
     it('refuses a reaction aimed at a listing component', function (): void {
@@ -213,9 +207,7 @@ describe('mod card reaction restrictions', function (): void {
         Emoji::query()->whereKey($this->heart->id)->update(['allow_mod_reactions' => false]);
         resolve(ReactionSummaryService::class)->forgetWhitelist();
 
-        $this->get('/mods')
-            ->assertOk()
-            ->assertDontSee('reaction-summary-'.$mod->id, false);
+        $this->get('/mods')->assertOk()->assertDontSeeHtml('reaction-summary-'.$mod->id);
     });
 
     it('takes the emoji off the detail bar and the card together', function (): void {
@@ -224,14 +216,14 @@ describe('mod card reaction restrictions', function (): void {
 
         // Non-vacuous: both surfaces show it before the restriction, so the assertions below cannot pass by the
         // markup simply being absent for some other reason.
-        $this->get($mod->detail_url)->assertOk()->assertSee('reaction-chip-'.$mod->id.'-heart', false);
-        $this->get('/mods')->assertOk()->assertSee('reaction-summary-'.$mod->id, false);
+        $this->get($mod->detail_url)->assertOk()->assertSeeHtml('reaction-chip-'.$mod->id.'-heart');
+        $this->get('/mods')->assertOk()->assertSeeHtml('reaction-summary-'.$mod->id);
 
         Emoji::query()->whereKey($this->heart->id)->update(['allow_mod_reactions' => false]);
         resolve(ReactionSummaryService::class)->forgetWhitelist();
 
-        $this->get($mod->detail_url)->assertOk()->assertDontSee('reaction-chip-'.$mod->id.'-heart', false);
-        $this->get('/mods')->assertOk()->assertDontSee('reaction-summary-'.$mod->id, false);
+        $this->get($mod->detail_url)->assertOk()->assertDontSeeHtml('reaction-chip-'.$mod->id.'-heart');
+        $this->get('/mods')->assertOk()->assertDontSeeHtml('reaction-summary-'.$mod->id);
     });
 
     it('leaves the mod reaction bar alone when only the description is restricted', function (): void {
@@ -242,8 +234,6 @@ describe('mod card reaction restrictions', function (): void {
         resolve(ReactionSummaryService::class)->forgetWhitelist();
 
         // Description text and reacting are separate surfaces, so restricting one must not touch the other.
-        $this->get($mod->detail_url)
-            ->assertOk()
-            ->assertSee('reaction-chip-'.$mod->id.'-heart', false);
+        $this->get($mod->detail_url)->assertOk()->assertSeeHtml('reaction-chip-'.$mod->id.'-heart');
     });
 });

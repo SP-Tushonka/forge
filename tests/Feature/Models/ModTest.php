@@ -556,7 +556,7 @@ describe('Mod model', function (): void {
 
             $response = $this->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Compatible Version Available', false);
+            $response->assertSeeHtml('Fika Compatible Version Available');
         });
 
         it('shows fika compatibility unknown when all versions are unknown', function (): void {
@@ -574,7 +574,7 @@ describe('Mod model', function (): void {
 
             $response = $this->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Compatibility Unknown', false);
+            $response->assertSeeHtml('Fika Compatibility Unknown');
         });
 
         it('shows fika incompatible when at least one version is incompatible and none are compatible', function (): void {
@@ -592,7 +592,7 @@ describe('Mod model', function (): void {
 
             $response = $this->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Incompatible', false);
+            $response->assertSeeHtml('Fika Incompatible');
         });
 
         it('shows fika incompatible when all versions are incompatible', function (): void {
@@ -610,7 +610,7 @@ describe('Mod model', function (): void {
 
             $response = $this->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Incompatible', false);
+            $response->assertSeeHtml('Fika Incompatible');
         });
 
         it('shows fika compatibility unknown when mod has no published versions', function (): void {
@@ -625,7 +625,7 @@ describe('Mod model', function (): void {
             $response = $this->actingAs($user)
                 ->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Compatibility Unknown', false);
+            $response->assertSeeHtml('Fika Compatibility Unknown');
         });
     });
 });

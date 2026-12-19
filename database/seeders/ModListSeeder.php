@@ -447,9 +447,7 @@ final class ModListSeeder extends Seeder
         }
 
         // If no addon/parent pair was found, fall back to tombstoning just a mod.
-        if ($tombstoneModId === null) {
-            $tombstoneModId = $modPool->first();
-        }
+        $tombstoneModId ??= $modPool->first();
 
         $activeModIds = $modPool->reject(fn (int $id): bool => $id === $tombstoneModId)->take(2)->values();
 

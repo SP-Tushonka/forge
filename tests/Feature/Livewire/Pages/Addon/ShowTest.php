@@ -556,9 +556,7 @@ describe('rendering', function (): void {
         $addon->addCollaborator(User::factory()->create(['name' => 'MaintainerMira']), [CollaboratorPermission::ManageVersions]);
         $addon->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
 
-        $this->get(route('addon.show', [$addon->id, $addon->slug]))
-            ->assertOk()
-            ->assertSeeInOrder(['data-test="maintainers"', 'MaintainerMira', 'data-test="collaborators"', 'CollaboratorLua'], false);
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))->assertOk()->assertSeeHtmlInOrder(['data-test="maintainers"', 'MaintainerMira', 'data-test="collaborators"', 'CollaboratorLua']);
     });
 
     it('leaves out a heading with nobody under it', function (): void {
@@ -566,10 +564,7 @@ describe('rendering', function (): void {
         $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();
         $addon->addCollaborator(User::factory()->create(['name' => 'CollaboratorLua']), [CollaboratorPermission::PinComments]);
 
-        $this->get(route('addon.show', [$addon->id, $addon->slug]))
-            ->assertOk()
-            ->assertSee('data-test="collaborators"', false)
-            ->assertDontSee('data-test="maintainers"', false);
+        $this->get(route('addon.show', [$addon->id, $addon->slug]))->assertOk()->assertSeeHtml('data-test="collaborators"')->assertDontSeeHtml('data-test="maintainers"');
     });
 });
 
@@ -578,17 +573,13 @@ describe('mod addons tab', function (): void {
         $mod = createVisibleModForAddonShow();
         Addon::factory()->count(3)->for($mod)->published()->withVersions(1)->create();
 
-        $this->get(route('mod.show', [$mod->id, $mod->slug]))
-            ->assertOk()
-            ->assertSeeInOrder(["selectedTab = 'addons'", '>3</span>'], false);
+        $this->get(route('mod.show', [$mod->id, $mod->slug]))->assertOk()->assertSeeHtmlInOrder(["selectedTab = 'addons'", '>3</span>']);
     });
 
     it('shows an empty state when the mod has no addons', function (): void {
         $mod = createVisibleModForAddonShow();
 
-        $this->get(route('mod.show', [$mod->id, $mod->slug]))
-            ->assertOk()
-            ->assertSeeInOrder(["selectedTab = 'addons'", '>0</span>'], false);
+        $this->get(route('mod.show', [$mod->id, $mod->slug]))->assertOk()->assertSeeHtmlInOrder(["selectedTab = 'addons'", '>0</span>']);
     });
 
     it('hides the addons tab when addons are disabled for the mod', function (): void {
@@ -604,9 +595,7 @@ describe('mod addons tab', function (): void {
         $mod = createVisibleModForAddonShow(owner: $user);
 
         $this->actingAs($user)
-            ->get(route('mod.show', [$mod->id, $mod->slug]))
-            ->assertOk()
-            ->assertSeeInOrder(["selectedTab = 'addons'", '>0</span>'], false)
+            ->get(route('mod.show', [$mod->id, $mod->slug]))->assertOk()->assertSeeHtmlInOrder(["selectedTab = 'addons'", '>0</span>'])
             ->assertSee('Create Addon');
     });
 });

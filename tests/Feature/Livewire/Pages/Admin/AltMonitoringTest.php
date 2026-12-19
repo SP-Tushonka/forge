@@ -17,9 +17,7 @@ it('lets only admins open the dashboard', function (): void {
 });
 
 it('shows "Alt Monitoring" in the admin menu', function (): void {
-    $this->actingAs(User::factory()->admin()->create())
-        ->get('/admin/user-management')
-        ->assertSee(route('admin.alt-monitoring'), false)
+    $this->actingAs(User::factory()->admin()->create())->get('/admin/user-management')->assertSeeHtml(route('admin.alt-monitoring'))
         ->assertSee('Alt Monitoring');
 });
 

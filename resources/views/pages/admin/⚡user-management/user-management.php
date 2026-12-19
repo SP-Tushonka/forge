@@ -451,7 +451,8 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
     /**
      * Get the selected user for modals.
      */
-    public function getSelectedUserProperty(): ?User
+    #[Computed]
+    public function selectedUser(): ?User
     {
         return $this->selectedUserId ? User::with(['role', 'bans'])->find($this->selectedUserId) : null;
     }

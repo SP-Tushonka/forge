@@ -261,7 +261,7 @@ final class TrackingEvent extends Model
                 $eventType = $this->getEventType();
 
                 // For events that shouldn't show URLs, return null
-                if (! $eventType || ! $eventType->shouldShowUrl()) {
+                if (! $eventType instanceof TrackingEventType || ! $eventType->shouldShowUrl()) {
                     return null;
                 }
 

@@ -29,13 +29,13 @@ final class SourceCodeLinkFactory extends Factory
     {
         $providers = ['github.com', 'gitlab.com', 'bitbucket.org'];
         /** @var string $provider */
-        $provider = $this->faker->randomElement($providers);
+        $provider = fake()->randomElement($providers);
 
         return [
             'sourceable_type' => Mod::class,
             'sourceable_id' => Mod::factory(),
-            'url' => sprintf('https://%s/%s/%s', $provider, $this->faker->userName(), $this->faker->slug()),
-            'label' => $this->faker->optional(0.7, '')->randomElement(['GitHub', 'GitLab', 'Mirror', 'Documentation']),
+            'url' => sprintf('https://%s/%s/%s', $provider, fake()->userName(), fake()->slug()),
+            'label' => fake()->optional(0.7, '')->randomElement(['GitHub', 'GitLab', 'Mirror', 'Documentation']),
         ];
     }
 }

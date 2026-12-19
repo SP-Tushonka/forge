@@ -21,6 +21,7 @@ use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\Attributes\UniqueFor;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
@@ -709,7 +710,7 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     private function cleanup(): void
     {
         if ($this->tempFilePath !== null && file_exists($this->tempFilePath)) {
-            @unlink($this->tempFilePath);
+            File::delete($this->tempFilePath);
             $this->tempFilePath = null;
         }
 

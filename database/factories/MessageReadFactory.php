@@ -24,7 +24,7 @@ final class MessageReadFactory extends Factory
         return [
             'message_id' => Message::factory(),
             'user_id' => User::factory(),
-            'read_at' => $this->faker->dateTimeBetween('-1 month', 'now'),
+            'read_at' => fake()->dateTimeBetween('-1 month', 'now'),
         ];
     }
 
@@ -34,7 +34,7 @@ final class MessageReadFactory extends Factory
     public function recent(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'read_at' => $this->faker->dateTimeBetween('-1 hour', 'now'),
+            'read_at' => fake()->dateTimeBetween('-1 hour', 'now'),
         ]);
     }
 
@@ -44,7 +44,7 @@ final class MessageReadFactory extends Factory
     public function old(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'read_at' => $this->faker->dateTimeBetween('-1 month', '-1 week'),
+            'read_at' => fake()->dateTimeBetween('-1 month', '-1 week'),
         ]);
     }
 }

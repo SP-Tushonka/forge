@@ -36,9 +36,7 @@ describe('static pages', function (): void {
     });
 
     it("links the installer download for the visitor's platform", function (string $userAgent, string $url): void {
-        $this->withHeader('User-Agent', $userAgent)
-            ->get('/installer')
-            ->assertSee('href="'.$url.'"', false);
+        $this->withHeader('User-Agent', $userAgent)->get('/installer')->assertSeeHtml('href="'.$url.'"');
     })->with([
         'Linux' => ['Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', 'https://patcher.sp-tushonka.com/SPTInstaller'],
         'Ubuntu' => ['Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', 'https://patcher.sp-tushonka.com/SPTInstaller'],

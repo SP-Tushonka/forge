@@ -28,10 +28,7 @@ it('tags an ignored dependency on the mod page instead of hiding it', function (
     $viewer = User::factory()->create();
     $viewer->ignoreMod($dependency);
 
-    $this->actingAs($viewer)->get($mod->detail_url)
-        ->assertSee('Required Library')
-        ->assertSee('data-test="ignored-badge"', false);
+    $this->actingAs($viewer)->get($mod->detail_url)->assertSee('Required Library')->assertSeeHtml('data-test="ignored-badge"');
 
-    $this->actingAs(User::factory()->create())->get($mod->detail_url)
-        ->assertDontSee('data-test="ignored-badge"', false);
+    $this->actingAs(User::factory()->create())->get($mod->detail_url)->assertDontSeeHtml('data-test="ignored-badge"');
 });

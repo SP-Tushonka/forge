@@ -104,7 +104,7 @@ it('shows an empty state when there are no downloads', function (): void {
 });
 
 it('hides the issues section when the mod has no issue tracker', function (): void {
-    $this->actingAs($this->owner)->get($this->url)->assertDontSee('Issues opened &amp; closed', false);
+    $this->actingAs($this->owner)->get($this->url)->assertDontSeeHtml('Issues opened &amp; closed');
 });
 
 it('shows the issues section when the tracker is on', function (): void {

@@ -52,8 +52,8 @@ it('refuses the owner', function () use ($toastText): void {
 });
 
 it('is shown on the mod page to other members only', function (): void {
-    $this->actingAs($this->viewer)->get($this->mod->detail_url)->assertSee('data-test="ignore-mod-button"', false);
-    $this->actingAs($this->mod->owner)->get($this->mod->detail_url)->assertDontSee('data-test="ignore-mod-button"', false);
+    $this->actingAs($this->viewer)->get($this->mod->detail_url)->assertSeeHtml('data-test="ignore-mod-button"');
+    $this->actingAs($this->mod->owner)->get($this->mod->detail_url)->assertDontSeeHtml('data-test="ignore-mod-button"');
     auth()->logout();
-    $this->get($this->mod->detail_url)->assertDontSee('data-test="ignore-mod-button"', false);
+    $this->get($this->mod->detail_url)->assertDontSeeHtml('data-test="ignore-mod-button"');
 });

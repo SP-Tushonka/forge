@@ -104,9 +104,7 @@ final readonly class ModListObserver
     private function syncShareToken(ModList $modList): void
     {
         if ($modList->visibility === ListVisibility::Hidden) {
-            if ($modList->share_token === null) {
-                $modList->share_token = ModList::generateShareToken();
-            }
+            $modList->share_token ??= ModList::generateShareToken();
 
             return;
         }

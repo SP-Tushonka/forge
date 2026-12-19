@@ -116,10 +116,7 @@ it('marks the device in use and offers no sign-out for it', function (): void {
     $other = UserDevice::factory()->for($user)->create();
 
     $this->actingAs($user)->withCookie(DeviceService::COOKIE, $token)->get(route('profile.show'))
-        ->assertOk()
-        ->assertSee('This device')
-        ->assertSee(sprintf('signOut(%d)', $other->id), false)
-        ->assertDontSee(sprintf('signOut(%d)', $current->id), false);
+        ->assertOk()->assertSee('This device')->assertSeeHtml(sprintf('signOut(%d)', $other->id))->assertDontSeeHtml(sprintf('signOut(%d)', $current->id));
 });
 
 it('never signs out the device in use', function (): void {
