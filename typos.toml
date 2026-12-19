@@ -1,6 +1,6 @@
 [default]
 locale = "en-ca"
-extend-ignore-re = ['\$2y\$\d{2}\$[./A-Za-z0-9]{53}']
+extend-ignore-re = ['\$2y\$\d{2}\$[./A-Za-z0-9]{53}', 'grep -rin']
 
 [default.extend-words]
 Automattic = "Automattic"
