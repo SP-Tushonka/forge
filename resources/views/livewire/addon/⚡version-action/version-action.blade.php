@@ -96,430 +96,158 @@
     </flux:dropdown>
 
     {{-- Modals --}}
-    <flux:modal
+    <x-moderation.confirm-modal
         name="addon-version-action-enable-{{ $this->versionId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="eye"
+        color="green"
+        :heading="__('Enable Addon Version')"
+        :subheading="__('Make version available')"
+        :confirm-label="__('Enable')"
+        confirm="$wire.enable()"
+        :reason="$this->showModerationReason ? 'required' : null"
+        :user-message="$this->showModerationUserMessage"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="eye"
-                        class="h-8 w-8 text-green-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Enable Addon Version') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Make version available') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to enable version "{{ $this->versionNumber }}" of the
+            "{{ $this->version->addon->name ?? 'Unknown' }}" addon?
+        </flux:text>
+        <flux:text class="text-sm text-gray-300">
+            This will allow visitors to view and download the version.
+        </flux:text>
+    </x-moderation.confirm-modal>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to enable version "{{ $this->versionNumber }}" of the
-                    "{{ $this->version->addon->name ?? 'Unknown' }}" addon?
-                </flux:text>
-                <flux:text class="text-sm text-gray-300">
-                    This will allow visitors to view and download the version.
-                </flux:text>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-                @if ($this->showModerationUserMessage)
-                    <x-moderation.user-message-field model="moderationUserMessage" />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('addon-version-action-enable-{{ $this->versionId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button
-                    x-on:click="$flux.modal('addon-version-action-enable-{{ $this->versionId }}').close(); $wire.enable()"
-                    x-bind:disabled="({{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()) || (
-                        {{ $this->showModerationUserMessage ? 'true' : 'false' }} && !$wire.moderationUserMessage
-                        .trim())"
-                    variant="primary"
-                    size="sm"
-                    icon="eye"
-                    class="bg-green-600 text-white hover:bg-green-700"
-                >
-                    {{ __('Enable') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-
-    <flux:modal
+    <x-moderation.confirm-modal
         name="addon-version-action-disable-{{ $this->versionId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="eye-slash"
+        color="amber"
+        :heading="__('Disable Addon Version')"
+        :subheading="__('Hide version from visitors')"
+        :confirm-label="__('Disable')"
+        confirm="$wire.disable()"
+        :reason="$this->showModerationReason ? 'required' : null"
+        :user-message="$this->showModerationUserMessage"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="eye-slash"
-                        class="h-8 w-8 text-amber-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Disable Addon Version') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Hide version from visitors') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to disable version "{{ $this->versionNumber }}" of the
+            "{{ $this->version->addon->name ?? 'Unknown' }}" addon?
+        </flux:text>
+        <flux:text class="text-sm text-gray-300">
+            This will prevent visitors from viewing or downloading the version.
+        </flux:text>
+    </x-moderation.confirm-modal>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to disable version "{{ $this->versionNumber }}" of the
-                    "{{ $this->version->addon->name ?? 'Unknown' }}" addon?
-                </flux:text>
-                <flux:text class="text-sm text-gray-300">
-                    This will prevent visitors from viewing or downloading the version.
-                </flux:text>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-                @if ($this->showModerationUserMessage)
-                    <x-moderation.user-message-field model="moderationUserMessage" />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('addon-version-action-disable-{{ $this->versionId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button
-                    x-on:click="$flux.modal('addon-version-action-disable-{{ $this->versionId }}').close(); $wire.disable()"
-                    x-bind:disabled="({{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()) || (
-                        {{ $this->showModerationUserMessage ? 'true' : 'false' }} && !$wire.moderationUserMessage
-                        .trim())"
-                    variant="primary"
-                    size="sm"
-                    icon="eye-slash"
-                    class="bg-amber-600 text-white hover:bg-amber-700"
-                >
-                    {{ __('Disable') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-
-    <flux:modal
+    <x-moderation.confirm-modal
         name="addon-version-action-delete-{{ $this->versionId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="trash"
+        color="red"
+        :heading="__('Delete Addon Version')"
+        :subheading="__('Permanent deletion')"
+        :confirm-label="__('Delete')"
+        :confirm="'$wire.$parent.deleteAddonVersion(' .
+            $this->versionId .
+            ', $wire.moderationReason, $wire.moderationUserMessage)'"
+        :reason="$this->showModerationReason ? 'required' : null"
+        :user-message="$this->showModerationUserMessage"
+        danger-note="This action cannot be undone"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="trash"
-                        class="h-8 w-8 text-red-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Delete Addon Version') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Permanent deletion') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to delete version "{{ $this->versionNumber }}" of the
+            "{{ $this->version->addon->name ?? 'Unknown' }}" addon?
+        </flux:text>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to delete version "{{ $this->versionNumber }}" of the
-                    "{{ $this->version->addon->name ?? 'Unknown' }}" addon?
-                </flux:text>
-
-                <div class="rounded-lg border border-amber-700 bg-amber-950/30 p-4">
-                    <div class="flex items-start gap-3">
-                        <flux:icon
-                            name="exclamation-triangle"
-                            class="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600"
-                        />
-                        <div>
-                            <flux:text class="text-sm font-medium text-amber-200">
-                                {{ __('Attention!') }}
-                            </flux:text>
-                            <flux:text class="mt-1 text-sm text-amber-300">
-                                The addon version will be permanently deleted, along with all data tied directly to the
-                                version. If this isn't necessary you should simply disable the version instead.
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-                @if ($this->showModerationUserMessage)
-                    <x-moderation.user-message-field model="moderationUserMessage" />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-between border-t border-gray-700 pt-6">
-                <div class="flex items-center text-xs text-red-400">
-                    <flux:icon
-                        name="shield-exclamation"
-                        class="mr-2 h-4 w-4 flex-shrink-0"
-                    />
-                    <span class="leading-tight">
-                        {{ __('This action cannot be undone') }}
-                    </span>
-                </div>
-
-                <div class="flex gap-3">
-                    <flux:button
-                        x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('addon-version-action-delete-{{ $this->versionId }}').close()"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        x-on:click="$flux.modal('addon-version-action-delete-{{ $this->versionId }}').close(); $wire.$parent.deleteAddonVersion({{ $this->versionId }}, $wire.moderationReason, $wire.moderationUserMessage)"
-                        x-bind:disabled="({{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()) || (
-                            {{ $this->showModerationUserMessage ? 'true' : 'false' }} && !$wire.moderationUserMessage
-                            .trim())"
-                        variant="primary"
-                        size="sm"
-                        icon="trash"
-                        class="bg-red-600 text-white hover:bg-red-700"
-                    >
-                        {{ __('Delete') }}
-                    </flux:button>
+        <div class="rounded-lg border border-amber-700 bg-amber-950/30 p-4">
+            <div class="flex items-start gap-3">
+                <flux:icon
+                    name="exclamation-triangle"
+                    class="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600"
+                />
+                <div>
+                    <flux:text class="text-sm font-medium text-amber-200">
+                        {{ __('Attention!') }}
+                    </flux:text>
+                    <flux:text class="mt-1 text-sm text-amber-300">
+                        The addon version will be permanently deleted, along with all data tied directly to the
+                        version. If this isn't necessary you should simply disable the version instead.
+                    </flux:text>
                 </div>
             </div>
         </div>
-    </flux:modal>
+    </x-moderation.confirm-modal>
 
-    <flux:modal
+    <x-moderation.confirm-modal
         name="addon-version-action-publish-{{ $this->versionId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="eye"
+        color="green"
+        :heading="__('Publish Addon Version')"
+        :subheading="__('Make version available')"
+        :confirm-label="__('Publish')"
+        confirm="$wire.publish()"
+        :reason="$this->showModerationReason ? 'optional' : null"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="eye"
-                        class="h-8 w-8 text-green-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Publish Addon Version') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Make version available') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Select the date and time version "{{ $this->versionNumber }}" of the
+            "{{ $this->version->addon->name ?? 'Unknown' }}" addon will be published.
+        </flux:text>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Select the date and time version "{{ $this->versionNumber }}" of the
-                    "{{ $this->version->addon->name ?? 'Unknown' }}" addon will be published.
-                </flux:text>
-
-                <flux:field>
-                    <flux:label>{{ __('Publish Date') }}</flux:label>
-                    <flux:description>
-                        {!! __('Select the date and time the version will be published.') !!}
-                        @if (auth()->user()?->timezone === null)
-                            <flux:callout
-                                icon="exclamation-triangle"
-                                color="orange"
-                                inline="inline"
-                                class="my-2"
-                            >
-                                <flux:callout.text>
-                                    You have not selected a timezone for your account. The published date will be
-                                    interpreted as a UTC date. You can <a
-                                        href="/user/profile"
-                                        class="text-white underline transition-colors hover:text-cyan-200"
-                                    >edit your profile</a> to set a specific timezone.
-                                </flux:callout.text>
-                            </flux:callout>
-                        @else
-                            {{ __('Your timezone is set to :timezone.', ['timezone' => auth()->user()?->timezone]) }}
-                        @endif
-                    </flux:description>
-                    <div class="flex items-center gap-2">
-                        <flux:date-picker
-                            wire:model="publishedAtDate"
-                            clearable
-                        />
-                        <flux:time-picker
-                            wire:model="publishedAtTime"
-                            clearable
-                        />
-                        @if (auth()->user()?->timezone !== null)
-                            <flux:button
-                                size="sm"
-                                variant="outline"
-                                @click="$wire.set('publishedAtDate', '{{ now()->format('Y-m-d') }}'); $wire.set('publishedAtTime', '{{ now()->format('H:i') }}')"
-                            >Now</flux:button>
-                        @endif
-                    </div>
-                </flux:field>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
+        <flux:field>
+            <flux:label>{{ __('Publish Date') }}</flux:label>
+            <flux:description>
+                {!! __('Select the date and time the version will be published.') !!}
+                @if (auth()->user()?->timezone === null)
+                    <flux:callout
+                        icon="exclamation-triangle"
+                        color="orange"
+                        inline="inline"
+                        class="my-2"
+                    >
+                        <flux:callout.text>
+                            You have not selected a timezone for your account. The published date will be
+                            interpreted as a UTC date. You can <a
+                                href="/user/profile"
+                                class="text-white underline transition-colors hover:text-cyan-200"
+                            >edit your profile</a> to set a specific timezone.
+                        </flux:callout.text>
+                    </flux:callout>
+                @else
+                    {{ __('Your timezone is set to :timezone.', ['timezone' => auth()->user()?->timezone]) }}
+                @endif
+            </flux:description>
+            <div class="flex items-center gap-2">
+                <flux:date-picker
+                    wire:model="publishedAtDate"
+                    clearable
+                />
+                <flux:time-picker
+                    wire:model="publishedAtTime"
+                    clearable
+                />
+                @if (auth()->user()?->timezone !== null)
+                    <flux:button
+                        size="sm"
+                        variant="outline"
+                        @click="$wire.set('publishedAtDate', '{{ now()->format('Y-m-d') }}'); $wire.set('publishedAtTime', '{{ now()->format('H:i') }}')"
+                    >Now</flux:button>
                 @endif
             </div>
+        </flux:field>
+    </x-moderation.confirm-modal>
 
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('addon-version-action-publish-{{ $this->versionId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button
-                    x-on:click="$flux.modal('addon-version-action-publish-{{ $this->versionId }}').close(); $wire.publish()"
-                    variant="primary"
-                    size="sm"
-                    icon="eye"
-                    class="bg-green-600 text-white hover:bg-green-700"
-                >
-                    {{ __('Publish') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-
-    <flux:modal
+    <x-moderation.confirm-modal
         name="addon-version-action-unpublish-{{ $this->versionId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="eye-slash"
+        color="amber"
+        :heading="__('Unpublish Addon Version')"
+        :subheading="__('Hide version from visitors')"
+        :confirm-label="__('Unpublish')"
+        confirm="$wire.unpublish()"
+        :reason="$this->showModerationReason ? 'optional' : null"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="eye-slash"
-                        class="h-8 w-8 text-amber-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Unpublish Addon Version') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Hide version from visitors') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to unpublish version "{{ $this->versionNumber }}" of the
-                    "{{ $this->version->addon->name ?? 'Unknown' }}" addon?
-                </flux:text>
-                <flux:text class="text-sm text-gray-300">
-                    This will remove the published date and prevent visitors from viewing or downloading the version.
-                </flux:text>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('addon-version-action-unpublish-{{ $this->versionId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button
-                    x-on:click="$flux.modal('addon-version-action-unpublish-{{ $this->versionId }}').close(); $wire.unpublish()"
-                    variant="primary"
-                    size="sm"
-                    icon="eye-slash"
-                    class="bg-amber-600 text-white hover:bg-amber-700"
-                >
-                    {{ __('Unpublish') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to unpublish version "{{ $this->versionNumber }}" of the
+            "{{ $this->version->addon->name ?? 'Unknown' }}" addon?
+        </flux:text>
+        <flux:text class="text-sm text-gray-300">
+            This will remove the published date and prevent visitors from viewing or downloading the version.
+        </flux:text>
+    </x-moderation.confirm-modal>
 </div>
