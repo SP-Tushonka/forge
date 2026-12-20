@@ -8,6 +8,7 @@ use App\Models\ModVersionBuild;
 use App\Services\ModeratorChatService;
 use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
+use App\Traits\Livewire\WarnsResponsibleUser;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -23,6 +24,7 @@ new class extends Component
 {
     use LinksModerationReport;
     use ModerationActionMenu;
+    use WarnsResponsibleUser;
 
     #[Locked]
     public int $buildId;
@@ -124,8 +126,9 @@ new class extends Component
         $this->authorize('delete', $build);
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
+        $target = $this->moderationWarnTarget($build, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId);
 
-        $this->withModerationReport($this->moderationReason, function () use ($build): void {
+        $this->withModerationReport($this->moderationReason, function () use ($build, $target): void {
             $user = Auth::user();
             $isModerationAction = $user && $build->modVersion->mod->staffModeration($user, null);
 
@@ -136,6 +139,8 @@ new class extends Component
             }
 
             $build->delete();
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
         });
 
         $this->clearPermissionCache($this->permissionCacheKey());
@@ -170,8 +175,9 @@ new class extends Component
         $this->authorize($disabled ? 'disable' : 'enable', $build);
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
+        $target = $disabled ? $this->moderationWarnTarget($build, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId) : null;
 
-        $this->withModerationReport($this->moderationReason, function () use ($build, $disabled): void {
+        $this->withModerationReport($this->moderationReason, function () use ($build, $disabled, $target): void {
             $build->disabled = $disabled;
             $build->save();
 
@@ -183,6 +189,8 @@ new class extends Component
             if ($isModerationAction && $this->showModerationUserMessage) {
                 resolve(ModeratorChatService::class)->postActionEntry($event, $build, $this->moderationUserMessage);
             }
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
         });
 
         $this->buildDisabled = $disabled;
@@ -211,6 +219,7 @@ new class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $this->menuOpen = false;
     }
 };

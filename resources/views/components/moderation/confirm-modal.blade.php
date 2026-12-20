@@ -14,6 +14,7 @@
     'cancelTest' => null,
     'linkReport' => false,
     'reportTarget' => null,
+    'warn' => false,
 ])
 
 @php
@@ -32,6 +33,10 @@
     if ($linkReport) {
         $reset .= "\$wire.moderationReportId = null; \$wire.moderationResolveReport = false; ";
     }
+    $withWarn = $linkReport && $warn;
+    if ($withWarn) {
+        $reset .= App\View\Components\Moderation\WarnPicker::RESET_JS . '; ';
+    }
     $cancelClick = $name ? $reset . "\$flux.modal('{$name}').close()" : "\$wire.{$flag} = false; " . rtrim($reset);
 
     $confirmClick = $confirm !== null ? ($name ? "\$flux.modal('{$name}').close(); " : '') . $confirm : null;
@@ -42,6 +47,9 @@
     ]);
     if ($linkReport) {
         $guards[] = '$wire.moderationReportId && $wire.moderationResolveReport && !$wire.moderationReason.trim()';
+    }
+    if ($withWarn) {
+        $guards[] = '$wire.moderationWarn && !$wire.moderationWarnUserId';
     }
     $disabled = $guards ? implode(' || ', array_map(fn($guard) => "({$guard})", $guards)) : null;
 
@@ -100,6 +108,9 @@
             @endif
             @if ($linkReport)
                 <x-moderation.report-picker :target="$reportTarget" />
+            @endif
+            @if ($withWarn)
+                <x-moderation.warn-picker :subject="$reportTarget" />
             @endif
         </div>
 

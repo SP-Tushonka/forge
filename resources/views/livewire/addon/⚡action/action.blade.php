@@ -55,7 +55,7 @@
                         @cachedCan('delete', $this->addon)
                             <flux:modal.trigger name="addon-action-delete-{{ $this->addonId }}">
                                 <flux:menu.item
-                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                                     icon:trailing="trash"
                                     variant="danger"
                                 >Delete Addon</flux:menu.item>
@@ -120,7 +120,7 @@
                             @cachedCan('disable', $this->addon)
                                 <flux:modal.trigger name="addon-action-disable-{{ $this->addonId }}">
                                     <flux:menu.item
-                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                                         icon:trailing="eye-slash"
                                     >Disable Addon</flux:menu.item>
                                 </flux:modal.trigger>
@@ -148,7 +148,7 @@
                         @cachedCan('delete', $this->addon)
                             <flux:modal.trigger name="addon-action-delete-{{ $this->addonId }}">
                                 <flux:menu.item
-                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                                     icon:trailing="trash"
                                     variant="danger"
                                 >Delete Addon</flux:menu.item>
@@ -166,6 +166,7 @@
     <x-moderation.confirm-modal
         :link-report="$this->showModerationReason && $this->menuOpen"
         :report-target="$this->addon"
+        :warn="$this->showModerationReason && $this->menuOpen"
         name="addon-action-disable-{{ $this->addonId }}"
         icon="eye-slash"
         color="amber"
@@ -208,6 +209,7 @@
     <x-moderation.confirm-modal
         :link-report="$this->showModerationReason && $this->menuOpen"
         :report-target="$this->addon"
+        :warn="$this->showModerationReason && $this->menuOpen"
         name="addon-action-delete-{{ $this->addonId }}"
         icon="trash"
         color="red"
@@ -218,7 +220,8 @@
             $this->addonId .
             ', \'' .
             $routeName .
-            '\', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport); $wire.moderationReportId = null; $wire.moderationResolveReport = false'"
+            '\', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport, $wire.moderationWarn, $wire.moderationWarnUserId); $wire.moderationReportId = null; $wire.moderationResolveReport = false; ' .
+            App\View\Components\Moderation\WarnPicker::RESET_JS"
         :reason="$this->showModerationReason ? 'required' : null"
         :user-message="$this->showModerationUserMessage"
         danger-note="This action cannot be undone"

@@ -50,7 +50,7 @@
                         @if ($this->permissions['delete'] ?? false)
                             <flux:modal.trigger name="addon-version-action-delete-{{ $this->versionId }}">
                                 <flux:menu.item
-                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                                     icon="trash"
                                     variant="danger"
                                 >Delete Version</flux:menu.item>
@@ -86,7 +86,7 @@
                             @if ($this->permissions['disable'] ?? false)
                                 <flux:modal.trigger name="addon-version-action-disable-{{ $this->versionId }}">
                                     <flux:menu.item
-                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                                         icon="eye-slash"
                                     >Disable Version</flux:menu.item>
                                 </flux:modal.trigger>
@@ -95,7 +95,7 @@
                         @if ($this->permissions['delete'] ?? false)
                             <flux:modal.trigger name="addon-version-action-delete-{{ $this->versionId }}">
                                 <flux:menu.item
-                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                                     icon="trash"
                                     variant="danger"
                                 >Delete Version</flux:menu.item>
@@ -135,6 +135,7 @@
     <x-moderation.confirm-modal
         :link-report="$this->showModerationReason && $this->menuOpen"
         :report-target="$this->version"
+        :warn="$this->showModerationReason && $this->menuOpen"
         name="addon-version-action-disable-{{ $this->versionId }}"
         icon="eye-slash"
         color="amber"
@@ -157,6 +158,7 @@
     <x-moderation.confirm-modal
         :link-report="$this->showModerationReason && $this->menuOpen"
         :report-target="$this->version"
+        :warn="$this->showModerationReason && $this->menuOpen"
         name="addon-version-action-delete-{{ $this->versionId }}"
         icon="trash"
         color="red"
@@ -165,7 +167,8 @@
         :confirm-label="__('Delete')"
         :confirm="'$wire.$parent.deleteAddonVersion(' .
             $this->versionId .
-            ', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport); $wire.moderationReportId = null; $wire.moderationResolveReport = false'"
+            ', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport, $wire.moderationWarn, $wire.moderationWarnUserId); $wire.moderationReportId = null; $wire.moderationResolveReport = false; ' .
+            App\View\Components\Moderation\WarnPicker::RESET_JS"
         :reason="$this->showModerationReason ? 'required' : null"
         :user-message="$this->showModerationUserMessage"
         danger-note="This action cannot be undone"
