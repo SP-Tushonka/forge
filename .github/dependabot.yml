@@ -1,8 +1,18 @@
 version: 2
+
+registries:
+  flux-pro:
+    type: composer-repository
+    url: https://composer.fluxui.dev
+    username: ${{ secrets.FLUX_USERNAME }}
+    password: ${{ secrets.FLUX_LICENSE_KEY }}
+
 updates:
   # Composer dependencies (PHP)
   - package-ecosystem: "composer"
     directory: "/"
+    registries:
+      - flux-pro
     schedule:
       interval: "weekly"
       day: "monday"
@@ -14,15 +24,21 @@ updates:
       composer-deps:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
     open-pull-requests-limit: 5
     commit-message:
       prefix: "composer"
     labels:
       - "dependencies"
+      - "php"
 
-  # GitHub Actions
+  # GitHub Actions, in workflows and in the local composite actions
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/action/*"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -38,6 +54,7 @@ updates:
       prefix: "actions"
     labels:
       - "dependencies"
+      - "github_actions"
 
   # npm modules (JavaScript)
   - package-ecosystem: "npm"
@@ -53,8 +70,23 @@ updates:
       npm-deps:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # Held below 1.66.
+      - dependency-name: "playwright"
+        versions:
+          - ">=1.66.0"
+      # Held at the version @shufo/prettier-plugin-blade requires.
+      - dependency-name: "prettier"
+      # Exact pins updated together by hand.
+      - dependency-name: "vite-plus"
+      - dependency-name: "vite"
+      - dependency-name: "vitest"
     open-pull-requests-limit: 5
     commit-message:
       prefix: "npm"
     labels:
       - "dependencies"
+      - "javascript"
