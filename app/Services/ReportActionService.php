@@ -157,15 +157,12 @@ final readonly class ReportActionService
         }
 
         $link = resolve(ModerationReportLink::class);
-        $link->report = $report;
-        $link->linked = 0;
+        $link->begin($report);
 
         try {
             $action();
-            $linked = $link->linked;
         } finally {
-            $link->report = null;
-            $link->linked = 0;
+            $linked = $link->end();
         }
 
         $closedMeanwhile = false;
@@ -271,7 +268,7 @@ final readonly class ReportActionService
 
         return match (true) {
             $target instanceof ModVersion => $reportable instanceof Mod && $reportable->is($target->mod),
-            $target instanceof ModVersionBuild => $reportable instanceof Mod && $reportable->is($target->modVersion?->mod),
+            $target instanceof ModVersionBuild => $reportable instanceof Mod && $reportable->is($target->modVersion->mod),
             $target instanceof AddonVersion => $reportable instanceof Addon && $reportable->is($target->addon),
             $target instanceof Addon => $reportable instanceof Mod && $reportable->is($target->mod),
             $target instanceof User => (($reportable instanceof Mod || $reportable instanceof Addon) && $reportable->owner_id === $target->id)

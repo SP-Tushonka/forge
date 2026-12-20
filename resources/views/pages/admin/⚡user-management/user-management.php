@@ -334,7 +334,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
             Track::eventSync(TrackingEventType::IP_BAN, additionalData: ['ip' => $ip, 'user_id' => $this->selectedUserId], isModerationAction: true, reason: $this->ipBanReason);
         }, 'ipBanReason');
 
-        if ($this->moderationResolveReport && ($result?->linked ?? 0) > 0) {
+        if ($this->moderationResolveReport && ($result->linked ?? 0) > 0) {
             $this->moderationResolveReport = false;
         }
 

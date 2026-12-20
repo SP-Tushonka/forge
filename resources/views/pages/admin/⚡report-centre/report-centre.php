@@ -327,8 +327,10 @@ new #[Layout('layouts::base')] class extends Component
         };
 
         // Posted after the action's transaction has committed
-        if ($reportAction instanceof ReportAction && $recipients->isNotEmpty()) {
-            resolve(ModeratorChatService::class)->postActionEntry($reportAction->trackingEvent, $report->reportable, $this->actionUserMessage, $recipients);
+        $subject = $report->reportable;
+
+        if ($reportAction instanceof ReportAction && $subject instanceof Model && $recipients->isNotEmpty()) {
+            resolve(ModeratorChatService::class)->postActionEntry($reportAction->trackingEvent, $subject, $this->actionUserMessage, $recipients);
         }
 
         $this->showActionModal = false;

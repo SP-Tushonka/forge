@@ -16,4 +16,20 @@ final class ModerationReportLink
     public ?Report $report = null;
 
     public int $linked = 0;
+
+    public function begin(Report $report): void
+    {
+        $this->report = $report;
+        $this->linked = 0;
+    }
+
+    public function end(): int
+    {
+        $linked = $this->linked;
+
+        $this->report = null;
+        $this->linked = 0;
+
+        return $linked;
+    }
 }
