@@ -227,6 +227,7 @@
         <x-moderation.confirm-modal
             wire:model.self="showSoftDeleteModal"
             link-report
+            warn
             :report-target="$this->moderatedComment"
             icon="eye-slash"
             color="amber"
@@ -283,6 +284,7 @@
         <x-moderation.confirm-modal
             wire:model.self="showHardDeleteModal"
             link-report
+            warn
             :report-target="$this->moderatedComment"
             icon="trash"
             color="red"
@@ -421,6 +423,7 @@
         <x-moderation.confirm-modal
             wire:model.self="showMarkAsSpamModal"
             link-report
+            warn
             :report-target="$this->moderatedComment"
             icon="shield-exclamation"
             color="red"

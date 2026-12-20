@@ -10,6 +10,7 @@ use App\Services\ModeratorChatService;
 use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
 use App\Traits\Livewire\SubmitsVerification;
+use App\Traits\Livewire\WarnsResponsibleUser;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -27,6 +28,7 @@ new class extends Component
     use LinksModerationReport;
     use ModerationActionMenu;
     use SubmitsVerification;
+    use WarnsResponsibleUser;
 
     /**
      * The version ID.
@@ -173,8 +175,9 @@ new class extends Component
         $this->authorize('disable', $version);
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
+        $target = $this->moderationWarnTarget($version, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId);
 
-        $this->withModerationReport($this->moderationReason, function () use ($version): void {
+        $this->withModerationReport($this->moderationReason, function () use ($version, $target): void {
             $version->disabled = true;
             $version->save();
 
@@ -187,6 +190,8 @@ new class extends Component
             if ($isModerationAction && $this->showModerationUserMessage) {
                 resolve(ModeratorChatService::class)->postActionEntry($event, $version, $this->moderationUserMessage);
             }
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
         });
 
         $this->versionDisabled = true;
@@ -199,6 +204,7 @@ new class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $this->menuOpen = false;
     }
 

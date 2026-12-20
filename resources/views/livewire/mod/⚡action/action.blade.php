@@ -61,7 +61,7 @@
             @cachedCan('delete', $this->mod)
             <flux:modal.trigger name="mod-action-delete-{{ $this->modId }}">
                 <flux:menu.item
-                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                     icon:trailing="trash"
                     variant="danger"
                 >Delete Mod</flux:menu.item>
@@ -129,7 +129,7 @@
                         @cachedCan('disable', $this->mod)
                         <flux:modal.trigger name="mod-action-disable-{{ $this->modId }}">
                             <flux:menu.item
-                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                                 icon:trailing="eye-slash"
                             >Disable Mod</flux:menu.item>
                         </flux:modal.trigger>
@@ -138,7 +138,7 @@
             @cachedCan('delete', $this->mod)
                 <flux:modal.trigger name="mod-action-delete-{{ $this->modId }}">
                     <flux:menu.item
-                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                         icon:trailing="trash"
                         variant="danger"
                     >Delete Mod</flux:menu.item>
@@ -203,6 +203,7 @@
     <x-moderation.confirm-modal
         :link-report="$this->showModerationReason && $this->menuOpen"
         :report-target="$this->mod"
+        :warn="$this->showModerationReason && $this->menuOpen"
         name="mod-action-disable-{{ $this->modId }}"
         icon="eye-slash"
         color="amber"
@@ -245,6 +246,7 @@
     <x-moderation.confirm-modal
         :link-report="$this->showModerationReason && $this->menuOpen"
         :report-target="$this->mod"
+        :warn="$this->showModerationReason && $this->menuOpen"
         name="mod-action-delete-{{ $this->modId }}"
         icon="trash"
         color="red"
@@ -255,7 +257,7 @@
             $this->modId .
             ', \'' .
             $routeName .
-            '\', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport); $wire.moderationReportId = null; $wire.moderationResolveReport = false'"
+            '\', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport, $wire.moderationWarn, $wire.moderationWarnUserId); $wire.moderationReportId = null; $wire.moderationResolveReport = false; ' . App\View\Components\Moderation\WarnPicker::RESET_JS"
         :reason="$this->showModerationReason ? 'required' : null"
         :user-message="$this->showModerationUserMessage"
         danger-note="This action cannot be undone"

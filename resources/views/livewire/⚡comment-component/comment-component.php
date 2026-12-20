@@ -27,6 +27,7 @@ use App\Support\BatchPermissions;
 use App\Support\Timezone;
 use App\Traits\Livewire\HandlesReactions;
 use App\Traits\Livewire\LinksModerationReport;
+use App\Traits\Livewire\WarnsResponsibleUser;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -52,6 +53,7 @@ new #[On('comment-ban-updated')] class extends Component
     use LinksModerationReport;
     use RendersMarkdownPreview;
     use UsesSpamProtection;
+    use WarnsResponsibleUser;
     use WithPagination;
 
     /**
@@ -551,6 +553,7 @@ new #[On('comment-ban-updated')] class extends Component
     public function confirmPinComment(int $commentId): void
     {
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
 
@@ -570,6 +573,7 @@ new #[On('comment-ban-updated')] class extends Component
     public function confirmUnpinComment(int $commentId): void
     {
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
 
@@ -622,6 +626,7 @@ new #[On('comment-ban-updated')] class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
     }
 
     /**
@@ -661,6 +666,7 @@ new #[On('comment-ban-updated')] class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
     }
 
     /**
@@ -669,6 +675,7 @@ new #[On('comment-ban-updated')] class extends Component
     public function confirmSoftDeleteComment(int $commentId): void
     {
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('softDelete', $comment);
@@ -692,8 +699,9 @@ new #[On('comment-ban-updated')] class extends Component
         $this->authorize('softDelete', $comment);
         $recipients = $this->moderationRecipients($comment);
         $this->validateModeration($recipients);
+        $target = $this->moderationWarnTarget($comment, $this->moderationWarn, $this->moderationWarnUserId);
 
-        $this->withModerationReport($this->moderationReason, function () use ($comment, $recipients): void {
+        $this->withModerationReport($this->moderationReason, function () use ($comment, $recipients, $target): void {
             $comment->update(['deleted_at' => now(), 'deleted_by' => Auth::id(), 'staff_moderated_at' => now()]);
 
             $event = Track::eventSync(
@@ -704,6 +712,8 @@ new #[On('comment-ban-updated')] class extends Component
             );
 
             resolve(ModeratorChatService::class)->postActionEntry($event, $comment, $this->moderationUserMessage, $recipients);
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
         });
 
         $this->updateCachedDescendant($comment);
@@ -716,6 +726,7 @@ new #[On('comment-ban-updated')] class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
 
         Flux::toast(heading: 'Comment Deleted', text: 'The comment has been successfully deleted.', variant: 'success');
     }
@@ -830,6 +841,7 @@ new #[On('comment-ban-updated')] class extends Component
     public function confirmRestoreComment(int $commentId): void
     {
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('restore', $comment);
@@ -877,6 +889,7 @@ new #[On('comment-ban-updated')] class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
 
         Flux::toast(heading: 'Comment Restored', text: 'The comment has been successfully restored.', variant: 'success');
     }
@@ -887,6 +900,7 @@ new #[On('comment-ban-updated')] class extends Component
     public function confirmMarkAsSpam(int $commentId): void
     {
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('markAsSpam', $comment);
@@ -901,6 +915,7 @@ new #[On('comment-ban-updated')] class extends Component
     public function confirmMarkAsClean(int $commentId): void
     {
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('markAsHam', $comment);
@@ -924,8 +939,9 @@ new #[On('comment-ban-updated')] class extends Component
         $this->authorize('markAsSpam', $comment);
         $recipients = $this->moderationRecipients($comment);
         $this->validateModeration($recipients);
+        $target = $this->moderationWarnTarget($comment, $this->moderationWarn, $this->moderationWarnUserId);
 
-        $this->withModerationReport($this->moderationReason, function () use ($comment, $recipients): void {
+        $this->withModerationReport($this->moderationReason, function () use ($comment, $recipients, $target): void {
             $comment->markAsSpamByModerator((int) auth()->id());
             $this->stampStaffModeration($comment);
 
@@ -937,6 +953,8 @@ new #[On('comment-ban-updated')] class extends Component
             );
 
             resolve(ModeratorChatService::class)->postActionEntry($event, $comment, $this->moderationUserMessage, $recipients);
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
         });
 
         $this->updateCachedDescendant($comment);
@@ -950,6 +968,7 @@ new #[On('comment-ban-updated')] class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
     }
 
     /**
@@ -989,6 +1008,7 @@ new #[On('comment-ban-updated')] class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
     }
 
     /**
@@ -1085,6 +1105,7 @@ new #[On('comment-ban-updated')] class extends Component
     public function confirmHardDeleteComment(int $commentId): void
     {
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $comment = Comment::query()->findOrFail($commentId);
         $this->validateCommentBelongsToCommentable($comment);
         $this->authorize('hardDelete', $comment);
@@ -1109,8 +1130,9 @@ new #[On('comment-ban-updated')] class extends Component
         $this->authorize('hardDelete', $comment);
         $recipients = $this->moderationRecipients($comment);
         $this->validateModeration($recipients);
+        $target = $this->moderationWarnTarget($comment, $this->moderationWarn, $this->moderationWarnUserId);
 
-        $this->withModerationReport($this->moderationReason, function () use ($comment, $recipients): void {
+        $this->withModerationReport($this->moderationReason, function () use ($comment, $recipients, $target): void {
             Comment::query()->whereIn('id', $comment->chainIds())->delete();
             $comment->delete();
 
@@ -1122,6 +1144,8 @@ new #[On('comment-ban-updated')] class extends Component
             );
 
             resolve(ModeratorChatService::class)->postActionEntry($event, $comment, $this->moderationUserMessage, $recipients);
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
         });
 
         $this->initializeDescendantCounts();
@@ -1134,6 +1158,7 @@ new #[On('comment-ban-updated')] class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
 
         Flux::toast(heading: 'Thread Deleted', text: 'The comment thread has been permanently deleted.', variant: 'success');
     }
@@ -1185,15 +1210,19 @@ new #[On('comment-ban-updated')] class extends Component
 
     /**
      * The comment the open staff moderation modal acts on, whose reports the picker lists first.
+     * Each modal reads its own id, and stale ids from cancelled modals are ignored.
      */
     #[Computed]
     public function moderatedComment(): ?Comment
     {
-        $id = $this->softDeletingCommentId
-            ?? $this->hardDeletingCommentId
-            ?? $this->restoringCommentId
-            ?? $this->spamActionCommentId
-            ?? $this->pinningCommentId;
+        $id = match (true) {
+            $this->showSoftDeleteModal => $this->softDeletingCommentId,
+            $this->showHardDeleteModal => $this->hardDeletingCommentId,
+            $this->showRestoreModal => $this->restoringCommentId,
+            $this->showMarkAsSpamModal, $this->showMarkAsCleanModal, $this->showCheckForSpamModal => $this->spamActionCommentId,
+            $this->showPinModal, $this->showUnpinModal => $this->pinningCommentId,
+            default => null,
+        };
 
         return $id === null ? null : Comment::query()->find($id);
     }
@@ -1735,6 +1764,7 @@ new #[On('comment-ban-updated')] class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
     }
 
     /**

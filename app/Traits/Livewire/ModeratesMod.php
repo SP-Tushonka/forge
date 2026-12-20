@@ -17,10 +17,12 @@ use Illuminate\Support\Facades\Validator;
 /** @phpstan-ignore trait.unused */
 trait ModeratesMod
 {
+    use IssuesModerationWarnings;
+
     /**
      * Delete the mod. Will automatically synchronize the listing.
      */
-    public function deleteMod(Mod $mod, string $route = '', string $reason = '', string $userMessage = '', ?int $reportId = null, bool $resolveReport = false): void
+    public function deleteMod(Mod $mod, string $route = '', string $reason = '', string $userMessage = '', ?int $reportId = null, bool $resolveReport = false, bool $warn = false, ?int $warnUserId = null): void
     {
         $this->authorize('delete', $mod);
 
@@ -39,7 +41,9 @@ trait ModeratesMod
             ]))->validate();
         }
 
-        $result = resolve(ReportActionService::class)->linkWhile($reportId, $resolveReport, $reason, function () use ($mod, $isModerationAction, $reason, $chats, $recipients, $userMessage): void {
+        $target = $this->moderationWarnTarget($mod, $warn && $isModerationAction, $warnUserId);
+
+        $result = resolve(ReportActionService::class)->linkWhile($reportId, $resolveReport, $reason, function () use ($mod, $isModerationAction, $reason, $chats, $recipients, $userMessage, $target): void {
             $event = Track::eventSync(
                 TrackingEventType::MOD_DELETE,
                 $mod,
@@ -52,6 +56,8 @@ trait ModeratesMod
             if ($recipients->isNotEmpty()) {
                 $chats->postActionEntry($event, $mod, $userMessage, $recipients);
             }
+
+            $this->issueModerationWarning($target, $reason, $userMessage);
         });
 
         if ($warning = $result?->warning()) {

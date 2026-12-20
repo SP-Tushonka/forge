@@ -103,9 +103,13 @@
 
                     {{-- Date From Filter --}}
                     <div>
+                        <flux:label
+                            for="dateFrom"
+                            class="text-xs"
+                        >Date From</flux:label>
                         <flux:date-picker
                             wire:model.live="dateFrom"
-                            label="Date From"
+                            id="dateFrom"
                             size="sm"
                             clearable
                         />
@@ -113,21 +117,31 @@
 
                     {{-- Date To Filter --}}
                     <div>
+                        <flux:label
+                            for="dateTo"
+                            class="text-xs"
+                        >Date To</flux:label>
                         <flux:date-picker
                             wire:model.live="dateTo"
-                            label="Date To"
+                            id="dateTo"
                             size="sm"
                             clearable
                         />
                     </div>
 
                     {{-- Report Linked Filter --}}
-                    <div class="flex items-end pb-1">
-                        <flux:checkbox
-                            wire:model.live="reportLinkedOnly"
-                            id="reportLinkedOnly"
-                            label="Linked to reports"
-                        />
+                    <div>
+                        <flux:label
+                            for="reportLinkedOnly"
+                            class="text-xs"
+                        >Reports</flux:label>
+                        <div class="flex h-8 items-center">
+                            <flux:checkbox
+                                wire:model.live="reportLinkedOnly"
+                                id="reportLinkedOnly"
+                                label="Linked only"
+                            />
+                        </div>
                     </div>
                 </div>
             </div>

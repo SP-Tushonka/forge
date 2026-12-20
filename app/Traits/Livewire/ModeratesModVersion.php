@@ -17,10 +17,12 @@ use Illuminate\Support\Facades\Validator;
 /** @phpstan-ignore trait.unused */
 trait ModeratesModVersion
 {
+    use IssuesModerationWarnings;
+
     /**
      * Delete the mod version. Will automatically synchronize the listing.
      */
-    public function deleteModVersion(ModVersion $version, string $reason = '', string $userMessage = '', ?int $reportId = null, bool $resolveReport = false): void
+    public function deleteModVersion(ModVersion $version, string $reason = '', string $userMessage = '', ?int $reportId = null, bool $resolveReport = false, bool $warn = false, ?int $warnUserId = null): void
     {
         $this->authorize('delete', $version);
 
@@ -38,7 +40,9 @@ trait ModeratesModVersion
             ]))->validate();
         }
 
-        $result = resolve(ReportActionService::class)->linkWhile($reportId, $resolveReport, $reason, function () use ($version, $isModerationAction, $reason, $chats, $recipients, $userMessage): void {
+        $target = $this->moderationWarnTarget($version, $warn && $isModerationAction, $warnUserId);
+
+        $result = resolve(ReportActionService::class)->linkWhile($reportId, $resolveReport, $reason, function () use ($version, $isModerationAction, $reason, $chats, $recipients, $userMessage, $target): void {
             $event = Track::eventSync(
                 TrackingEventType::VERSION_DELETE,
                 $version,
@@ -51,6 +55,8 @@ trait ModeratesModVersion
             if ($recipients->isNotEmpty()) {
                 $chats->postActionEntry($event, $version, $userMessage, $recipients);
             }
+
+            $this->issueModerationWarning($target, $reason, $userMessage);
         });
 
         if ($warning = $result?->warning()) {

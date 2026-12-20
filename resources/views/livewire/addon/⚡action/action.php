@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ModeratorChatService;
 use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
+use App\Traits\Livewire\WarnsResponsibleUser;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
@@ -24,6 +25,7 @@ new class extends Component
 {
     use LinksModerationReport;
     use ModerationActionMenu;
+    use WarnsResponsibleUser;
 
     /**
      * The addon ID.
@@ -149,8 +151,9 @@ new class extends Component
         $this->authorize('disable', $addon);
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
+        $target = $this->moderationWarnTarget($addon, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId);
 
-        $this->withModerationReport($this->moderationReason, function () use ($addon): void {
+        $this->withModerationReport($this->moderationReason, function () use ($addon, $target): void {
             $addon->disabled = true;
             $addon->save();
 
@@ -163,6 +166,8 @@ new class extends Component
             if ($isModerationAction && $this->showModerationUserMessage) {
                 resolve(ModeratorChatService::class)->postActionEntry($event, $addon, $this->moderationUserMessage);
             }
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
         });
 
         $this->addonDisabled = true;
@@ -176,6 +181,7 @@ new class extends Component
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
         $this->resetModerationReport();
+        $this->resetModerationWarning();
         $this->menuOpen = false;
     }
 
