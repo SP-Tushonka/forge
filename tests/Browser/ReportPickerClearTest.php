@@ -21,7 +21,7 @@ it('re-enables confirm and sends no report after the picker is cleared', functio
         ->waitForText('Related report (optional)')
         ->click('dialog[open] ui-select input')
         ->click('dialog[open] ui-option:has-text("Clearable Picker Mod")')
-        ->click('dialog[open] ui-checkbox')
+        ->click('dialog[open] ui-checkbox[label="Resolve report"]')
         ->assertButtonDisabled($confirm)
         ->click('dialog[open] [aria-label="Clear selected"]')
         ->type('dialog[open] textarea >> nth=0', 'No longer needed')
