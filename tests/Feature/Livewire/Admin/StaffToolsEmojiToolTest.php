@@ -708,6 +708,23 @@ describe('EmojiTool surface restrictions', function (): void {
             ->and($fire->enabled)->toBeTrue();
     });
 
+    it('restricts an emoji on message reactions without touching the other surfaces', function (): void {
+        $fire = Emoji::query()->where('shortcode', 'fire')->sole();
+
+        Livewire::actingAs($this->staff)
+            ->test('admin.staff-tools.emoji-tool')
+            ->call('toggleSurface', $fire->id, EmojiSurface::MessageReactions->value)
+            ->assertSuccessful();
+
+        $fire->refresh();
+
+        expect($fire->allow_message_reactions)->toBeFalse()
+            ->and($fire->allow_comments)->toBeTrue()
+            ->and($fire->allow_comment_reactions)->toBeTrue()
+            ->and($fire->allow_mod_reactions)->toBeTrue()
+            ->and($fire->allow_mod_description)->toBeTrue();
+    });
+
     it('switches it back on again', function (): void {
         $fire = Emoji::query()->where('shortcode', 'fire')->sole();
         $fire->update(['allow_mod_description' => false]);

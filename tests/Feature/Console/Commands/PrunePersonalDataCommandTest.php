@@ -11,7 +11,11 @@ use App\Models\AltWatchMatch;
 use App\Models\Ban;
 use App\Models\Comment;
 use App\Models\CommentVersion;
+use App\Models\Emoji;
+use App\Models\Message;
+use App\Models\Mod;
 use App\Models\ModIssueBan;
+use App\Models\Reaction;
 use App\Models\Report;
 use App\Models\ReportAction;
 use App\Models\TrackingEvent;
@@ -316,6 +320,25 @@ describe('dry run', function (): void {
             ->assertSuccessful();
 
         expect(TrackingEvent::query()->find($event->id))->not->toBeNull();
+    });
+});
+
+describe('message reactions', function (): void {
+    test('deletes reactions whose message is gone and keeps the rest', function (): void {
+        $heart = Emoji::query()->where('shortcode', 'heart')->sole();
+        $reactor = User::factory()->create();
+        [$kept, $removed] = Message::factory()->count(2)->create();
+        $onKept = $kept->reactions()->create(['user_id' => $reactor->id, 'emoji_id' => $heart->id]);
+        $onRemoved = $removed->reactions()->create(['user_id' => $reactor->id, 'emoji_id' => $heart->id]);
+        $onMod = Mod::factory()->create()->reactions()->create(['user_id' => $reactor->id, 'emoji_id' => $heart->id]);
+
+        // A deleted sender or conversation removes the message through the foreign key cascade, which no model event sees.
+        DB::table('messages')->where('id', $removed->id)->delete();
+
+        $this->artisan('data:prune-personal')->assertSuccessful();
+
+        expect(Reaction::query()->pluck('id')->all())->toEqualCanonicalizing([$onKept->id, $onMod->id])
+            ->and(Reaction::query()->find($onRemoved->id))->toBeNull();
     });
 });
 

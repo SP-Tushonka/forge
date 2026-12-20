@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Storage;
  * @property bool $allow_comment_reactions
  * @property bool $allow_mod_reactions
  * @property bool $allow_mod_description
+ * @property bool $allow_message_reactions
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read string $image_url
@@ -131,6 +132,7 @@ final class Emoji extends Model
             'allow_comment_reactions' => 'boolean',
             'allow_mod_reactions' => 'boolean',
             'allow_mod_description' => 'boolean',
+            'allow_message_reactions' => 'boolean',
         ];
     }
 }

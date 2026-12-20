@@ -26,7 +26,7 @@ final class ReactionSummaryService
      * hydrating them produces models missing the new attributes - which strict mode reports as a
      * MissingAttributeException on the next page load, for as long as the entry has left to live.
      */
-    public const string WHITELIST_CACHE_KEY = 'reactions.whitelist.v6';
+    public const string WHITELIST_CACHE_KEY = 'reactions.whitelist.v7';
 
     private const int WHITELIST_CACHE_SECONDS = 3600;
 

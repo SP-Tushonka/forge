@@ -28,6 +28,9 @@ enum EmojiSurface: string
     /** A mod's description text: :shortcode: written into it. */
     case ModDescription = 'mod_description';
 
+    /** The reaction bar beneath a private message. */
+    case MessageReactions = 'message_reactions';
+
     /**
      * Every surface, in the order the staff table shows them.
      *
@@ -35,7 +38,7 @@ enum EmojiSurface: string
      */
     public static function ordered(): array
     {
-        return [self::Comments, self::CommentReactions, self::ModReactions, self::ModDescription];
+        return [self::Comments, self::CommentReactions, self::ModReactions, self::ModDescription, self::MessageReactions];
     }
 
     /**
@@ -48,6 +51,7 @@ enum EmojiSurface: string
             self::CommentReactions => 'allow_comment_reactions',
             self::ModReactions => 'allow_mod_reactions',
             self::ModDescription => 'allow_mod_description',
+            self::MessageReactions => 'allow_message_reactions',
         };
     }
 
@@ -61,6 +65,7 @@ enum EmojiSurface: string
             self::CommentReactions => 'Comment reacts',
             self::ModReactions => 'Mod & addon reacts',
             self::ModDescription => 'Mod description',
+            self::MessageReactions => 'Message reacts',
         };
     }
 }

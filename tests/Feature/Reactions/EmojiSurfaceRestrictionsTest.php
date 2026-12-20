@@ -63,12 +63,13 @@ describe('Emoji surface filtering', function (): void {
             ->toContain('fire')->not->toContain('tada');
     });
 
-    it('keeps a restricted emoji out of every surface list when all three are off', function (): void {
+    it('keeps a restricted emoji out of every surface list when every surface is off', function (): void {
         Emoji::query()->where('shortcode', 'fire')->update([
             'allow_comments' => false,
             'allow_comment_reactions' => false,
             'allow_mod_reactions' => false,
             'allow_mod_description' => false,
+            'allow_message_reactions' => false,
         ]);
         resolve(ReactionSummaryService::class)->forgetWhitelist();
 
