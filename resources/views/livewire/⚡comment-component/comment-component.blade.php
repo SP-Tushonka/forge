@@ -204,489 +204,153 @@
 
     {{-- Remove Comment Modal --}}
     @if ($showDeleteModal)
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showDeleteModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="trash"
+            color="red"
+            :heading="__('Remove Comment')"
+            :subheading="__('This action cannot be undone')"
+            :confirm-label="__('Remove Comment')"
+            confirm-wire="deleteComment"
+            confirm-test="confirm-delete-comment"
+            cancel-test="cancel-delete-comment"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="trash"
-                            class="h-8 w-8 text-red-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Remove Comment') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('This action cannot be undone') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ $deleteModalMessage }}
-                    </flux:text>
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showDeleteModal = false"
-                        data-test="cancel-delete-comment"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="deleteComment"
-                        data-test="confirm-delete-comment"
-                        variant="primary"
-                        size="sm"
-                        icon="trash"
-                        class="bg-red-600 hover:bg-red-700"
-                    >
-                        {{ __('Remove Comment') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ $deleteModalMessage }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Hide Comment Modal --}}
     @if ($showSoftDeleteModal)
         @php($asksUserMessage = $this->showModerationUserMessage($softDeletingCommentId))
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showSoftDeleteModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="eye-slash"
+            color="amber"
+            :heading="__('Soft-delete Comment')"
+            :subheading="__('Comment will be hidden but can be restored')"
+            :confirm-label="__('Soft-delete Comment')"
+            confirm-wire="softDeleteComment"
+            reason="required"
+            :user-message="$asksUserMessage"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="eye-slash"
-                            class="h-8 w-8 text-amber-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Soft-delete Comment') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('Comment will be hidden but can be restored') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ __('This comment will be hidden from regular users but can be restored later by moderators.') }}
-                    </flux:text>
-
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                    @if ($asksUserMessage)
-                        <x-moderation.user-message-field model="moderationUserMessage" />
-                    @endif
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showSoftDeleteModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="softDeleteComment"
-                        x-bind:disabled="!$wire.moderationReason.trim() || ({{ $asksUserMessage ? 'true' : 'false' }} && !$wire
-                            .moderationUserMessage.trim())"
-                        variant="primary"
-                        size="sm"
-                        icon="eye-slash"
-                        class="bg-amber-600 text-white hover:bg-amber-700"
-                    >
-                        {{ __('Soft-delete Comment') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ __('This comment will be hidden from regular users but can be restored later by moderators.') }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Mod Owner Soft-delete Comment Modal --}}
     @if ($showModOwnerSoftDeleteModal)
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showModOwnerSoftDeleteModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="eye-slash"
+            color="amber"
+            :heading="__('Soft-delete Comment')"
+            :subheading="__('Hide comment from public view')"
+            :confirm-label="__('Soft-delete Comment')"
+            confirm-wire="modOwnerSoftDeleteComment"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="eye-slash"
-                            class="h-8 w-8 text-amber-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Soft-delete Comment') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('Hide comment from public view') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ __('Are you sure you want to soft-delete this comment? The comment will be hidden from public view but can be restored by moderators.') }}
-                    </flux:text>
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showModOwnerSoftDeleteModal = false"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="modOwnerSoftDeleteComment"
-                        variant="primary"
-                        size="sm"
-                        icon="eye-slash"
-                        class="bg-amber-600 text-white hover:bg-amber-700"
-                    >
-                        {{ __('Soft-delete Comment') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ __('Are you sure you want to soft-delete this comment? The comment will be hidden from public view but can be restored by moderators.') }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Mod Owner Restore Comment Modal --}}
     @if ($showModOwnerRestoreModal)
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showModOwnerRestoreModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="arrow-path"
+            color="green"
+            :heading="__('Restore Comment')"
+            :subheading="__('Make comment visible again')"
+            :confirm-label="__('Restore Comment')"
+            confirm-wire="modOwnerRestoreComment"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="arrow-path"
-                            class="h-8 w-8 text-green-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Restore Comment') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('Make comment visible again') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ __('Are you sure you want to restore this comment? The comment will become visible to all users again.') }}
-                    </flux:text>
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showModOwnerRestoreModal = false"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="modOwnerRestoreComment"
-                        variant="primary"
-                        size="sm"
-                        icon="arrow-path"
-                        class="bg-green-600 text-white hover:bg-green-700"
-                    >
-                        {{ __('Restore Comment') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ __('Are you sure you want to restore this comment? The comment will become visible to all users again.') }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Permanently Remove Comment Modal --}}
     @if ($showHardDeleteModal)
         @php($asksUserMessage = $this->showModerationUserMessage($hardDeletingCommentId))
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showHardDeleteModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="trash"
+            color="red"
+            :heading="__('Permanently Remove Comment')"
+            :subheading="__('This action is irreversible')"
+            :confirm-label="__('Remove Permanently')"
+            confirm-wire="hardDeleteComment"
+            reason="required"
+            :user-message="$asksUserMessage"
+            danger-note="Permanent deletion"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
+            <flux:text class="text-sm text-gray-300">
+                {{ __('You are about to permanently remove this comment. This action cannot be undone.') }}
+            </flux:text>
+
+            @if ($hardDeleteDescendantCount > 0)
+                <div class="rounded-lg border border-amber-700 bg-amber-950/30 p-4">
+                    <div class="flex items-start gap-3">
                         <flux:icon
-                            name="trash"
-                            class="h-8 w-8 text-red-600"
+                            name="exclamation-triangle"
+                            class="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600"
                         />
                         <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Permanently Remove Comment') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('This action is irreversible') }}
+                            <flux:text class="text-sm font-medium text-amber-200">
+                                {{ __('Attention!') }}
+                            </flux:text>
+                            <flux:text class="mt-1 text-sm text-amber-300">
+                                {{ __('This will also permanently delete :count replies in this comment thread. Consider using soft-delete instead if you want to preserve the replies.', ['count' => $hardDeleteDescendantCount]) }}
                             </flux:text>
                         </div>
                     </div>
                 </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        @if ($hardDeleteDescendantCount > 0)
-                            {{ __('You are about to permanently remove this comment. This action cannot be undone.') }}
-                        @else
-                            {{ __('You are about to permanently remove this comment. This action cannot be undone.') }}
-                        @endif
-                    </flux:text>
-
-                    @if ($hardDeleteDescendantCount > 0)
-                        <div class="rounded-lg border border-amber-700 bg-amber-950/30 p-4">
-                            <div class="flex items-start gap-3">
-                                <flux:icon
-                                    name="exclamation-triangle"
-                                    class="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600"
-                                />
-                                <div>
-                                    <flux:text class="text-sm font-medium text-amber-200">
-                                        {{ __('Attention!') }}
-                                    </flux:text>
-                                    <flux:text class="mt-1 text-sm text-amber-300">
-                                        {{ __('This will also permanently delete :count replies in this comment thread. Consider using soft-delete instead if you want to preserve the replies.', ['count' => $hardDeleteDescendantCount]) }}
-                                    </flux:text>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
-
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                    @if ($asksUserMessage)
-                        <x-moderation.user-message-field model="moderationUserMessage" />
-                    @endif
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-between border-t border-gray-700 pt-6">
-                    <div class="flex items-center text-xs text-red-400">
-                        <flux:icon
-                            name="shield-exclamation"
-                            class="mr-2 h-4 w-4 flex-shrink-0"
-                        />
-                        <span class="leading-tight">
-                            {{ __('Permanent deletion') }}
-                        </span>
-                    </div>
-
-                    <div class="flex gap-3">
-                        <flux:button
-                            x-on:click="$wire.showHardDeleteModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
-                            variant="outline"
-                            size="sm"
-                        >
-                            {{ __('Cancel') }}
-                        </flux:button>
-                        <flux:button
-                            wire:click="hardDeleteComment"
-                            x-bind:disabled="!$wire.moderationReason.trim() || ({{ $asksUserMessage ? 'true' : 'false' }} && !$wire
-                                .moderationUserMessage.trim())"
-                            variant="primary"
-                            size="sm"
-                            icon="trash"
-                            class="bg-red-600 text-white hover:bg-red-700"
-                        >
-                            {{ __('Remove Permanently') }}
-                        </flux:button>
-                    </div>
-                </div>
-            </div>
-        </flux:modal>
+            @endif
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Pin Comment Modal --}}
     @if ($showPinModal)
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showPinModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="bookmark"
+            color="blue"
+            :heading="__('Pin Comment')"
+            :subheading="__('Highlight important comment')"
+            :confirm-label="__('Pin Comment')"
+            confirm-wire="pinComment"
+            reason="optional"
+            confirm-test="confirm-pin-comment"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="bookmark"
-                            class="h-8 w-8 text-blue-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Pin Comment') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('Highlight important comment') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ __('Are you sure you want to pin this comment? Pinned comments appear at the top of the comment section.') }}
-                    </flux:text>
-
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showPinModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="pinComment"
-                        data-test="confirm-pin-comment"
-                        variant="primary"
-                        size="sm"
-                        icon="bookmark"
-                        class="bg-blue-600 text-white hover:bg-blue-700"
-                    >
-                        {{ __('Pin Comment') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ __('Are you sure you want to pin this comment? Pinned comments appear at the top of the comment section.') }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Unpin Comment Modal --}}
     @if ($showUnpinModal)
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showUnpinModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="bookmark-slash"
+            color="amber"
+            :heading="__('Unpin Comment')"
+            :subheading="__('Remove from pinned section')"
+            :confirm-label="__('Unpin Comment')"
+            confirm-wire="unpinComment"
+            reason="optional"
+            confirm-test="confirm-unpin-comment"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="bookmark-slash"
-                            class="h-8 w-8 text-amber-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Unpin Comment') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('Remove from pinned section') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ __('Are you sure you want to unpin this comment? It will no longer appear at the top of the comment section.') }}
-                    </flux:text>
-
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showUnpinModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="unpinComment"
-                        data-test="confirm-unpin-comment"
-                        variant="primary"
-                        size="sm"
-                        icon="bookmark-slash"
-                        class="bg-amber-600 text-white hover:bg-amber-700"
-                    >
-                        {{ __('Unpin Comment') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ __('Are you sure you want to unpin this comment? It will no longer appear at the top of the comment section.') }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Staff Already Acted Modal --}}
@@ -746,268 +410,76 @@
     {{-- Mark as Spam Modal --}}
     @if ($showMarkAsSpamModal)
         @php($asksUserMessage = $this->showModerationUserMessage($spamActionCommentId))
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showMarkAsSpamModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="shield-exclamation"
+            color="red"
+            :heading="__('Mark as Spam')"
+            :subheading="__('Flag content as spam')"
+            :confirm-label="__('Mark as Spam')"
+            confirm-wire="markCommentAsSpam"
+            reason="required"
+            :user-message="$asksUserMessage"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="shield-exclamation"
-                            class="h-8 w-8 text-red-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Mark as Spam') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('Flag content as spam') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ __('This comment will be marked as spam and hidden from regular users.') }}
-                    </flux:text>
-
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                    @if ($asksUserMessage)
-                        <x-moderation.user-message-field model="moderationUserMessage" />
-                    @endif
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showMarkAsSpamModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="markCommentAsSpam"
-                        x-bind:disabled="!$wire.moderationReason.trim() || ({{ $asksUserMessage ? 'true' : 'false' }} && !$wire
-                            .moderationUserMessage.trim())"
-                        variant="primary"
-                        size="sm"
-                        icon="shield-exclamation"
-                        class="bg-red-600 text-white hover:bg-red-700"
-                    >
-                        {{ __('Mark as Spam') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ __('This comment will be marked as spam and hidden from regular users.') }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Mark as Clean Modal --}}
     @if ($showMarkAsCleanModal)
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showMarkAsCleanModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="shield-check"
+            color="green"
+            :heading="__('Mark as Clean')"
+            :subheading="__('Confirm content is not spam')"
+            :confirm-label="__('Mark as Clean')"
+            confirm-wire="markCommentAsHam"
+            reason="optional"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="shield-check"
-                            class="h-8 w-8 text-green-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Mark as Clean') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('Confirm content is not spam') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ __('Are you sure you want to mark this comment as clean? This will remove any spam flags and make it visible to all users.') }}
-                    </flux:text>
-
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showMarkAsCleanModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="markCommentAsHam"
-                        variant="primary"
-                        size="sm"
-                        icon="shield-check"
-                        class="bg-green-600 text-white hover:bg-green-700"
-                    >
-                        {{ __('Mark as Clean') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ __('Are you sure you want to mark this comment as clean? This will remove any spam flags and make it visible to all users.') }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Check for Spam Modal --}}
     @if ($showCheckForSpamModal)
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showCheckForSpamModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="magnifying-glass"
+            color="blue"
+            :heading="__('Check for Spam')"
+            :subheading="__('Analyze comment for spam content')"
+            :confirm-label="__('Check for Spam')"
+            confirm-wire="checkCommentForSpam"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="magnifying-glass"
-                            class="h-8 w-8 text-blue-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Check for Spam') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('Analyze comment for spam content') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ __('This will send the comment to the spam detection service for analysis. The system will automatically flag it if spam is detected.') }}
-                    </flux:text>
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showCheckForSpamModal = false"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="checkCommentForSpam"
-                        variant="primary"
-                        size="sm"
-                        icon="magnifying-glass"
-                        class="bg-blue-600 text-white hover:bg-blue-700"
-                    >
-                        {{ __('Check for Spam') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ __('This will send the comment to the spam detection service for analysis. The system will automatically flag it if spam is detected.') }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Restore Comment Modal --}}
     @if ($showRestoreModal)
         @php($asksUserMessage = $this->showModerationUserMessage($restoringCommentId))
-        <flux:modal
+        <x-moderation.confirm-modal
             wire:model.self="showRestoreModal"
-            class="md:w-[500px] lg:w-[600px]"
+            icon="arrow-path"
+            color="green"
+            :heading="__('Restore Comment')"
+            :subheading="__('Make comment visible again')"
+            :confirm-label="__('Restore Comment')"
+            confirm-wire="restoreComment"
+            reason="required"
+            :user-message="$asksUserMessage"
         >
-            <div class="space-y-0">
-                {{-- Header Section --}}
-                <div class="mb-6 border-b border-gray-700 pb-6">
-                    <div class="flex items-center gap-3">
-                        <flux:icon
-                            name="arrow-path"
-                            class="h-8 w-8 text-green-600"
-                        />
-                        <div>
-                            <flux:heading
-                                size="xl"
-                                class="text-gray-100"
-                            >
-                                {{ __('Restore Comment') }}
-                            </flux:heading>
-                            <flux:text class="mt-1 text-sm text-gray-400">
-                                {{ __('Make comment visible again') }}
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                {{-- Content Section --}}
-                <div class="space-y-4">
-                    <flux:text class="text-sm text-gray-300">
-                        {{ __('Are you sure you want to restore this comment? It will become visible to users again.') }}
-                    </flux:text>
-
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                    @if ($asksUserMessage)
-                        <x-moderation.user-message-field model="moderationUserMessage" />
-                    @endif
-                </div>
-
-                {{-- Footer Actions --}}
-                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                    <flux:button
-                        x-on:click="$wire.showRestoreModal = false; $wire.moderationReason = ''; $wire.moderationUserMessage = ''"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        wire:click="restoreComment"
-                        x-bind:disabled="!$wire.moderationReason.trim() || ({{ $asksUserMessage ? 'true' : 'false' }} && !$wire
-                            .moderationUserMessage.trim())"
-                        variant="primary"
-                        size="sm"
-                        icon="arrow-path"
-                        class="bg-green-600 text-white hover:bg-green-700"
-                    >
-                        {{ __('Restore Comment') }}
-                    </flux:button>
-                </div>
-            </div>
-        </flux:modal>
+            <flux:text class="text-sm text-gray-300">
+                {{ __('Are you sure you want to restore this comment? It will become visible to users again.') }}
+            </flux:text>
+        </x-moderation.confirm-modal>
     @endif
 
     {{-- Version History Modal --}}
