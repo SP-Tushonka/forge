@@ -13,7 +13,7 @@ env:
 
 jobs:
   # Builds the front-end assets a single time and shares them with every downstream test job. Both the feature
-  # shards and the browser job need the Vite manifest, so building once and downloading the artifact avoids
+  # matrix and the browser job need the Vite manifest, so building once and downloading the artifact avoids
   # rebuilding the same bundle on every runner.
   build-assets:
     runs-on: ubuntu-latest
@@ -60,35 +60,78 @@ jobs:
           path: public/vendor/twemoji
           retention-days: 1
 
-  # The lightweight feature/unit shards. These never touch a browser, so they skip Playwright, Chromium, Reverb,
-  # and Node entirely: they only need PHP, Composer, a database, and the prebuilt asset manifest. Every shard runs
-  # twice, once against PostgreSQL (production) and once against SQLite (local development).
+  # The feature and unit suites, run once for every PHP version and database in the matrix, all in parallel.
+  # These never touch a browser, so they skip Playwright, Chromium, Reverb, and Node entirely: they only need PHP,
+  # Composer, a database, and the prebuilt asset manifest. MySQL 8.4 is the production database.
   feature:
     runs-on: ubuntu-latest
 
-    name: Feature (${{ matrix.driver }}, Shard ${{ matrix.shard }}/4)
+    name: Feature (PHP ${{ matrix.php }}, ${{ matrix.database.name }})
 
     needs: build-assets
+
+    # PHP 8.6 jobs report their result without failing the run.
+    continue-on-error: ${{ matrix.php == '8.6' }}
 
     strategy:
       fail-fast: false
       matrix:
-        driver: [ pgsql, sqlite ]
-        shard: [ 1, 2, 3, 4 ]
+        php: [ '8.5', '8.6' ]
+        database:
+          - name: MySQL 8.4
+            connection: mysql
+            mysql-image: mysql:8.4
+            postgres-image: ''
+            port: 3306
+            username: root
+            database: testing
+          - name: MySQL 9
+            connection: mysql
+            mysql-image: mysql:9
+            postgres-image: ''
+            port: 3306
+            username: root
+            database: testing
+          - name: PostgreSQL 19
+            connection: pgsql
+            mysql-image: ''
+            postgres-image: postgres:19
+            port: 5432
+            username: postgres
+            database: testing
+          - name: SQLite
+            connection: sqlite
+            mysql-image: ''
+            postgres-image: ''
+            port: ''
+            username: ''
+            database: database/testing.sqlite
 
     env:
-      DB_CONNECTION: ${{ matrix.driver }}
+      DB_CONNECTION: ${{ matrix.database.connection }}
       DB_HOST: 127.0.0.1
-      DB_PORT: 5432
-      DB_DATABASE: ${{ matrix.driver == 'sqlite' && 'database/testing.sqlite' || 'testing' }}
-      DB_USERNAME: postgres
+      DB_PORT: ${{ matrix.database.port }}
+      DB_DATABASE: ${{ matrix.database.database }}
+      DB_USERNAME: ${{ matrix.database.username }}
       DB_PASSWORD: password
 
-    # GitHub Actions cannot attach a service to only part of a matrix, so the SQLite shards start this container
-    # and then ignore it.
+    # A service whose image is an empty string does not start, so each job runs only the database it tests.
     services:
+      mysql:
+        image: ${{ matrix.database.mysql-image }}
+        ports:
+          - 3306:3306
+        env:
+          MYSQL_DATABASE: testing
+          MYSQL_ROOT_PASSWORD: password
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
       postgres:
-        image: postgres:18
+        image: ${{ matrix.database.postgres-image }}
         ports:
           - 5432:5432
         env:
@@ -104,10 +147,13 @@ jobs:
       - name: Setup PHP
         uses: ./.github/action/php
         with:
-          php-version: 8.5
+          php-version: ${{ matrix.php }}
 
+      # ezyang/htmlpurifier 4.19.1 caps PHP below 8.6, so that job ignores the upper bound of PHP constraints.
       - name: Install Composer Dependencies
-        run: composer install -q --no-interaction --no-progress --prefer-dist --optimize-autoloader
+        run: >-
+          composer install -q --no-interaction --no-progress --prefer-dist --optimize-autoloader
+          ${{ matrix.php == '8.6' && '--ignore-platform-req=php+' || '' }}
 
       - name: Download Build Artifact
         uses: actions/download-artifact@v8
@@ -129,8 +175,10 @@ jobs:
           php artisan route:cache
 
       - name: Create SQLite Database File
-        if: matrix.driver == 'sqlite'
-        run: touch database/testing.sqlite
+        if: matrix.database.connection == 'sqlite'
+        run: |
+          touch database/testing.sqlite
+          php -r 'echo "SQLite ", SQLite3::version()["versionString"], PHP_EOL;'
 
       - name: Run Database Migrations
         run: php artisan migrate
@@ -139,7 +187,7 @@ jobs:
         run: php artisan storage:link
 
       - name: Run Tests
-        run: ./vendor/bin/pest --ci --no-tia --parallel --testsuite=Feature,Unit --shard=${{ matrix.shard }}/4
+        run: ./vendor/bin/pest --ci --no-tia --parallel --testsuite=Feature,Unit
 
       - name: Display Laravel Log
         if: failure()
@@ -147,7 +195,7 @@ jobs:
 
   # The heavyweight browser job. This is the only place that pays the Playwright/Chromium install cost and runs
   # Reverb, because only the browser suite drives a real browser against the served application. It runs against
-  # PostgreSQL alone; the feature matrix is what covers the driver differences.
+  # MySQL 8.4 alone, the production database; the feature matrix is what covers the driver differences.
   browser:
     runs-on: ubuntu-latest
 
@@ -156,23 +204,26 @@ jobs:
     needs: build-assets
 
     env:
-      DB_CONNECTION: pgsql
+      DB_CONNECTION: mysql
       DB_HOST: 127.0.0.1
-      DB_PORT: 5432
+      DB_PORT: 3306
       DB_DATABASE: testing
-      DB_USERNAME: postgres
+      DB_USERNAME: root
       DB_PASSWORD: password
 
     services:
-      postgres:
-        image: postgres:18
+      mysql:
+        image: mysql:8.4
         ports:
-          - 5432:5432
+          - 3306:3306
         env:
-          POSTGRES_DB: testing
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: password
-        options: --health-cmd=pg_isready --health-interval=10s --health-timeout=5s --health-retries=3
+          MYSQL_DATABASE: testing
+          MYSQL_ROOT_PASSWORD: password
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
 
     steps:
       - name: Checkout
