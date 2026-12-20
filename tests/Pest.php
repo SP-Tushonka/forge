@@ -10,9 +10,11 @@ use App\Models\Mod;
 use App\Models\ModDiscordThread;
 use App\Models\ModVersion;
 use App\Models\OAuthConnection;
+use App\Models\Report;
 use App\Models\SptVersion;
 use App\Models\User;
 use App\Services\DeviceService;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -160,4 +162,16 @@ function collaboratorRoles(Mod|Addon $subject, CollaboratorPermission $permissio
 function rolesAllowed(array $roles, string $ability, mixed $arguments): array
 {
     return array_map(fn (User $user): bool => Gate::forUser($user)->allows($ability, $arguments), $roles);
+}
+
+/**
+ * @param  array<string, mixed>  $attributes
+ */
+function pendingReportOn(Model $reportable, array $attributes = []): Report
+{
+    return Report::factory()->create([
+        'reportable_type' => $reportable::class,
+        'reportable_id' => $reportable->id,
+        ...$attributes,
+    ]);
 }

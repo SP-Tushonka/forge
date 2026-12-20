@@ -295,6 +295,10 @@
                 rows="3"
             />
 
+            @if ($this->selectedRequest)
+                <x-moderation.report-picker :target="$this->selectedRequest->mod" />
+            @endif
+
             <div class="flex justify-end gap-2">
                 <flux:button
                     variant="ghost"

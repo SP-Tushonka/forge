@@ -42,19 +42,26 @@
                     @if ($this->modPublished)
                         @cachedCan('unpublish', $this->mod)
                         <flux:modal.trigger name="mod-action-unpublish-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="eye-slash">Unpublish Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="eye-slash"
+                            >Unpublish Mod</flux:menu.item>
                         </flux:modal.trigger>
                         @endcachedCan
                     @else
                         @cachedCan('publish', $this->mod)
                         <flux:modal.trigger name="mod-action-publish-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="eye">Publish Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="eye"
+                            >Publish Mod</flux:menu.item>
                         </flux:modal.trigger>
                     @endif
             @endif
             @cachedCan('delete', $this->mod)
             <flux:modal.trigger name="mod-action-delete-{{ $this->modId }}">
                 <flux:menu.item
+                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
                     icon:trailing="trash"
                     variant="danger"
                 >Delete Mod</flux:menu.item>
@@ -93,32 +100,45 @@
                     @if ($this->modFeatured)
                         @cachedCan('unfeature', $this->mod)
                         <flux:modal.trigger name="mod-action-unfeature-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="arrow-trending-down">Remove Featured</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="arrow-trending-down"
+                            >Remove Featured</flux:menu.item>
                         </flux:modal.trigger>
                         @endcachedCan
                     @else
                         @cachedCan('feature', $this->mod)
                         <flux:modal.trigger name="mod-action-feature-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="sparkles">Feature Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="sparkles"
+                            >Feature Mod</flux:menu.item>
                         </flux:modal.trigger>
                         @endcachedCan
                     @endif
                     @if ($this->modDisabled)
                         @cachedCan('enable', $this->mod)
                         <flux:modal.trigger name="mod-action-enable-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="eye">Enable Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="eye"
+                            >Enable Mod</flux:menu.item>
                         </flux:modal.trigger>
                         @endcachedCan
                     @else
                         @cachedCan('disable', $this->mod)
                         <flux:modal.trigger name="mod-action-disable-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="eye-slash">Disable Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="eye-slash"
+                            >Disable Mod</flux:menu.item>
                         </flux:modal.trigger>
                     @endif
             @endif
             @cachedCan('delete', $this->mod)
                 <flux:modal.trigger name="mod-action-delete-{{ $this->modId }}">
                     <flux:menu.item
+                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
                         icon:trailing="trash"
                         variant="danger"
                     >Delete Mod</flux:menu.item>
@@ -135,6 +155,8 @@
     {{-- Modals --}}
     {{-- In the homepage featured section, the parent must handle the action so the listing can be updated --}}
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-unfeature-{{ $this->modId }}"
         icon="arrow-trending-down"
         color="amber"
@@ -142,7 +164,9 @@
         :subheading="__('Remove from featured section')"
         :confirm-label="__('Remove Featured')"
         :confirm="$homepageFeatured
-            ? '$wire.$parent.unfeatureMod(' . $this->modId . ', $wire.moderationReason)'
+            ? '$wire.$parent.unfeatureMod(' .
+                $this->modId .
+                ', $wire.moderationReason, $wire.moderationReportId, $wire.moderationResolveReport); $wire.moderationReportId = null; $wire.moderationResolveReport = false'
             : '$wire.unfeature()'"
         :reason="$this->showModerationReason ? 'optional' : null"
     >
@@ -156,6 +180,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-feature-{{ $this->modId }}"
         icon="sparkles"
         color="blue"
@@ -175,6 +201,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-disable-{{ $this->modId }}"
         icon="eye-slash"
         color="amber"
@@ -194,6 +222,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-enable-{{ $this->modId }}"
         icon="eye"
         color="green"
@@ -213,6 +243,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-delete-{{ $this->modId }}"
         icon="trash"
         color="red"
@@ -223,7 +255,7 @@
             $this->modId .
             ', \'' .
             $routeName .
-            '\', $wire.moderationReason, $wire.moderationUserMessage)'"
+            '\', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport); $wire.moderationReportId = null; $wire.moderationResolveReport = false'"
         :reason="$this->showModerationReason ? 'required' : null"
         :user-message="$this->showModerationUserMessage"
         danger-note="This action cannot be undone"
@@ -253,6 +285,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-publish-{{ $this->modId }}"
         icon="eye"
         color="green"
@@ -311,6 +345,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-unpublish-{{ $this->modId }}"
         icon="eye-slash"
         color="amber"

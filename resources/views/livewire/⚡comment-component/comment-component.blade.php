@@ -226,6 +226,8 @@
         @php($asksUserMessage = $this->showModerationUserMessage($softDeletingCommentId))
         <x-moderation.confirm-modal
             wire:model.self="showSoftDeleteModal"
+            link-report
+            :report-target="$this->moderatedComment"
             icon="eye-slash"
             color="amber"
             :heading="__('Soft-delete Comment')"
@@ -280,6 +282,8 @@
         @php($asksUserMessage = $this->showModerationUserMessage($hardDeletingCommentId))
         <x-moderation.confirm-modal
             wire:model.self="showHardDeleteModal"
+            link-report
+            :report-target="$this->moderatedComment"
             icon="trash"
             color="red"
             :heading="__('Permanently Remove Comment')"
@@ -319,6 +323,8 @@
     @if ($showPinModal)
         <x-moderation.confirm-modal
             wire:model.self="showPinModal"
+            :link-report="auth()->user()?->isModOrAdmin()"
+            :report-target="$this->moderatedComment"
             icon="bookmark"
             color="blue"
             :heading="__('Pin Comment')"
@@ -338,6 +344,8 @@
     @if ($showUnpinModal)
         <x-moderation.confirm-modal
             wire:model.self="showUnpinModal"
+            :link-report="auth()->user()?->isModOrAdmin()"
+            :report-target="$this->moderatedComment"
             icon="bookmark-slash"
             color="amber"
             :heading="__('Unpin Comment')"
@@ -412,6 +420,8 @@
         @php($asksUserMessage = $this->showModerationUserMessage($spamActionCommentId))
         <x-moderation.confirm-modal
             wire:model.self="showMarkAsSpamModal"
+            link-report
+            :report-target="$this->moderatedComment"
             icon="shield-exclamation"
             color="red"
             :heading="__('Mark as Spam')"
@@ -431,6 +441,8 @@
     @if ($showMarkAsCleanModal)
         <x-moderation.confirm-modal
             wire:model.self="showMarkAsCleanModal"
+            link-report
+            :report-target="$this->moderatedComment"
             icon="shield-check"
             color="green"
             :heading="__('Mark as Clean')"
@@ -467,6 +479,8 @@
         @php($asksUserMessage = $this->showModerationUserMessage($restoringCommentId))
         <x-moderation.confirm-modal
             wire:model.self="showRestoreModal"
+            link-report
+            :report-target="$this->moderatedComment"
             icon="arrow-path"
             color="green"
             :heading="__('Restore Comment')"

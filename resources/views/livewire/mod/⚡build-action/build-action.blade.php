@@ -22,19 +22,26 @@
                 @if ($this->buildDisabled)
                     @if ($this->permissions['enable'] ?? false)
                         <flux:modal.trigger name="mod-build-action-enable-{{ $this->buildId }}">
-                            <flux:menu.item icon="eye">Enable Build</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon="eye"
+                            >Enable Build</flux:menu.item>
                         </flux:modal.trigger>
                     @endif
                 @else
                     @if ($this->permissions['disable'] ?? false)
                         <flux:modal.trigger name="mod-build-action-disable-{{ $this->buildId }}">
-                            <flux:menu.item icon="eye-slash">Disable Build</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon="eye-slash"
+                            >Disable Build</flux:menu.item>
                         </flux:modal.trigger>
                     @endif
                 @endif
                 @if ($this->permissions['delete'] ?? false)
                     <flux:modal.trigger name="mod-build-action-remove-{{ $this->buildId }}">
                         <flux:menu.item
+                            x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
                             icon="trash"
                             variant="danger"
                         >Remove Build</flux:menu.item>
@@ -47,6 +54,8 @@
     </flux:dropdown>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->build"
         name="mod-build-action-enable-{{ $this->buildId }}"
         class="text-left"
         icon="eye"
@@ -65,6 +74,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->build"
         name="mod-build-action-disable-{{ $this->buildId }}"
         class="text-left"
         icon="eye-slash"
@@ -87,6 +98,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->build"
         name="mod-build-action-remove-{{ $this->buildId }}"
         class="text-left"
         icon="trash"

@@ -9,6 +9,7 @@ use App\Facades\Track;
 use App\Models\Ban;
 use App\Models\User;
 use App\Models\UserRole;
+use App\Traits\Livewire\LinksModerationReport;
 use Carbon\CarbonInterface;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -25,6 +26,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class extends Component
 {
+    use LinksModerationReport;
     use WithPagination;
 
     /**
@@ -172,6 +174,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         $this->banReason = '';
         $this->banDuration = '';
         $this->banExpiry = null;
+        $this->resetModerationReport();
         $this->showBanModal = true;
     }
 
@@ -182,6 +185,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
     {
         $this->selectedUserId = $userId;
         $this->unbanReason = '';
+        $this->resetModerationReport();
         $this->showUnbanModal = true;
     }
 
@@ -193,6 +197,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         // Also called to refresh the open flyout after a toggle; only a fresh open starts with an empty reason.
         if (! $this->showIpModal) {
             $this->ipBanReason = '';
+            $this->resetModerationReport();
         }
 
         $this->selectedUserId = $userId;
@@ -241,7 +246,11 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         }
 
         try {
-            resolve(BanUser::class)->execute($staff, $user, $this->banDuration, $this->banReason ?: null);
+            $this->withModerationReport(
+                $this->banReason,
+                fn () => resolve(BanUser::class)->execute($staff, $user, $this->banDuration, $this->banReason ?: null),
+                'banReason',
+            );
         } catch (AuthorizationException) {
             Flux::toast(heading: 'Error', text: 'Cannot ban this user.', variant: 'danger');
             $this->closeBanModal();
@@ -268,7 +277,11 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         }
 
         try {
-            resolve(UnbanUser::class)->execute($staff, $user, $this->unbanReason);
+            $this->withModerationReport(
+                $this->unbanReason,
+                fn () => resolve(UnbanUser::class)->execute($staff, $user, $this->unbanReason),
+                'unbanReason',
+            );
         } catch (AuthorizationException) {
             Flux::toast(heading: 'Error', text: 'Cannot unban this user.', variant: 'danger');
             $this->closeUnbanModal();
@@ -302,13 +315,14 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
             })
             ->first();
 
-        if ($existingBan) {
-            // Unban IP
-            $existingBan->delete();
-            Track::eventSync(TrackingEventType::IP_UNBAN, additionalData: ['ip' => $ip, 'user_id' => $this->selectedUserId], isModerationAction: true, reason: $this->ipBanReason);
-            Flux::toast(heading: 'IP Unbanned', text: sprintf('IP address %s has been unbanned.', $ip), variant: 'success');
-        } else {
-            // Ban IP with 1 month expiry
+        $result = $this->withModerationReport($this->ipBanReason, function () use ($existingBan, $ip): void {
+            if ($existingBan) {
+                $existingBan->delete();
+                Track::eventSync(TrackingEventType::IP_UNBAN, additionalData: ['ip' => $ip, 'user_id' => $this->selectedUserId], isModerationAction: true, reason: $this->ipBanReason);
+
+                return;
+            }
+
             Ban::query()->create([
                 'bannable_type' => null,
                 'bannable_id' => null,
@@ -319,6 +333,15 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
                 'expired_at' => now()->addMonth(),
             ]);
             Track::eventSync(TrackingEventType::IP_BAN, additionalData: ['ip' => $ip, 'user_id' => $this->selectedUserId], isModerationAction: true, reason: $this->ipBanReason);
+        }, 'ipBanReason');
+
+        if ($this->moderationResolveReport && ($result?->linked ?? 0) > 0) {
+            $this->moderationResolveReport = false;
+        }
+
+        if ($existingBan) {
+            Flux::toast(heading: 'IP Unbanned', text: sprintf('IP address %s has been unbanned.', $ip), variant: 'success');
+        } else {
             Flux::toast(heading: 'IP Banned', text: sprintf('IP address %s has been banned for 1 month.', $ip), variant: 'success');
         }
 
@@ -338,6 +361,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         $this->banReason = '';
         $this->banDuration = '';
         $this->banExpiry = null;
+        $this->resetModerationReport();
     }
 
     /**
@@ -348,6 +372,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         $this->showUnbanModal = false;
         $this->selectedUserId = null;
         $this->unbanReason = '';
+        $this->resetModerationReport();
     }
 
     /**
@@ -359,6 +384,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         $this->selectedUserId = null;
         $this->userIpAddresses = [];
         $this->ipBanReason = '';
+        $this->resetModerationReport();
     }
 
     /**

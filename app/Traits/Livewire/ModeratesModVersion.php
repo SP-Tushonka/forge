@@ -8,6 +8,7 @@ use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\ModVersion;
 use App\Services\ModeratorChatService;
+use App\Services\ReportActionService;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,7 @@ trait ModeratesModVersion
     /**
      * Delete the mod version. Will automatically synchronize the listing.
      */
-    public function deleteModVersion(ModVersion $version, string $reason = '', string $userMessage = ''): void
+    public function deleteModVersion(ModVersion $version, string $reason = '', string $userMessage = '', ?int $reportId = null, bool $resolveReport = false): void
     {
         $this->authorize('delete', $version);
 
@@ -37,17 +38,23 @@ trait ModeratesModVersion
             ]))->validate();
         }
 
-        $event = Track::eventSync(
-            TrackingEventType::VERSION_DELETE,
-            $version,
-            isModerationAction: $isModerationAction,
-            reason: $isModerationAction ? ($reason ?: null) : null
-        );
+        $result = resolve(ReportActionService::class)->linkWhile($reportId, $resolveReport, $reason, function () use ($version, $isModerationAction, $reason, $chats, $recipients, $userMessage): void {
+            $event = Track::eventSync(
+                TrackingEventType::VERSION_DELETE,
+                $version,
+                isModerationAction: $isModerationAction,
+                reason: $isModerationAction ? ($reason ?: null) : null
+            );
 
-        $version->delete();
+            $version->delete();
 
-        if ($recipients->isNotEmpty()) {
-            $chats->postActionEntry($event, $version, $userMessage, $recipients);
+            if ($recipients->isNotEmpty()) {
+                $chats->postActionEntry($event, $version, $userMessage, $recipients);
+            }
+        });
+
+        if ($warning = $result?->warning()) {
+            Flux::toast(text: $warning, variant: 'warning');
         }
 
         Flux::toast(heading: 'Version Deleted', text: 'The mod version has been successfully deleted.', variant: 'success');

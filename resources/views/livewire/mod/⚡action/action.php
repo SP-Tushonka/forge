@@ -8,6 +8,7 @@ use App\Facades\Track;
 use App\Models\Mod;
 use App\Services\License\CustomLicenseVerificationService;
 use App\Services\ModeratorChatService;
+use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -21,6 +22,7 @@ use Livewire\Component;
  */
 new class extends Component
 {
+    use LinksModerationReport;
     use ModerationActionMenu;
 
     /**
@@ -143,10 +145,12 @@ new class extends Component
 
         $this->authorize('feature', $mod);
 
-        $mod->featured = true;
-        $mod->save();
+        $this->withModerationReport($this->moderationReason, function () use ($mod): void {
+            $mod->featured = true;
+            $mod->save();
 
-        Track::eventSync(TrackingEventType::MOD_FEATURE, $mod, isModerationAction: true, reason: $this->moderationReason ?: null);
+            Track::eventSync(TrackingEventType::MOD_FEATURE, $mod, isModerationAction: true, reason: $this->moderationReason ?: null);
+        });
 
         $this->modFeatured = true;
         $this->clearPermissionCache(sprintf('mod.%d.permissions.%s', $this->modId, (string) Auth::id()));
@@ -157,6 +161,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -169,10 +174,12 @@ new class extends Component
 
         $this->authorize('unfeature', $mod);
 
-        $mod->featured = false;
-        $mod->save();
+        $this->withModerationReport($this->moderationReason, function () use ($mod): void {
+            $mod->featured = false;
+            $mod->save();
 
-        Track::eventSync(TrackingEventType::MOD_UNFEATURE, $mod, isModerationAction: true, reason: $this->moderationReason ?: null);
+            Track::eventSync(TrackingEventType::MOD_UNFEATURE, $mod, isModerationAction: true, reason: $this->moderationReason ?: null);
+        });
 
         $this->modFeatured = false;
         $this->clearPermissionCache(sprintf('mod.%d.permissions.%s', $this->modId, (string) Auth::id()));
@@ -184,6 +191,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -198,18 +206,20 @@ new class extends Component
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
 
-        $mod->disabled = true;
-        $mod->save();
+        $this->withModerationReport($this->moderationReason, function () use ($mod): void {
+            $mod->disabled = true;
+            $mod->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $mod->staffModeration($user, null);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $mod->staffModeration($user, null);
 
-        $event = Track::eventSync(TrackingEventType::MOD_DISABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            $event = Track::eventSync(TrackingEventType::MOD_DISABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($isModerationAction && $this->showModerationUserMessage) {
-            resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $this->moderationUserMessage);
-        }
+            if ($isModerationAction && $this->showModerationUserMessage) {
+                resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $this->moderationUserMessage);
+            }
+        });
 
         $this->modDisabled = true;
         $this->clearPermissionCache(sprintf('mod.%d.permissions.%s', $this->modId, (string) Auth::id()));
@@ -221,6 +231,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -235,18 +246,20 @@ new class extends Component
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
 
-        $mod->disabled = false;
-        $mod->save();
+        $this->withModerationReport($this->moderationReason, function () use ($mod): void {
+            $mod->disabled = false;
+            $mod->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $mod->staffModeration($user, null);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $mod->staffModeration($user, null);
 
-        $event = Track::eventSync(TrackingEventType::MOD_ENABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            $event = Track::eventSync(TrackingEventType::MOD_ENABLE, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($isModerationAction && $this->showModerationUserMessage) {
-            resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $this->moderationUserMessage);
-        }
+            if ($isModerationAction && $this->showModerationUserMessage) {
+                resolve(ModeratorChatService::class)->postActionEntry($event, $mod, $this->moderationUserMessage);
+            }
+        });
 
         $this->modDisabled = false;
         $this->clearPermissionCache(sprintf('mod.%d.permissions.%s', $this->modId, (string) Auth::id()));
@@ -258,6 +271,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -280,17 +294,20 @@ new class extends Component
 
             $this->moderationReason = '';
             $this->moderationUserMessage = '';
+            $this->resetModerationReport();
 
             return;
         }
 
-        $mod->published_at = $publishedDate;
-        $mod->save();
+        $this->withModerationReport($this->moderationReason, function () use ($mod, $user, $publishedDate): void {
+            $mod->published_at = $publishedDate;
+            $mod->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $isModerationAction = $mod->staffModeration($user, CollaboratorPermission::EditDetails);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $isModerationAction = $mod->staffModeration($user, CollaboratorPermission::EditDetails);
 
-        Track::eventSync(TrackingEventType::MOD_PUBLISH, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            Track::eventSync(TrackingEventType::MOD_PUBLISH, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        });
 
         $this->modPublished = true;
         $this->clearPermissionCache(sprintf('mod.%d.permissions.%s', $this->modId, (string) Auth::id()));
@@ -302,6 +319,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -314,14 +332,16 @@ new class extends Component
 
         $this->authorize('unpublish', $mod);
 
-        $mod->published_at = null;
-        $mod->save();
+        $this->withModerationReport($this->moderationReason, function () use ($mod): void {
+            $mod->published_at = null;
+            $mod->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $mod->staffModeration($user, CollaboratorPermission::EditDetails);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $mod->staffModeration($user, CollaboratorPermission::EditDetails);
 
-        Track::eventSync(TrackingEventType::MOD_UNPUBLISH, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            Track::eventSync(TrackingEventType::MOD_UNPUBLISH, $mod, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        });
 
         $this->modPublished = false;
         $this->clearPermissionCache(sprintf('mod.%d.permissions.%s', $this->modId, (string) Auth::id()));
@@ -333,6 +353,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 };

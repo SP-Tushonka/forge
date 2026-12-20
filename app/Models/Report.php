@@ -119,6 +119,33 @@ final class Report extends Model
     }
 
     /**
+     * One-line summary used by the report picker on moderation modals.
+     */
+    public function pickerLabel(): string
+    {
+        $reportable = $this->reportable;
+
+        $target = match (true) {
+            $reportable instanceof Mod => sprintf('Mod "%s"', $reportable->name),
+            $reportable instanceof Addon => sprintf('Addon "%s"', $reportable->name),
+            $reportable instanceof Comment => 'Comment by '.($reportable->user?->name ?? 'a deleted user'),
+            $reportable instanceof User => 'User '.$reportable->name,
+            $reportable instanceof ModIssue => sprintf('Issue "%s"', $reportable->title),
+            $reportable instanceof ModList => sprintf('Mod list "%s"', $reportable->title),
+            default => 'Deleted content',
+        };
+
+        return sprintf(
+            '#%d %s: %s. Reported by %s, %s',
+            $this->id,
+            $target,
+            $this->reason->label(),
+            $this->reporter->name,
+            $this->created_at?->diffForHumans(),
+        );
+    }
+
+    /**
      * @return array<string, string>
      */
     #[Override]

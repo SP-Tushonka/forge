@@ -9,6 +9,7 @@ use App\Models\ModDiscordThread;
 use App\Models\OAuthConnection;
 use App\Models\User;
 use App\Support\Discord\Snowflake;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -21,6 +22,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends Component
 {
+    use LinksModerationReport;
     use WithPagination;
 
     public ?int $selectedId = null;
@@ -111,6 +113,12 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
             ->all();
     }
 
+    #[Computed]
+    public function selectedRequest(): ?ModDiscordThread
+    {
+        return $this->selectedId === null ? null : ModDiscordThread::query()->with('mod')->find($this->selectedId);
+    }
+
     public function approve(int $id, ReviewModDiscordThread $review): void
     {
         $request = ModDiscordThread::query()->findOrFail($id);
@@ -135,6 +143,7 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
         $this->decision = $decision;
         $this->reason = '';
         $this->showDecisionModal = true;
+        $this->resetModerationReport();
         $this->resetErrorBag();
     }
 
@@ -144,6 +153,7 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
         $this->selectedId = null;
         $this->decision = '';
         $this->reason = '';
+        $this->resetModerationReport();
     }
 
     public function deny(ReviewModDiscordThread $review): void
@@ -169,7 +179,11 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
         $this->authorize('review', $request);
         $this->resetErrorBag();
 
-        $review->execute($this->viewer(), $request, $decision, $this->reason);
+        $this->withModerationReport(
+            $this->reason,
+            fn () => $review->execute($this->viewer(), $request, $decision, $this->reason),
+            'reason',
+        );
 
         $this->cancel();
         $this->refreshLists();

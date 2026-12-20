@@ -74,6 +74,8 @@
                     />
 
                     <x-moderation.user-message-field model="userMessage" />
+
+                    <x-moderation.report-picker :target="$this->user" />
                 </div>
 
                 <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
@@ -86,7 +88,8 @@
                     </flux:button>
                     <flux:button
                         wire:click="warn"
-                        x-bind:disabled="!$wire.reason.trim() || !$wire.userMessage.trim()"
+                        x-bind:disabled="!$wire.reason.trim() || !$wire.userMessage.trim() || ($wire.moderationReportId && $wire
+                            .moderationResolveReport && !$wire.reason.trim())"
                         variant="{{ $outcome->addsBan() ? 'danger' : 'primary' }}"
                         size="sm"
                         icon="exclamation-triangle"

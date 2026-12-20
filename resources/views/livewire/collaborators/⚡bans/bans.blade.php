@@ -60,6 +60,7 @@
                                     <flux:modal.trigger name="lift-comment-ban-{{ $ban->id }}">
                                         <flux:button
                                             size="sm"
+                                            x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
                                             data-test="comment-unban-open-{{ $ban->id }}"
                                         >{{ __('Unban') }}</flux:button>
                                     </flux:modal.trigger>
@@ -82,6 +83,8 @@
                                                     :description="__('Recorded in the moderation log.')"
                                                     rows="3"
                                                 />
+
+                                                <x-moderation.report-picker :target="$this->subject" />
                                             @endif
 
                                             <div class="flex justify-end gap-2">
@@ -91,6 +94,8 @@
                                                 <flux:button
                                                     variant="primary"
                                                     wire:click="liftCommentBan({{ $ban->id }})"
+                                                    x-bind:disabled="$wire.moderationReportId && $wire.moderationResolveReport && !$wire
+                                                        .liftReason.trim()"
                                                     data-test="comment-unban-{{ $ban->id }}"
                                                 >{{ __('Unban') }}</flux:button>
                                             </div>

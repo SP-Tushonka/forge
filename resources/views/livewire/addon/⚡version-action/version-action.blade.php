@@ -31,19 +31,26 @@
                         @if ($this->versionPublished)
                             @if ($this->permissions['unpublish'] ?? false)
                                 <flux:modal.trigger name="addon-version-action-unpublish-{{ $this->versionId }}">
-                                    <flux:menu.item icon="eye-slash">Unpublish Version</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon="eye-slash"
+                                    >Unpublish Version</flux:menu.item>
                                 </flux:modal.trigger>
                             @endif
                         @else
                             @if ($this->permissions['publish'] ?? false)
                                 <flux:modal.trigger name="addon-version-action-publish-{{ $this->versionId }}">
-                                    <flux:menu.item icon="eye">Publish Version</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon="eye"
+                                    >Publish Version</flux:menu.item>
                                 </flux:modal.trigger>
                             @endif
                         @endif
                         @if ($this->permissions['delete'] ?? false)
                             <flux:modal.trigger name="addon-version-action-delete-{{ $this->versionId }}">
                                 <flux:menu.item
+                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
                                     icon="trash"
                                     variant="danger"
                                 >Delete Version</flux:menu.item>
@@ -69,19 +76,26 @@
                         @if ($this->versionDisabled)
                             @if ($this->permissions['enable'] ?? false)
                                 <flux:modal.trigger name="addon-version-action-enable-{{ $this->versionId }}">
-                                    <flux:menu.item icon="eye">Enable Version</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon="eye"
+                                    >Enable Version</flux:menu.item>
                                 </flux:modal.trigger>
                             @endif
                         @else
                             @if ($this->permissions['disable'] ?? false)
                                 <flux:modal.trigger name="addon-version-action-disable-{{ $this->versionId }}">
-                                    <flux:menu.item icon="eye-slash">Disable Version</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon="eye-slash"
+                                    >Disable Version</flux:menu.item>
                                 </flux:modal.trigger>
                             @endif
                         @endif
                         @if ($this->permissions['delete'] ?? false)
                             <flux:modal.trigger name="addon-version-action-delete-{{ $this->versionId }}">
                                 <flux:menu.item
+                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
                                     icon="trash"
                                     variant="danger"
                                 >Delete Version</flux:menu.item>
@@ -97,6 +111,8 @@
 
     {{-- Modals --}}
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->version"
         name="addon-version-action-enable-{{ $this->versionId }}"
         icon="eye"
         color="green"
@@ -117,6 +133,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->version"
         name="addon-version-action-disable-{{ $this->versionId }}"
         icon="eye-slash"
         color="amber"
@@ -137,6 +155,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->version"
         name="addon-version-action-delete-{{ $this->versionId }}"
         icon="trash"
         color="red"
@@ -145,7 +165,7 @@
         :confirm-label="__('Delete')"
         :confirm="'$wire.$parent.deleteAddonVersion(' .
             $this->versionId .
-            ', $wire.moderationReason, $wire.moderationUserMessage)'"
+            ', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport); $wire.moderationReportId = null; $wire.moderationResolveReport = false'"
         :reason="$this->showModerationReason ? 'required' : null"
         :user-message="$this->showModerationUserMessage"
         danger-note="This action cannot be undone"
@@ -175,6 +195,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->version"
         name="addon-version-action-publish-{{ $this->versionId }}"
         icon="eye"
         color="green"
@@ -233,6 +255,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->version"
         name="addon-version-action-unpublish-{{ $this->versionId }}"
         icon="eye-slash"
         color="amber"
