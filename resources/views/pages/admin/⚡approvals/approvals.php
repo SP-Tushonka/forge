@@ -113,7 +113,7 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
     #[Computed]
     public function selectedRequest(): ?ModDiscordThread
     {
-        return $this->selectedId === null ? null : ModDiscordThread::query()->with('mod')->find($this->selectedId);
+        return $this->selectedId === null ? null : ModDiscordThread::with('mod')->find($this->selectedId);
     }
 
     public function approve(int $id, ReviewModDiscordThread $review): void

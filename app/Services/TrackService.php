@@ -210,7 +210,7 @@ final readonly class TrackService
 
         if ($isModerationAction) {
             // Resolved per call: this service is a worker-lifetime singleton, a scoped holder injected into it would leak across requests.
-            $link = app(ModerationReportLink::class);
+            $link = resolve(ModerationReportLink::class);
 
             if ($link->report instanceof Report) {
                 ReportAction::query()->firstOrCreate(

@@ -193,7 +193,7 @@ new #[Layout('layouts::base')] #[Title('Moderation Actions - The Forge')] class 
 
         $this->validate(['moderationReportId' => 'required']);
 
-        $report = Report::query()->with('reportable')->find($this->moderationReportId);
+        $report = Report::with('reportable')->find($this->moderationReportId);
 
         if (! $report instanceof Report) {
             throw ValidationException::withMessages(['moderationReportId' => 'The selected report no longer exists.']);
@@ -224,9 +224,7 @@ new #[Layout('layouts::base')] #[Title('Moderation Actions - The Forge')] class 
         if ($this->movingFromReportId !== null) {
             $noLongerLinked = ValidationException::withMessages(['moderationReportId' => sprintf('This action is no longer linked to Report #%d.', $this->movingFromReportId)]);
 
-            if (! $from instanceof Report) {
-                throw $noLongerLinked;
-            }
+            throw_unless($from instanceof Report, $noLongerLinked);
 
             try {
                 $service->moveAction($trackingEvent, $from, $report);

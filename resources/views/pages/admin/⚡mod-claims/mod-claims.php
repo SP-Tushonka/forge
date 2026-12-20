@@ -59,7 +59,7 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
     #[Computed]
     public function pendingClaim(): ?ModClaim
     {
-        return $this->pendingClaimId === null ? null : ModClaim::query()->with('mod')->find($this->pendingClaimId);
+        return $this->pendingClaimId === null ? null : ModClaim::with('mod')->find($this->pendingClaimId);
     }
 
     public function confirm(int $claimId, string $decision): void

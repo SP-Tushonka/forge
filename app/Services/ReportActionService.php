@@ -144,7 +144,7 @@ final readonly class ReportActionService
         }
 
         // Eager-load so content the action deletes survives into closeReport.
-        $report = Report::query()->with('reportable')->find($reportId);
+        $report = Report::with('reportable')->find($reportId);
 
         if (! $report instanceof Report) {
             throw ValidationException::withMessages(['moderationReportId' => 'The selected report no longer exists.']);
@@ -156,7 +156,7 @@ final readonly class ReportActionService
             throw ValidationException::withMessages(['reason' => 'A reason is required to resolve the report.']);
         }
 
-        $link = app(ModerationReportLink::class);
+        $link = resolve(ModerationReportLink::class);
         $link->report = $report;
         $link->linked = 0;
 
@@ -171,7 +171,7 @@ final readonly class ReportActionService
         $closedMeanwhile = false;
 
         if ($resolve && $linked > 0) {
-            $closedMeanwhile = $this->closeReport($report, ReportStatus::RESOLVED, $closingNote) === null;
+            $closedMeanwhile = ! $this->closeReport($report, ReportStatus::RESOLVED, $closingNote) instanceof ReportNote;
         }
 
         return new ReportLinkResult($linked, $closedMeanwhile);
