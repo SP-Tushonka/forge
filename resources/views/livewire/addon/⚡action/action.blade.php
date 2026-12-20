@@ -36,19 +36,26 @@
                         @if ($this->addonPublished)
                             @cachedCan('unpublish', $this->addon)
                                 <flux:modal.trigger name="addon-action-unpublish-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="eye-slash">Unpublish Addon</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon:trailing="eye-slash"
+                                    >Unpublish Addon</flux:menu.item>
                                 </flux:modal.trigger>
                             @endcachedCan
                         @else
                             @cachedCan('publish', $this->addon)
                                 <flux:modal.trigger name="addon-action-publish-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="eye">Publish Addon</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon:trailing="eye"
+                                    >Publish Addon</flux:menu.item>
                                 </flux:modal.trigger>
                             @endcachedCan
                         @endif
                         @cachedCan('delete', $this->addon)
                             <flux:modal.trigger name="addon-action-delete-{{ $this->addonId }}">
                                 <flux:menu.item
+                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
                                     icon:trailing="trash"
                                     variant="danger"
                                 >Delete Addon</flux:menu.item>
@@ -62,11 +69,17 @@
                         <flux:menu.group heading="Parent Mod Actions">
                             @if ($this->addonDetached)
                                 <flux:modal.trigger name="addon-action-attach-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="link">Attach Addon</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon:trailing="link"
+                                    >Attach Addon</flux:menu.item>
                                 </flux:modal.trigger>
                             @else
                                 <flux:modal.trigger name="addon-action-detach-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="link-slash">Detach Addon</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon:trailing="link-slash"
+                                    >Detach Addon</flux:menu.item>
                                 </flux:modal.trigger>
                             @endif
                         </flux:menu.group>
@@ -97,32 +110,45 @@
                         @if ($this->addonDisabled)
                             @cachedCan('enable', $this->addon)
                                 <flux:modal.trigger name="addon-action-enable-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="eye">Enable Addon</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon:trailing="eye"
+                                    >Enable Addon</flux:menu.item>
                                 </flux:modal.trigger>
                             @endcachedCan
                         @else
                             @cachedCan('disable', $this->addon)
                                 <flux:modal.trigger name="addon-action-disable-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="eye-slash">Disable Addon</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon:trailing="eye-slash"
+                                    >Disable Addon</flux:menu.item>
                                 </flux:modal.trigger>
                             @endcachedCan
                         @endif
                         @if ($this->addonDetached)
                             @cachedCan('attach', $this->addon)
                                 <flux:modal.trigger name="addon-action-attach-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="link">Attach Addon</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon:trailing="link"
+                                    >Attach Addon</flux:menu.item>
                                 </flux:modal.trigger>
                             @endcachedCan
                         @else
                             @cachedCan('detach', $this->addon)
                                 <flux:modal.trigger name="addon-action-detach-{{ $this->addonId }}">
-                                    <flux:menu.item icon:trailing="link-slash">Detach Addon</flux:menu.item>
+                                    <flux:menu.item
+                                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                        icon:trailing="link-slash"
+                                    >Detach Addon</flux:menu.item>
                                 </flux:modal.trigger>
                             @endcachedCan
                         @endif
                         @cachedCan('delete', $this->addon)
                             <flux:modal.trigger name="addon-action-delete-{{ $this->addonId }}">
                                 <flux:menu.item
+                                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
                                     icon:trailing="trash"
                                     variant="danger"
                                 >Delete Addon</flux:menu.item>
@@ -138,6 +164,8 @@
 
     {{-- Modals --}}
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->addon"
         name="addon-action-disable-{{ $this->addonId }}"
         icon="eye-slash"
         color="amber"
@@ -157,6 +185,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->addon"
         name="addon-action-enable-{{ $this->addonId }}"
         icon="eye"
         color="green"
@@ -176,6 +206,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->addon"
         name="addon-action-delete-{{ $this->addonId }}"
         icon="trash"
         color="red"
@@ -186,7 +218,7 @@
             $this->addonId .
             ', \'' .
             $routeName .
-            '\', $wire.moderationReason, $wire.moderationUserMessage)'"
+            '\', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport); $wire.moderationReportId = null; $wire.moderationResolveReport = false'"
         :reason="$this->showModerationReason ? 'required' : null"
         :user-message="$this->showModerationUserMessage"
         danger-note="This action cannot be undone"
@@ -216,6 +248,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->addon"
         name="addon-action-publish-{{ $this->addonId }}"
         icon="eye"
         color="green"
@@ -274,6 +308,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->addon"
         name="addon-action-unpublish-{{ $this->addonId }}"
         icon="eye-slash"
         color="amber"
@@ -292,6 +328,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showAttachModerationReason && $this->menuOpen"
+        :report-target="$this->addon"
         name="addon-action-attach-{{ $this->addonId }}"
         icon="link"
         color="green"
@@ -311,6 +349,8 @@
     </x-moderation.confirm-modal>
 
     <x-moderation.confirm-modal
+        :link-report="$this->showAttachModerationReason && $this->menuOpen"
+        :report-target="$this->addon"
         name="addon-action-detach-{{ $this->addonId }}"
         icon="link-slash"
         color="amber"

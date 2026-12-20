@@ -19,6 +19,7 @@ use App\Notifications\ReportSubmittedNotification;
 use App\Notifications\UserBannedNotification;
 use App\Services\ModeratorChatService;
 use App\Services\ReportActionService;
+use App\Support\DataTransferObjects\ReportLinkResult;
 use Carbon\CarbonInterface;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -263,12 +264,16 @@ new #[Layout('layouts::base')] class extends Component
         $trackingEvent = TrackingEvent::query()->findOrFail($this->selectedTrackingEventId);
 
         $service = resolve(ReportActionService::class);
-        $service->linkExistingAction($report, $trackingEvent);
+        $linked = $service->linkExistingAction($report, $trackingEvent);
 
         $this->showLinkActionModal = false;
         $this->reset(['activeReportId', 'selectedTrackingEventId', 'actionNote']);
 
-        Flux::toast(text: 'Action linked to report.');
+        if ($linked->wasRecentlyCreated) {
+            Flux::toast(text: 'Action linked to report.');
+        } else {
+            Flux::toast(text: sprintf(ReportLinkResult::ALREADY_LINKED, $report->id), variant: 'warning');
+        }
         $this->dispatch('$refresh');
     }
 

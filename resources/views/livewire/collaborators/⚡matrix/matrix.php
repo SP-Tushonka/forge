@@ -16,6 +16,7 @@ use App\Models\Mod;
 use App\Models\Scopes\PublishedScope;
 use App\Models\User;
 use App\Support\DataTransferObjects\StaffModeration;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -28,6 +29,8 @@ use Livewire\Component;
 
 new class extends Component
 {
+    use LinksModerationReport;
+
     /** 'mod' or 'addon'. */
     #[Locked]
     public string $subjectType;
@@ -634,7 +637,7 @@ new class extends Component
     private function attempt(Closure $action, string $success): bool
     {
         try {
-            $action();
+            $this->withModerationReport($this->moderationReason, $action);
         } catch (CollaboratorActionException|AuthorizationException $exception) {
             $this->forgetTeam();
 
@@ -650,6 +653,7 @@ new class extends Component
 
         $this->forgetTeam();
         $this->reset('moderationReason', 'moderationUserMessage');
+        $this->resetModerationReport();
 
         Flux::toast(text: $success, variant: 'success');
 

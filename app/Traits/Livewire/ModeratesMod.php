@@ -8,6 +8,7 @@ use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\Mod;
 use App\Services\ModeratorChatService;
+use App\Services\ReportActionService;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,7 @@ trait ModeratesMod
     /**
      * Delete the mod. Will automatically synchronize the listing.
      */
-    public function deleteMod(Mod $mod, string $route = '', string $reason = '', string $userMessage = ''): void
+    public function deleteMod(Mod $mod, string $route = '', string $reason = '', string $userMessage = '', ?int $reportId = null, bool $resolveReport = false): void
     {
         $this->authorize('delete', $mod);
 
@@ -38,17 +39,23 @@ trait ModeratesMod
             ]))->validate();
         }
 
-        $event = Track::eventSync(
-            TrackingEventType::MOD_DELETE,
-            $mod,
-            isModerationAction: $isModerationAction,
-            reason: $isModerationAction ? ($reason ?: null) : null
-        );
+        $result = resolve(ReportActionService::class)->linkWhile($reportId, $resolveReport, $reason, function () use ($mod, $isModerationAction, $reason, $chats, $recipients, $userMessage): void {
+            $event = Track::eventSync(
+                TrackingEventType::MOD_DELETE,
+                $mod,
+                isModerationAction: $isModerationAction,
+                reason: $isModerationAction ? ($reason ?: null) : null
+            );
 
-        $mod->delete();
+            $mod->delete();
 
-        if ($recipients->isNotEmpty()) {
-            $chats->postActionEntry($event, $mod, $userMessage, $recipients);
+            if ($recipients->isNotEmpty()) {
+                $chats->postActionEntry($event, $mod, $userMessage, $recipients);
+            }
+        });
+
+        if ($warning = $result?->warning()) {
+            Flux::toast(text: $warning, variant: 'warning');
         }
 
         Flux::toast(heading: 'Mod Deleted', text: 'The mod has been successfully deleted.', variant: 'success');
@@ -63,19 +70,25 @@ trait ModeratesMod
      * Remove the featured flag from the mod. Will automatically synchronize the listing. This should only be used in
      * the context of the homepage featured section; otherwise, use the moderation->unfeature method.
      */
-    public function unfeatureMod(Mod $mod, string $reason = ''): void
+    public function unfeatureMod(Mod $mod, string $reason = '', ?int $reportId = null, bool $resolveReport = false): void
     {
         $this->authorize('unfeature', $mod);
 
-        $mod->featured = false;
-        $mod->save();
+        $result = resolve(ReportActionService::class)->linkWhile($reportId, $resolveReport, $reason, function () use ($mod, $reason): void {
+            $mod->featured = false;
+            $mod->save();
 
-        Track::eventSync(
-            TrackingEventType::MOD_UNFEATURE,
-            $mod,
-            isModerationAction: true,
-            reason: $reason ?: null
-        );
+            Track::eventSync(
+                TrackingEventType::MOD_UNFEATURE,
+                $mod,
+                isModerationAction: true,
+                reason: $reason ?: null
+            );
+        });
+
+        if ($warning = $result?->warning()) {
+            Flux::toast(text: $warning, variant: 'warning');
+        }
 
         Flux::toast(heading: 'Mod Unfeatured', text: 'The mod has been successfully unfeatured.', variant: 'success');
     }

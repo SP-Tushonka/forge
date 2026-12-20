@@ -214,6 +214,8 @@
                 rows="2"
             />
 
+            <x-moderation.report-picker :target="$this->target" />
+
             <div>
                 <flux:button
                     variant="primary"
@@ -283,6 +285,8 @@
             @if ($mod->owner_id !== null)
                 <x-moderation.user-message-field model="ownershipUserMessage" />
             @endif
+
+            <x-moderation.report-picker :target="$this->target" />
 
             <flux:error name="newOwnerId" />
             <flux:error name="action" />

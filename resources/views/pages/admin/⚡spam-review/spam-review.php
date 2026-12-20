@@ -10,6 +10,7 @@ use App\Models\Addon;
 use App\Models\Comment;
 use App\Models\Mod;
 use App\Models\User;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -24,6 +25,7 @@ use Livewire\WithPagination;
 new #[Layout('layouts::base')] class extends Component
 {
     use AuthorizesRequests;
+    use LinksModerationReport;
     use WithPagination;
 
     /** Filter by commentable type. */
@@ -89,6 +91,12 @@ new #[Layout('layouts::base')] class extends Component
         return in_array($this->selectedAction, ['soft_delete', 'hard_delete'], true);
     }
 
+    #[Computed]
+    public function activeComment(): ?Comment
+    {
+        return $this->activeCommentId === 0 ? null : Comment::query()->find($this->activeCommentId);
+    }
+
     /**
      * Reset pagination when the filter changes.
      */
@@ -120,6 +128,7 @@ new #[Layout('layouts::base')] class extends Component
         $this->activeCommentId = $commentId;
         $this->selectedAction = $action;
         $this->actionNote = '';
+        $this->resetModerationReport();
         $this->showActionModal = true;
     }
 
@@ -134,16 +143,17 @@ new #[Layout('layouts::base')] class extends Component
 
         $reason = $this->actionNote !== '' ? $this->actionNote : null;
 
-        match ($this->selectedAction) {
+        $this->withModerationReport($this->actionNote, fn () => match ($this->selectedAction) {
             'confirm_spam' => $this->executeConfirmSpam($comment, $reason),
             'mark_as_ham' => $this->executeMarkAsHam($comment, $reason),
             'soft_delete' => $this->executeSoftDelete($comment, $reason),
             'hard_delete' => $this->executeHardDelete($comment, $reason),
             default => throw new InvalidArgumentException('Unknown spam review action: '.$this->selectedAction),
-        };
+        }, 'actionNote');
 
         $this->showActionModal = false;
         $this->reset(['activeCommentId', 'actionNote', 'selectedAction']);
+        $this->resetModerationReport();
     }
 
     /**

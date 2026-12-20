@@ -168,6 +168,10 @@
 
             <x-moderation.user-message-field model="claimUserMessage" />
 
+            @if ($this->pendingClaim)
+                <x-moderation.report-picker :target="$this->pendingClaim->mod" />
+            @endif
+
             <div class="flex justify-end gap-2">
                 <flux:button
                     variant="ghost"

@@ -12,6 +12,8 @@
     'dangerNote' => null,
     'confirmTest' => null,
     'cancelTest' => null,
+    'linkReport' => false,
+    'reportTarget' => null,
 ])
 
 @php
@@ -27,6 +29,9 @@
     $flag = $attributes->wire('model')->value();
 
     $reset = "\$wire.moderationReason = ''; \$wire.moderationUserMessage = ''; ";
+    if ($linkReport) {
+        $reset .= "\$wire.moderationReportId = null; \$wire.moderationResolveReport = false; ";
+    }
     $cancelClick = $name ? $reset . "\$flux.modal('{$name}').close()" : "\$wire.{$flag} = false; " . rtrim($reset);
 
     $confirmClick = $confirm !== null ? ($name ? "\$flux.modal('{$name}').close(); " : '') . $confirm : null;
@@ -35,6 +40,9 @@
         $reason === 'required' ? '!$wire.moderationReason.trim()' : null,
         $userMessage ? '!$wire.moderationUserMessage.trim()' : null,
     ]);
+    if ($linkReport) {
+        $guards[] = '$wire.moderationReportId && $wire.moderationResolveReport && !$wire.moderationReason.trim()';
+    }
     $disabled = $guards ? implode(' || ', array_map(fn($guard) => "({$guard})", $guards)) : null;
 
     $cancelAttributes = new \Illuminate\View\ComponentAttributeBag(
@@ -89,6 +97,9 @@
             @endif
             @if ($userMessage)
                 <x-moderation.user-message-field model="moderationUserMessage" />
+            @endif
+            @if ($linkReport)
+                <x-moderation.report-picker :target="$reportTarget" />
             @endif
         </div>
 

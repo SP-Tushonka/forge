@@ -4,27 +4,16 @@ declare(strict_types=1);
 
 use App\Actions\Staff\BanUser;
 use App\Actions\Staff\UnbanUser;
-use App\Enums\ReportStatus;
-use App\Enums\TrackingEventType;
-use App\Facades\Track;
-use App\Models\Addon;
-use App\Models\Comment;
-use App\Models\Mod;
-use App\Models\Report;
 use App\Models\User;
-use App\Notifications\UserBannedNotification;
-use App\Services\ReportActionService;
-use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 new class extends Component
 {
+    use LinksModerationReport;
+
     /** The user being viewed/acted upon */
     public User $user;
 
@@ -42,54 +31,12 @@ new class extends Component
     /** Controls visibility of the unban modal */
     public bool $showUnbanModal = false;
 
-    /** The selected report to link to the ban action */
-    public int $selectedReportId = 0;
-
     /**
      * Initialize the component with the target user.
      */
     public function mount(User $user): void
     {
         $this->user = $user;
-    }
-
-    /**
-     * Get pending reports related to this user.
-     *
-     * This includes reports where the user is directly reported, or reports
-     * for content (mods, addons, comments) owned/authored by this user.
-     *
-     * @return Collection<int, Report>
-     */
-    #[Computed]
-    public function availableReports(): Collection
-    {
-        $userId = $this->user->id;
-
-        return Report::query()
-            ->where('status', ReportStatus::PENDING)
-            ->where(function (Builder $query) use ($userId): void {
-                // Direct user reports
-                $query
-                    ->where(function (Builder $q) use ($userId): void {
-                        $q->where('reportable_type', User::class)->where('reportable_id', $userId);
-                    })
-                    // Reports for mods owned by this user
-                    ->orWhereHasMorph('reportable', [Mod::class], function (Builder $modQuery) use ($userId): void {
-                        $modQuery->where('owner_id', $userId);
-                    })
-                    // Reports for addons owned by this user
-                    ->orWhereHasMorph('reportable', [Addon::class], function (Builder $addonQuery) use ($userId): void {
-                        $addonQuery->where('owner_id', $userId);
-                    })
-                    // Reports for comments authored by this user
-                    ->orWhereHasMorph('reportable', [Comment::class], function (Builder $commentQuery) use ($userId): void {
-                        $commentQuery->where('user_id', $userId);
-                    });
-            })
-            ->with(['reporter', 'reportable'])
-            ->latest()
-            ->get();
     }
 
     /**
@@ -103,52 +50,20 @@ new class extends Component
 
         $this->validate();
 
-        $attributes = [
-            'created_by_type' => User::class,
-            'created_by_id' => auth()->id(),
-            'comment' => $this->reason ?: null,
-        ];
-
-        // Set expiration based on duration
-        if ($this->duration !== 'permanent') {
-            $attributes['expired_at'] = $this->getExpirationDate();
-        }
-
-        // If a report is selected, use the ReportActionService to link the action
-        if ($this->selectedReportId !== 0) {
-            $report = Report::query()->find($this->selectedReportId);
-            if ($report !== null) {
-                $service = resolve(ReportActionService::class);
-                $service->takeAction(
-                    report: $report,
-                    eventType: TrackingEventType::USER_BAN,
-                    trackable: $this->user,
-                    actionCallback: function () use ($attributes): void {
-                        $ban = $this->user->ban($attributes);
-                        $this->user->notify(new UserBannedNotification($ban));
-                        Track::event(TrackingEventType::USER_BANNED, $this->user);
-                    },
-                    resolveReport: true,
-                    reason: $this->reason ?: null,
-                );
-
-                Flux::toast(heading: 'User Banned', text: 'User has been banned and linked to report.', variant: 'success');
-                $this->showBanModal = false;
-                $this->reset(['duration', 'reason', 'selectedReportId']);
-
-                return;
-            }
-        }
-
         /** @var User $staff */
         $staff = auth()->user();
 
-        resolve(BanUser::class)->execute($staff, $this->user, $this->duration, $this->reason ?: null);
+        $this->withModerationReport(
+            $this->reason,
+            fn () => resolve(BanUser::class)->execute($staff, $this->user, $this->duration, $this->reason ?: null),
+            'reason',
+        );
 
         Flux::toast(heading: 'User Banned', text: 'The user has been successfully banned.', variant: 'success');
 
         $this->showBanModal = false;
-        $this->reset(['duration', 'reason', 'selectedReportId']);
+        $this->reset(['duration', 'reason']);
+        $this->resetModerationReport();
     }
 
     /**
@@ -164,12 +79,17 @@ new class extends Component
         /** @var User $staff */
         $staff = auth()->user();
 
-        resolve(UnbanUser::class)->execute($staff, $this->user, $this->reason);
+        $this->withModerationReport(
+            $this->reason,
+            fn () => resolve(UnbanUser::class)->execute($staff, $this->user, $this->reason),
+            'reason',
+        );
 
         Flux::toast(heading: 'User Unbanned', text: 'The user has been successfully unbanned.', variant: 'success');
 
         $this->showUnbanModal = false;
         $this->reset('reason');
+        $this->resetModerationReport();
     }
 
     /**
@@ -186,21 +106,5 @@ new class extends Component
             '30_days' => '30 Days',
             'permanent' => 'Permanent',
         ];
-    }
-
-    /**
-     * Calculate the expiration date based on the selected duration.
-     *
-     * @return CarbonImmutable The calculated expiration date
-     */
-    protected function getExpirationDate(): CarbonInterface
-    {
-        return match ($this->duration) {
-            '1_hour' => now()->addHour(),
-            '24_hours' => now()->addDay(),
-            '7_days' => now()->addWeek(),
-            '30_days' => now()->addMonth(),
-            default => now()->addHour(),
-        };
     }
 };

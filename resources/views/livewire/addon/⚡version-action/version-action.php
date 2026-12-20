@@ -7,6 +7,7 @@ use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\AddonVersion;
 use App\Services\ModeratorChatService;
+use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
 use App\Traits\Livewire\SubmitsVerification;
 use Flux\Flux;
@@ -23,6 +24,7 @@ use Livewire\Component;
  */
 new class extends Component
 {
+    use LinksModerationReport;
     use ModerationActionMenu;
     use SubmitsVerification;
 
@@ -172,18 +174,20 @@ new class extends Component
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
 
-        $version->disabled = true;
-        $version->save();
+        $this->withModerationReport($this->moderationReason, function () use ($version): void {
+            $version->disabled = true;
+            $version->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $version->addon->staffModeration($user, null);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $version->addon->staffModeration($user, null);
 
-        $event = Track::eventSync(TrackingEventType::ADDON_VERSION_DISABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            $event = Track::eventSync(TrackingEventType::ADDON_VERSION_DISABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($isModerationAction && $this->showModerationUserMessage) {
-            resolve(ModeratorChatService::class)->postActionEntry($event, $version, $this->moderationUserMessage);
-        }
+            if ($isModerationAction && $this->showModerationUserMessage) {
+                resolve(ModeratorChatService::class)->postActionEntry($event, $version, $this->moderationUserMessage);
+            }
+        });
 
         $this->versionDisabled = true;
         $this->clearPermissionCache(sprintf('addon_version.%d.permissions.%s', $this->versionId, (string) Auth::id()));
@@ -194,6 +198,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -208,18 +213,20 @@ new class extends Component
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
 
-        $version->disabled = false;
-        $version->save();
+        $this->withModerationReport($this->moderationReason, function () use ($version): void {
+            $version->disabled = false;
+            $version->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $version->addon->staffModeration($user, null);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $version->addon->staffModeration($user, null);
 
-        $event = Track::eventSync(TrackingEventType::ADDON_VERSION_ENABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            $event = Track::eventSync(TrackingEventType::ADDON_VERSION_ENABLE, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($isModerationAction && $this->showModerationUserMessage) {
-            resolve(ModeratorChatService::class)->postActionEntry($event, $version, $this->moderationUserMessage);
-        }
+            if ($isModerationAction && $this->showModerationUserMessage) {
+                resolve(ModeratorChatService::class)->postActionEntry($event, $version, $this->moderationUserMessage);
+            }
+        });
 
         $this->versionDisabled = false;
         $this->clearPermissionCache(sprintf('addon_version.%d.permissions.%s', $this->versionId, (string) Auth::id()));
@@ -230,6 +237,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -244,14 +252,16 @@ new class extends Component
 
         $this->authorize('publish', $version);
 
-        $version->published_at = $publishedDate;
-        $version->save();
+        $this->withModerationReport($this->moderationReason, function () use ($version, $publishedDate): void {
+            $version->published_at = $publishedDate;
+            $version->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $version->addon->staffModeration($user, CollaboratorPermission::ManageVersions);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $version->addon->staffModeration($user, CollaboratorPermission::ManageVersions);
 
-        Track::eventSync(TrackingEventType::ADDON_VERSION_PUBLISH, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            Track::eventSync(TrackingEventType::ADDON_VERSION_PUBLISH, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        });
 
         $this->versionPublished = true;
         $this->clearPermissionCache(sprintf('addon_version.%d.permissions.%s', $this->versionId, (string) Auth::id()));
@@ -262,6 +272,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -274,14 +285,16 @@ new class extends Component
 
         $this->authorize('unpublish', $version);
 
-        $version->published_at = null;
-        $version->save();
+        $this->withModerationReport($this->moderationReason, function () use ($version): void {
+            $version->published_at = null;
+            $version->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $version->addon->staffModeration($user, CollaboratorPermission::ManageVersions);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $version->addon->staffModeration($user, CollaboratorPermission::ManageVersions);
 
-        Track::eventSync(TrackingEventType::ADDON_VERSION_UNPUBLISH, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            Track::eventSync(TrackingEventType::ADDON_VERSION_UNPUBLISH, $version, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        });
 
         $this->versionPublished = false;
         $this->clearPermissionCache(sprintf('addon_version.%d.permissions.%s', $this->versionId, (string) Auth::id()));
@@ -292,6 +305,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 };

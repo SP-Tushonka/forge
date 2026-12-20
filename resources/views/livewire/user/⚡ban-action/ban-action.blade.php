@@ -1,14 +1,14 @@
 <div>
     @if ($user->isBanned())
         <flux:menu.item
-            x-on:click="$wire.showUnbanModal = true"
+            x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; $wire.showUnbanModal = true"
             icon="shield-check"
         >
             {{ __('Unban User') }}
         </flux:menu.item>
     @else
         <flux:menu.item
-            x-on:click="$wire.showBanModal = true"
+            x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; $wire.showBanModal = true"
             icon="shield-exclamation"
             variant="danger"
         >
@@ -91,26 +91,7 @@
                         </p>
                     </div>
 
-                    @if ($this->availableReports->isNotEmpty())
-                        <div>
-                            <flux:select
-                                variant="listbox"
-                                wire:model="selectedReportId"
-                                label="{{ __('Link to Report (optional)') }}"
-                            >
-                                <flux:select.option value="0">{{ __('No report') }}</flux:select.option>
-                                @foreach ($this->availableReports as $report)
-                                    <flux:select.option value="{{ $report->id }}">
-                                        #{{ $report->id }} - {{ $report->reason->label() }} -
-                                        {{ $report->reporter->name }} - {{ $report->created_at->diffForHumans() }}
-                                    </flux:select.option>
-                                @endforeach
-                            </flux:select>
-                            <p class="mt-1 text-xs text-gray-400">
-                                {{ __('Selecting a report will automatically resolve it after banning.') }}
-                            </p>
-                        </div>
-                    @endif
+                    <x-moderation.report-picker :target="$this->user" />
                 </div>
 
                 {{-- Footer Actions --}}
@@ -135,6 +116,7 @@
                         </flux:button>
                         <flux:button
                             wire:click="ban"
+                            x-bind:disabled="$wire.moderationReportId && $wire.moderationResolveReport && !$wire.reason.trim()"
                             variant="danger"
                             size="sm"
                             icon="shield-exclamation"
@@ -188,6 +170,8 @@
                         placeholder="{{ __('Why is this ban being lifted?') }}"
                         rows="3"
                     />
+
+                    <x-moderation.report-picker :target="$this->user" />
                 </div>
 
                 {{-- Footer Actions --}}
@@ -201,6 +185,7 @@
                     </flux:button>
                     <flux:button
                         wire:click="unban"
+                        x-bind:disabled="$wire.moderationReportId && $wire.moderationResolveReport && !$wire.reason.trim()"
                         variant="primary"
                         size="sm"
                         icon="shield-check"

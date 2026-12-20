@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\Staff\IssueWarning;
 use App\Models\User;
+use App\Traits\Livewire\LinksModerationReport;
 use App\Support\DataTransferObjects\WarningOutcome;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
@@ -11,6 +12,8 @@ use Livewire\Component;
 
 new class extends Component
 {
+    use LinksModerationReport;
+
     public User $user;
 
     public string $reason = '';
@@ -26,6 +29,7 @@ new class extends Component
 
     public function openWarnModal(): void
     {
+        $this->resetModerationReport();
         $this->showWarnModal = true;
     }
 
@@ -47,9 +51,14 @@ new class extends Component
         /** @var User $staff */
         $staff = auth()->user();
 
-        resolve(IssueWarning::class)->execute($staff, $this->user, $this->reason, $this->userMessage);
+        $this->withModerationReport(
+            $this->reason,
+            fn () => resolve(IssueWarning::class)->execute($staff, $this->user, $this->reason, $this->userMessage),
+            'reason',
+        );
 
         Flux::toast(heading: 'User Warned', text: 'The warning has been issued.', variant: 'success');
+        $this->resetModerationReport();
 
         $this->redirect(route('user.show', ['userId' => $this->user->id, 'slug' => $this->user->slug]), navigate: true);
     }

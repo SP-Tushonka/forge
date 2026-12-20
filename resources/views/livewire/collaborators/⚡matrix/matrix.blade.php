@@ -7,6 +7,8 @@
     $staffRequired = $this->staffPanelRequired;
     // Staff outside the team can't confirm anything until the panel is filled in; the server validates it regardless.
 $staffGate = $staffRequired ? '!$wire.moderationReason.trim() || !$wire.moderationUserMessage.trim()' : 'false';
+$resolveGate = '$wire.moderationReportId && $wire.moderationResolveReport && !$wire.moderationReason.trim()';
+$staffGate = $this->showStaffPanel ? "{$staffGate} || ({$resolveGate})" : $staffGate;
 $excluded = array_values(
     array_unique(
         array_filter([
@@ -61,6 +63,10 @@ $excluded = array_values(
                     :description="__('Sent to the owner and the people affected, as a message from Moderator.')"
                     rows="3"
                 />
+            </div>
+
+            <div class="mt-4">
+                <x-moderation.report-picker :target="$subject" />
             </div>
         </section>
     @endif

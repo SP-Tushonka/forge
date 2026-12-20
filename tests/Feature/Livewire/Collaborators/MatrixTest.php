@@ -170,7 +170,7 @@ it('keeps the staff panel optional for a staff manager and the refused cell stag
         ->test('collaborators.matrix', matrixProps($this->mod))
         ->assertSeeHtml('data-test="staff-panel"')
         ->assertSee('Only needed when you change permissions')
-        ->assertDontSeeHtml('!$wire.moderationReason.trim()')
+        ->assertDontSeeHtml('!$wire.moderationReason.trim() || !$wire.moderationUserMessage.trim()')
         ->set($mira.P::EditDetails->value, true)
         ->call('save')
         ->assertHasNoErrors();

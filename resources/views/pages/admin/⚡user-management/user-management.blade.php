@@ -533,6 +533,8 @@
                         >{{ $message }}</flux:text>
                     @enderror
                 </div>
+
+                <x-moderation.report-picker :target="$this->selectedUser" />
             </div>
 
             {{-- Footer Actions --}}
@@ -608,6 +610,8 @@
                     placeholder="{{ __('Why is this ban being lifted?') }}"
                     rows="3"
                 />
+
+                <x-moderation.report-picker :target="$this->selectedUser" />
             </div>
 
             {{-- Footer Actions --}}
@@ -681,6 +685,11 @@
                     badge="Required"
                     description="{{ __('Recorded with each IP you ban or unban.') }}"
                     rows="2"
+                />
+
+                <x-moderation.report-picker
+                    :target="$this->selectedUser"
+                    :selected="$moderationReportId"
                 />
 
                 @forelse($userIpAddresses as $ipData)
