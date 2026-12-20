@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Contracts\Reactable;
 use App\Jobs\ProcessChatMessageNotification;
 use App\Models\Scopes\ExcludeSystemUsersScope;
 use App\Support\WordCensor;
+use App\Traits\HasReactions;
 use Carbon\CarbonImmutable;
 use Database\Factories\MessageFactory;
 use GrahamCampbell\Markdown\Facades\Markdown;
@@ -47,10 +49,21 @@ use Stevebauman\Purify\Facades\Purify;
  */
 #[Appends(['is_mine', 'is_read', 'content_html'])]
 #[Hidden(['author_id', 'tracking_event_id', 'author', 'trackingEvent'])]
-final class Message extends Model
+final class Message extends Model implements Reactable
 {
     /** @use HasFactory<MessageFactory> */
     use HasFactory;
+
+    /** @use HasReactions<self> */
+    use HasReactions;
+
+    /**
+     * Moderator chats stay plain text on both sides.
+     */
+    public function canReceiveReactions(): bool
+    {
+        return ! $this->conversation->isModeratorChat();
+    }
 
     /**
      * Get the conversation that owns the message.

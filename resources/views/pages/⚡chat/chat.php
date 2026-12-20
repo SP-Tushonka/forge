@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\EmojiSurface;
 use App\Events\ConversationUpdated;
+use App\Events\MessageReactionsUpdated;
 use App\Events\MessageRead;
 use App\Events\MessageSent;
 use App\Events\UserStartedTyping;
@@ -11,10 +13,12 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\UserBlockingService;
+use App\Traits\Livewire\HandlesReactions;
 use Flux\Flux;
 use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -24,6 +28,8 @@ use Livewire\Component;
 
 new #[Layout('layouts::base')] class extends Component
 {
+    use HandlesReactions;
+
     /**
      * The conversation hash ID that is injected into the component from the URL.
      */
@@ -207,6 +213,7 @@ new #[Layout('layouts::base')] class extends Component
         if ($this->conversationHash) {
             $listeners[sprintf('echo-private:conversation.%s,MessageSent', $this->conversationHash)] = 'handleIncomingMessage';
             $listeners[sprintf('echo-private:conversation.%s,MessageRead', $this->conversationHash)] = 'handleMessageRead';
+            $listeners[sprintf('echo-private:conversation.%s,MessageReactionsUpdated', $this->conversationHash)] = 'handleReactionsUpdated';
             $listeners[sprintf('echo-presence:conversation.%s,UserStartedTyping', $this->conversationHash)] = 'handleUserStartedTyping';
             $listeners[sprintf('echo-presence:conversation.%s,UserStoppedTyping', $this->conversationHash)] = 'handleUserStoppedTyping';
             $listeners[sprintf('echo-presence:conversation.%s,leaving', $this->conversationHash)] = 'handleUserLeavingConversation';
@@ -217,6 +224,7 @@ new #[Layout('layouts::base')] class extends Component
             if ($hash !== $this->conversationHash) {
                 $listeners[sprintf('echo-private:conversation.%s,MessageSent', $hash)] = 'handleIncomingMessage';
                 $listeners[sprintf('echo-private:conversation.%s,MessageRead', $hash)] = 'handleMessageRead';
+                $listeners[sprintf('echo-private:conversation.%s,MessageReactionsUpdated', $hash)] = 'handleReactionsUpdated';
                 $listeners[sprintf('echo-presence:conversation.%s,UserStartedTyping', $hash)] = 'handleUserStartedTyping';
                 $listeners[sprintf('echo-presence:conversation.%s,UserStoppedTyping', $hash)] = 'handleUserStoppedTyping';
                 $listeners[sprintf('echo-presence:conversation.%s,leaving', $hash)] = 'handleUserLeavingConversation';
@@ -282,6 +290,34 @@ new #[Layout('layouts::base')] class extends Component
 
         // Refresh to update read status
         $this->dispatch('messages-updated');
+    }
+
+    /**
+     * Re-render with fresh reaction counts. Deliberately no messages-updated dispatch: that scrolls to the bottom, and
+     * the reader may be scrolled up to the message that was reacted to. Every conversation is subscribed (the browser
+     * keeps the listeners from the first load), so an update for one that isn't open is dropped without a render.
+     *
+     * @param  array<string, mixed>|bool  $event
+     */
+    public function handleReactionsUpdated(array|bool $event): void
+    {
+        if (is_bool($event) || ($event['conversation_hash_id'] ?? null) !== $this->selectedConversation?->hash_id) {
+            $this->skipRender();
+
+            return;
+        }
+
+        unset($this->reactionSummary);
+    }
+
+    #[Computed]
+    public function canReactToMessages(): bool
+    {
+        if (! $this->selectedConversation instanceof Conversation || $this->selectedConversation->isModeratorChat()) {
+            return false;
+        }
+
+        return Auth::user()?->can('sendMessage', $this->selectedConversation) ?? false;
     }
 
     /**
@@ -932,11 +968,41 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function with(): array
     {
+        $messages = $this->fetchMessages();
+        $this->rememberReactableIds($this->selectedConversation?->isModeratorChat() ? [] : $messages);
+
         return [
             'conversations' => $this->fetchConversations(),
-            'messages' => $this->fetchMessages(),
+            'messages' => $messages,
             'searchResults' => $this->fetchSearchResults(),
         ];
+    }
+
+    protected function reactableClass(): string
+    {
+        return Message::class;
+    }
+
+    protected function reactionSurface(): EmojiSurface
+    {
+        return EmojiSurface::MessageReactions;
+    }
+
+    /**
+     * The shared trait would accept any message id on the site; only the open conversation's messages are reactable here.
+     */
+    protected function guardReactable(Model $reactable): void
+    {
+        abort_unless($reactable instanceof Message && $reactable->conversation_id === $this->selectedConversation?->id, 404);
+    }
+
+    protected function afterReactionToggled(Model $reactable): void
+    {
+        unset($this->reactionSummary);
+
+        if ($this->selectedConversation instanceof Conversation) {
+            $this->broadcastSafely(new MessageReactionsUpdated($this->selectedConversation));
+        }
     }
 
     /**
