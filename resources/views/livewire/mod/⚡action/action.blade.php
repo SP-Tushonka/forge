@@ -257,7 +257,8 @@
             $this->modId .
             ', \'' .
             $routeName .
-            '\', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport, $wire.moderationWarn, $wire.moderationWarnUserId); $wire.moderationReportId = null; $wire.moderationResolveReport = false; ' . App\View\Components\Moderation\WarnPicker::RESET_JS"
+            '\', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport, $wire.moderationWarn, $wire.moderationWarnUserId); $wire.moderationReportId = null; $wire.moderationResolveReport = false; ' .
+            App\View\Components\Moderation\WarnPicker::RESET_JS"
         :reason="$this->showModerationReason ? 'required' : null"
         :user-message="$this->showModerationUserMessage"
         danger-note="This action cannot be undone"

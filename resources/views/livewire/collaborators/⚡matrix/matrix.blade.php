@@ -6,15 +6,15 @@
     $warned = $this->manageWarningTargets;
     $staffRequired = $this->staffPanelRequired;
     // Staff outside the team can't confirm anything until the panel is filled in; the server validates it regardless.
-$staffGate = $staffRequired ? '!$wire.moderationReason.trim() || !$wire.moderationUserMessage.trim()' : 'false';
-$resolveGate = '$wire.moderationReportId && $wire.moderationResolveReport && !$wire.moderationReason.trim()';
-$staffGate = $this->showStaffPanel ? "{$staffGate} || ({$resolveGate})" : $staffGate;
-$excluded = array_values(
-    array_unique(
-        array_filter([
-            $subject->owner_id,
-            ...$subject->memberships->pluck('user_id'),
-            ...$subject->collaboratorInvitations->pluck('user_id'),
+    $staffGate = $staffRequired ? '!$wire.moderationReason.trim() || !$wire.moderationUserMessage.trim()' : 'false';
+    $resolveGate = '$wire.moderationReportId && $wire.moderationResolveReport && !$wire.moderationReason.trim()';
+    $staffGate = $this->showStaffPanel ? "{$staffGate} || ({$resolveGate})" : $staffGate;
+    $excluded = array_values(
+        array_unique(
+            array_filter([
+                $subject->owner_id,
+                ...$subject->memberships->pluck('user_id'),
+                ...$subject->collaboratorInvitations->pluck('user_id'),
             ]),
         ),
     );
