@@ -73,14 +73,20 @@
                 :points="$this->report['traffic']"
                 :since="$this->report['since']"
                 :range="$this->range"
-                :heading="$showsAddons ? __('Downloads & views, all your addons') : __('Downloads & views, all your mods')"
+                :heading="$showsAddons
+                    ? __('Downloads & views, all your addons')
+                    : __('Downloads & views, all your mods')"
             />
 
             <x-stats.overview-table
                 :rows="$this->rows"
                 :heading="$showsAddons
-                    ? trans_choice('{1} Your addon|[2,*] Your :count addons', count($this->rows), ['count' => count($this->rows)])
-                    : trans_choice('{1} Your mod|[2,*] Your :count mods', count($this->rows), ['count' => count($this->rows)])"
+                    ? trans_choice('{1} Your addon|[2,*] Your :count addons', count($this->rows), [
+                        'count' => count($this->rows),
+                    ])
+                    : trans_choice('{1} Your mod|[2,*] Your :count mods', count($this->rows), [
+                        'count' => count($this->rows),
+                    ])"
                 :name-label="$showsAddons ? __('Addon') : __('Mod')"
                 :sort-by="$sortBy"
                 :sort-direction="$sortDirection"
@@ -90,7 +96,8 @@
             <flux:text
                 size="sm"
                 class="pb-6 text-center"
-            >{{ $showsAddons ? __('All times are UTC. Each addon links to its full stats page.') : __('All times are UTC. Each mod links to its full stats page.') }}</flux:text>
+            >{{ $showsAddons ? __('All times are UTC. Each addon links to its full stats page.') : __('All times are UTC. Each mod links to its full stats page.') }}
+            </flux:text>
         @endif
     </div>
 </div>
