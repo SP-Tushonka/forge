@@ -57,7 +57,7 @@ beforeEach(function (): void {
 });
 
 describe('Reacting to a message', function (): void {
-    it('reacts to the other person\'s message', function (): void {
+    it("reacts to the other person's message", function (): void {
         chatAs($this->alice, $this->conversation)
             ->call('toggleReaction', 'message', $this->bobMessage->id, $this->heart->id)
             ->assertSuccessful();
@@ -163,13 +163,13 @@ describe('Refused reactions', function (): void {
 });
 
 describe('The reaction bar in the chat', function (): void {
-    it('offers the smiley on the other person\'s message only', function (): void {
+    it("offers the smiley on the other person's message only", function (): void {
         chatAs($this->alice, $this->conversation)
             ->assertSeeHtml('data-test="reaction-add-'.$this->bobMessage->id.'"')
             ->assertDontSeeHtml('data-test="reaction-add-'.$this->aliceMessage->id.'"');
     });
 
-    it('shows the other person\'s reaction under your own message', function (): void {
+    it("shows the other person's reaction under your own message", function (): void {
         $this->aliceMessage->reactions()->create(['user_id' => $this->bob->id, 'emoji_id' => $this->fire->id]);
 
         chatAs($this->alice, $this->conversation)
