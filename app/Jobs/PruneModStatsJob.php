@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Models\ModCountryDailyDownload;
-use App\Models\ModDailyStat;
+use App\Enums\StatsSubject;
 use App\Models\ModSptLineDailyDownload;
-use App\Models\ModVersionDailyDownload;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -17,7 +15,7 @@ use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
 
 /**
- * Deletes mod stats rows past the retention window. The dashboard shows at most 120 days and compares them with the 120
+ * Deletes mod and addon stats rows past the retention window. The dashboard shows at most 120 days and compares them with the 120
  * days before, so 240 days are kept.
  */
 #[Timeout(300)]
@@ -35,7 +33,11 @@ final class PruneModStatsJob implements ShouldBeUnique, ShouldQueue
         $cutoff = CarbonImmutable::now('UTC')->startOfDay()->subDays(self::RETENTION_DAYS)->toDateString();
 
         /** @var list<class-string<Model>> $models */
-        $models = [ModDailyStat::class, ModVersionDailyDownload::class, ModCountryDailyDownload::class, ModSptLineDailyDownload::class];
+        $models = [ModSptLineDailyDownload::class];
+
+        foreach (StatsSubject::cases() as $subject) {
+            $models = [...$models, $subject->dailyModel(), $subject->versionDailyModel(), $subject->countryDailyModel()];
+        }
 
         foreach ($models as $model) {
             do {

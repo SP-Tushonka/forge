@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
-use App\Support\ModStats\DownstreamModsQuery;
+use App\Support\Stats\DownstreamModsQuery;
 use App\Traits\Livewire\AuthorizesModTab;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Pagination\LengthAwarePaginator;

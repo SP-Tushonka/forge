@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\StatsSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -12,7 +13,7 @@ use Illuminate\Support\Str;
 
 /**
  * Reads edge-side request analytics from the Cloudflare GraphQL Analytics API: the open API's cached/origin split, the
- * recent-visitor count, and per-mod page views for the mod stats dashboard.
+ * recent-visitor count, and per-mod and per-addon page views for the stats pages.
  */
 final class CloudflareAnalyticsService
 {
@@ -45,19 +46,20 @@ final class CloudflareAnalyticsService
     private const int VISITOR_ROW_LIMIT = 10000;
 
     /**
-     * The most request groups a mod page view query returns; a full response means the window must be split.
+     * The most request groups a page view query returns; a full response means the window must be split.
      */
-    private const int MOD_VIEWS_ROW_LIMIT = 10000;
+    private const int PAGE_VIEWS_ROW_LIMIT = 10000;
 
     /**
-     * The smallest window a full mod page view response is split down to before it is accepted as a lower bound.
+     * The smallest window a full page view response is split down to before it is accepted as a lower bound.
      */
-    private const int MOD_VIEWS_MIN_WINDOW_SECONDS = 3600;
+    private const int PAGE_VIEWS_MIN_WINDOW_SECONDS = 3600;
 
     /**
-     * Mod detail page paths, /mod/{id}/{slug} with an optional trailing slash. The edit page shares that shape.
+     * Detail page paths, /mod/{id}/{slug} or /addon/{id}/{slug} with an optional trailing slash. The edit page shares
+     * that shape. The placeholder takes the stats subject's value.
      */
-    private const string MOD_PAGE_PATTERN = '#^/mod/(\d+)/(?!edit/?$)[^/]+/?$#';
+    private const string DETAIL_PAGE_PATTERN = '#^/%s/(\d+)/(?!edit/?$)[^/]+/?$#';
 
     /**
      * The edge request totals for the open API over the trailing 24 hours, or null when Cloudflare analytics are not
@@ -151,12 +153,12 @@ final class CloudflareAnalyticsService
     }
 
     /**
-     * HTML loads of mod pages per mod ID over [since, until), excluding Cloudflare-verified bots, or null when Cloudflare
+     * HTML loads of mod or addon pages per ID over [since, until), excluding Cloudflare-verified bots, or null when Cloudflare
      * analytics are not configured or any request fails. Callers must treat null as unknown, never as zero views.
      *
      * @return array<int, int>|null
      */
-    public function modPageViews(CarbonImmutable $since, CarbonImmutable $until): ?array
+    public function pageViews(StatsSubject $subject, CarbonImmutable $since, CarbonImmutable $until): ?array
     {
         $token = config('services.cloudflare.analytics_token');
         $zoneId = config('services.cloudflare.zone_id');
@@ -173,7 +175,7 @@ final class CloudflareAnalyticsService
 
         $views = [];
 
-        return $this->collectModPageViews($token, $zoneId, $host, $since, $until, $views) ? $views : null;
+        return $this->collectPageViews($subject, $token, $zoneId, $host, $since, $until, $views) ? $views : null;
     }
 
     /**
@@ -327,13 +329,13 @@ final class CloudflareAnalyticsService
     }
 
     /**
-     * Add the window's mod page views to $views, halving the window whenever a response is full.
+     * Add the window's page views to $views, halving the window whenever a response is full.
      *
      * @param  array<int, int>  $views
      */
-    private function collectModPageViews(string $token, string $zoneId, string $host, CarbonImmutable $since, CarbonImmutable $until, array &$views): bool
+    private function collectPageViews(StatsSubject $subject, string $token, string $zoneId, string $host, CarbonImmutable $since, CarbonImmutable $until, array &$views): bool
     {
-        $groups = $this->requestGroups($token, $this->modPageViewsQuery(), [
+        $groups = $this->requestGroups($token, $this->pageViewsQuery($subject), [
             'zone' => $zoneId,
             'since' => $since->toIso8601ZuluString(),
             'until' => $until->toIso8601ZuluString(),
@@ -344,17 +346,18 @@ final class CloudflareAnalyticsService
             return false;
         }
 
-        if (count($groups) >= self::MOD_VIEWS_ROW_LIMIT) {
+        if (count($groups) >= self::PAGE_VIEWS_ROW_LIMIT) {
             $seconds = (int) $since->diffInSeconds($until);
 
-            if ($seconds > self::MOD_VIEWS_MIN_WINDOW_SECONDS) {
+            if ($seconds > self::PAGE_VIEWS_MIN_WINDOW_SECONDS) {
                 $middle = $since->addSeconds(intdiv($seconds, 2));
 
-                return $this->collectModPageViews($token, $zoneId, $host, $since, $middle, $views)
-                    && $this->collectModPageViews($token, $zoneId, $host, $middle, $until, $views);
+                return $this->collectPageViews($subject, $token, $zoneId, $host, $since, $middle, $views)
+                    && $this->collectPageViews($subject, $token, $zoneId, $host, $middle, $until, $views);
             }
 
-            Log::warning('Cloudflare mod page view query hit its row limit on the smallest window; views are a lower bound', [
+            Log::warning('Cloudflare page view query hit its row limit on the smallest window; views are a lower bound', [
+                'subject' => $subject->value,
                 'since' => $since->toIso8601ZuluString(),
                 'until' => $until->toIso8601ZuluString(),
             ]);
@@ -376,31 +379,31 @@ final class CloudflareAnalyticsService
                 continue;
             }
 
-            if (preg_match(self::MOD_PAGE_PATTERN, $path, $matches) !== 1) {
+            if (preg_match(sprintf(self::DETAIL_PAGE_PATTERN, $subject->value), $path, $matches) !== 1) {
                 continue;
             }
 
-            $modId = (int) $matches[1];
-            $views[$modId] = ($views[$modId] ?? 0) + $count;
+            $id = (int) $matches[1];
+            $views[$id] = ($views[$id] ?? 0) + $count;
         }
 
         return true;
     }
 
     /**
-     * The GraphQL query returning mod-page HTML loads (GET, 200) grouped by path and verified-bot category.
+     * The GraphQL query returning detail-page HTML loads (GET, 200) grouped by path and verified-bot category.
      */
-    private function modPageViewsQuery(): string
+    private function pageViewsQuery(StatsSubject $subject): string
     {
         return <<<GRAPHQL
         query (\$zone: String!, \$since: Time!, \$until: Time!, \$host: String!) {
             viewer {
                 zones(filter: { zoneTag: \$zone }) {
                     httpRequestsAdaptiveGroups(
-                        limit: {$this->modViewsRowLimit()},
+                        limit: {$this->viewsRowLimit()},
                         filter: {
                             datetime_geq: \$since, datetime_lt: \$until, clientRequestHTTPHost: \$host,
-                            clientRequestPath_like: "/mod/%", clientRequestHTTPMethodName: "GET",
+                            clientRequestPath_like: "/{$subject->value}/%", clientRequestHTTPMethodName: "GET",
                             edgeResponseContentTypeName: "html", edgeResponseStatus: 200
                         }
                     ) {
@@ -414,10 +417,10 @@ final class CloudflareAnalyticsService
     }
 
     /**
-     * The mod page view query's row limit.
+     * The page view query's row limit.
      */
-    private function modViewsRowLimit(): int
+    private function viewsRowLimit(): int
     {
-        return self::MOD_VIEWS_ROW_LIMIT;
+        return self::PAGE_VIEWS_ROW_LIMIT;
     }
 }

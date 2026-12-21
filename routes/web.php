@@ -210,6 +210,10 @@ Route::middleware('reject.banned')->group(function (): void {
             ->where(['modId' => '[0-9]+'])
             ->name('mod.collaborators');
 
+        Route::livewire('/addon/{addonId}/{slug}/stats', 'pages::addon.stats')
+            ->where(['addonId' => '[0-9]+'])
+            ->name('addon.stats');
+
         Route::livewire('/addon/{addonId}/{slug}/collaborators', 'pages::addon.collaborators')
             ->where(['addonId' => '[0-9]+'])
             ->name('addon.collaborators');

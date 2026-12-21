@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Enums\TrackingEventType;
+use App\Enums\StatsSubject;
 use App\Jobs\PruneModStatsJob;
 use App\Jobs\SyncModStatsForDayJob;
 use App\Models\TrackingEvent;
@@ -13,18 +13,20 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Description('Queue mod stats reconciliation for a range of UTC days')]
+#[Description('Reconcile mod and addon stats for a range of UTC days')]
 #[Signature('app:sync-mod-stats
     {--from=1 : The oldest day to sync, in days before today}
     {--to=0 : The newest day to sync, in days before today}
-    {--backfill : Start from the first recorded download (bounded by the retention window) instead of --from}')]
+    {--backfill : Start from the first recorded download (bounded by the retention window) instead of --from}
+    {--addons-only : Sync addons right away and leave mod stats alone, so a backfill cannot lower their history}')]
 final class SyncModStatsCommand extends Command
 {
     public function handle(): int
     {
         $today = CarbonImmutable::now('UTC')->startOfDay();
         $to = $this->daysOption('to');
-        $from = $this->option('backfill') === true ? $this->backfillFrom($today) : $this->daysOption('from');
+        $addonsOnly = $this->option('addons-only') === true;
+        $from = $this->option('backfill') === true ? $this->backfillFrom($today, $addonsOnly ? StatsSubject::Addon : StatsSubject::Mod) : $this->daysOption('from');
 
         if ($to > $from) {
             $this->error('--to must not be further back than --from.');
@@ -33,10 +35,17 @@ final class SyncModStatsCommand extends Command
         }
 
         for ($daysAgo = $from; $daysAgo >= $to; $daysAgo--) {
-            dispatch(new SyncModStatsForDayJob($today->subDays($daysAgo)->toDateString()));
+            $date = $today->subDays($daysAgo)->toDateString();
+
+            if ($addonsOnly) {
+                // Not queued: after a rollback, old code would ignore addonsOnly and recount mods.
+                dispatch_sync(SyncModStatsForDayJob::forAddons($date));
+            } else {
+                dispatch(new SyncModStatsForDayJob($date));
+            }
         }
 
-        $this->info(sprintf('Queued %d day(s) of mod stats reconciliation.', $from - $to + 1));
+        $this->info(sprintf($addonsOnly ? 'Synced %d day(s) of addon stats.' : 'Queued %d day(s) of stats reconciliation.', $from - $to + 1));
 
         return self::SUCCESS;
     }
@@ -51,9 +60,9 @@ final class SyncModStatsCommand extends Command
     /**
      * Days back to the first recorded download: at least Cloudflare's views window, at most the retention window.
      */
-    private function backfillFrom(CarbonImmutable $today): int
+    private function backfillFrom(CarbonImmutable $today, StatsSubject $subject): int
     {
-        $first = TrackingEvent::query()->where('event_name', TrackingEventType::MOD_DOWNLOAD->value)->min('created_at');
+        $first = TrackingEvent::query()->where('event_name', $subject->downloadEvent()->value)->min('created_at');
         $days = is_string($first) ? (int) CarbonImmutable::parse($first, 'UTC')->startOfDay()->diffInDays($today) : 0;
 
         return min(max($days, SyncModStatsForDayJob::VIEWS_MAX_AGE_DAYS), PruneModStatsJob::RETENTION_DAYS);

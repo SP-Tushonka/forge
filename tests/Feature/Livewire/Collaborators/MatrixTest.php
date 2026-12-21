@@ -57,15 +57,15 @@ beforeEach(function (): void {
         ->create(['invited_by_id' => $this->owner->id]);
 });
 
-it('renders 13 rows for a mod and 6 for an addon', function (): void {
+it('renders 13 rows for a mod and 7 for an addon', function (): void {
     $addon = Addon::factory()->create();
 
     $modHtml = Livewire::actingAs($this->owner)->test('collaborators.matrix', matrixProps($this->mod))->html();
     $addonHtml = Livewire::actingAs($addon->owner)->test('collaborators.matrix', matrixProps($addon))->html();
 
     expect(mb_substr_count($modHtml, 'data-test="cell-owner-'))->toBe(13)
-        ->and(mb_substr_count($addonHtml, 'data-test="cell-owner-'))->toBe(6)
-        ->and($addonHtml)->not->toContain('data-test="cell-owner-view_stats"');
+        ->and(mb_substr_count($addonHtml, 'data-test="cell-owner-'))->toBe(7)
+        ->and($addonHtml)->toContain('data-test="cell-owner-view_stats"');
 });
 
 it('labels members Manager, Maintainer or Collaborator from their boxes', function (): void {
