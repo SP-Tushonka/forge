@@ -120,7 +120,7 @@
 
                     {{-- Search bar (only on large screens and up) --}}
                     <div
-                        class="order-2 hidden min-w-[280px] max-w-md flex-1 items-center self-stretch border-r border-gray-700 lg:flex">
+                        class="order-2 hidden min-w-40 max-w-md flex-1 items-center self-stretch border-r border-gray-700 lg:flex xl:min-w-[280px]">
                         <search class="group relative flex w-full px-3 sm:px-4 lg:px-4 xl:px-6">
                             <div
                                 class="pointer-events-none absolute inset-y-0 left-5 flex items-center sm:left-6 lg:left-8">
@@ -194,7 +194,10 @@
                                 aria-labelledby="menu-button-per-page"
                                 tabindex="-1"
                             >
-                                <div class="flex flex-col py-1.5">
+                                <div
+                                    class="flex flex-col py-1.5"
+                                    x-on:click="isResultsPerPageOpen = false"
+                                >
                                     @foreach ($perPageOptions as $option)
                                         <x-filter-menu-item
                                             filterName="perPage"
@@ -208,7 +211,8 @@
                     </div>
 
                     {{-- Sort Dropdown --}}
-                    <div class="order-3 flex flex-shrink-0 items-center self-stretch md:order-4">
+                    <div
+                        class="order-3 flex flex-shrink-0 items-center self-stretch border-r border-gray-700 md:order-4">
                         <div
                             class="relative inline-block px-3 sm:px-3 lg:px-3 xl:px-4"
                             x-data="{ isSortOpen: false }"
@@ -255,7 +259,10 @@
                                 aria-labelledby="menu-button-sort"
                                 tabindex="-1"
                             >
-                                <div class="flex flex-col py-1.5">
+                                <div
+                                    class="flex flex-col py-1.5"
+                                    x-on:click="isSortOpen = false"
+                                >
                                     <x-filter-menu-item
                                         filterName="order"
                                         filter="created"
@@ -286,9 +293,115 @@
                         </div>
                     </div>
 
+                    {{-- Updated Dropdown --}}
+                    @php($window = $this->timeWindow())
+                    @php($windowLabel = $window?->shortLabel() ?? __('All time'))
+                    @php($windowKey = $window === null ? '' : $window->preset ?? 'custom')
+                    <div class="order-4 flex flex-shrink-0 items-center self-stretch md:order-5">
+                        <div
+                            class="relative inline-block px-3 sm:px-3 lg:px-3 xl:px-4"
+                            x-data="{ isUpdatedOpen: false, from: '', to: '' }"
+                            x-on:click.away="isUpdatedOpen = false"
+                        >
+                            <div class="flex">
+                                <button
+                                    type="button"
+                                    x-ref="updatedTrigger"
+                                    x-on:click="isUpdatedOpen = !isUpdatedOpen; if (isUpdatedOpen) { from = $wire.periodFrom; to = $wire.periodTo }"
+                                    class="group inline-flex items-center justify-center text-sm font-medium text-gray-300 hover:text-gray-100"
+                                    id="menu-button-updated"
+                                    :aria-expanded="isUpdatedOpen.toString()"
+                                    aria-haspopup="true"
+                                    data-test="updated-filter-button"
+                                >
+                                    <span
+                                        class="hidden xl:inline">{{ __('Updated: :window', ['window' => $windowLabel]) }}</span>
+                                    <span class="inline-flex items-center gap-1 xl:hidden">
+                                        <flux:icon.clock
+                                            variant="micro"
+                                            class="text-gray-400"
+                                        />
+                                        {{ $windowLabel }}
+                                    </span>
+                                    <svg
+                                        class="-mr-1 ml-1 h-4 w-4 shrink-0 text-gray-400 group-hover:text-gray-500 sm:h-5 sm:w-5"
+                                        viewBox="0 0 20 20"
+                                        fill="currentColor"
+                                        aria-hidden="true"
+                                    >
+                                        <path
+                                            fill-rule="evenodd"
+                                            d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                                            clip-rule="evenodd"
+                                        />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div
+                                x-cloak
+                                x-show="isUpdatedOpen"
+                                x-anchor.bottom-end.noflip.offset.8="$refs.updatedTrigger"
+                                x-transition:enter="transition ease-out duration-100"
+                                x-transition:enter-start="transform opacity-0 scale-95"
+                                x-transition:enter-end="transform opacity-100 scale-100"
+                                x-transition:leave="transition ease-in duration-75"
+                                x-transition:leave-start="transform opacity-100 scale-100"
+                                x-transition:leave-end="transform opacity-0 scale-95"
+                                class="z-10 flex w-80 max-w-[calc(100vw-2rem)] flex-col divide-y divide-gray-700 overflow-hidden rounded-xl border border-gray-700 bg-gray-800"
+                                role="menu"
+                                aria-orientation="vertical"
+                                aria-labelledby="menu-button-updated"
+                                tabindex="-1"
+                                data-test="updated-filter-menu"
+                            >
+                                <div
+                                    class="flex flex-col py-1.5"
+                                    x-on:click="isUpdatedOpen = false"
+                                >
+                                    <x-filter-menu-item
+                                        filterName="period"
+                                        filter=""
+                                        :currentFilter="$windowKey"
+                                    >{{ __('All time') }}</x-filter-menu-item>
+                                    @foreach (\App\Support\UpdatedWindow::presetLabels() as $presetKey => $presetLabel)
+                                        <x-filter-menu-item
+                                            filterName="period"
+                                            :filter="$presetKey"
+                                            :currentFilter="$windowKey"
+                                        >{{ $presetLabel }}</x-filter-menu-item>
+                                    @endforeach
+                                </div>
+                                <div class="flex flex-col gap-3 p-3">
+                                    <div class="grid gap-2 sm:grid-cols-2">
+                                        <flux:input
+                                            type="date"
+                                            size="sm"
+                                            :label="__('From')"
+                                            x-model="from"
+                                            data-test="updated-from"
+                                        />
+                                        <flux:input
+                                            type="date"
+                                            size="sm"
+                                            :label="__('To')"
+                                            x-model="to"
+                                            data-test="updated-to"
+                                        />
+                                    </div>
+                                    <flux:button
+                                        size="sm"
+                                        variant="primary"
+                                        x-on:click="$wire.applyPeriodRange(from ?? '', to ?? ''); isUpdatedOpen = false"
+                                        data-test="updated-apply"
+                                    >{{ __('Apply') }}</flux:button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     {{-- Loading indicator - displays at all breakpoints with reserved space --}}
                     <div
-                        class="order-4 hidden flex-shrink-0 items-center self-stretch sm:flex md:order-5"
+                        class="order-5 hidden flex-shrink-0 items-center self-stretch sm:flex md:order-6"
                         wire:loading.class="!flex border-l border-gray-700"
                     >
                         <div class="min-w-[2.5rem] px-3 sm:px-4 lg:min-w-[5rem] lg:px-4 xl:min-w-[7rem] xl:px-6">
@@ -316,13 +429,13 @@
                     </div>
 
                     {{-- Force line break on extra small screens before RSS --}}
-                    <div class="order-5 w-full sm:hidden"></div>
+                    <div class="order-6 w-full sm:hidden"></div>
 
                     {{-- Spacer to push RSS to the right --}}
-                    <div class="order-6 hidden flex-1 sm:order-5 sm:flex md:order-6"></div>
+                    <div class="order-7 hidden flex-1 sm:order-6 sm:flex md:order-7"></div>
 
                     {{-- RSS Feed Link --}}
-                    <div class="order-7 flex flex-shrink-0 items-center self-stretch sm:order-7 md:order-8">
+                    <div class="order-8 flex flex-shrink-0 items-center self-stretch md:order-9">
                         <a
                             href="{{ route('mods.rss') }}?{{ http_build_query([
                                 'query' => $query,
@@ -330,6 +443,9 @@
                                 'versions' => is_array($sptVersions) ? implode(',', $sptVersions) : $sptVersions,
                                 'featured' => $featured,
                                 'category' => $category,
+                                'updated' => $period,
+                                'from' => $periodFrom,
+                                'to' => $periodTo,
                             ]) }}"
                             target="_blank"
                             class="flex items-center whitespace-nowrap px-3 text-sm text-gray-300 hover:text-gray-200 sm:px-4 lg:px-4 xl:px-6"

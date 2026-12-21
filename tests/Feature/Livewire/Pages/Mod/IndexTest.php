@@ -14,6 +14,14 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Livewire\Livewire;
 
+function modBuiltAt(string $name, string $builtAt, string $version = '1.0.0', ?Mod $mod = null): Mod
+{
+    $mod ??= Mod::factory()->create(['name' => $name]);
+    ModVersion::factory()->recycle($mod)->create(['version' => $version, 'spt_version_constraint' => '3.11.4', 'created_at' => $builtAt]);
+
+    return $mod;
+}
+
 describe('Index', function (): void {
     it('renders the mods index', function (): void {
         $this->get('/mods')->assertOk();
@@ -701,6 +709,17 @@ describe('Index', function (): void {
                 ->assertSee('Sort: Newest');
         });
 
+        it('labels the updated dropdown with the current window', function (): void {
+            SptVersion::factory()->create(['version' => '3.11.4']);
+
+            Livewire::test('pages::mod.index')
+                ->assertSee('Updated: All time')
+                ->set('period', '7d')
+                ->assertSee('Updated: 7 days')
+                ->call('applyPeriodRange', '2026-03-01', '')
+                ->assertSee('Updated: Custom range');
+        });
+
         it('shows the current per page value on the per page dropdown trigger', function (): void {
             SptVersion::factory()->create(['version' => '3.11.4']);
 
@@ -768,6 +787,20 @@ describe('Index', function (): void {
             expect($component->viewData('mods')->total())->toBe(2);
         });
 
+        it('runs a live count while a window is set', function (): void {
+            $this->travelTo('2026-12-21 15:00:00');
+            SptVersion::factory()->create(['version' => '3.11.4']);
+            modBuiltAt('First Recent', '2026-12-19 10:00:00');
+
+            $component = Livewire::test('pages::mod.index')->set('period', '7d');
+            expect($component->viewData('mods')->total())->toBe(1);
+
+            modBuiltAt('Second Recent', '2026-12-20 10:00:00');
+
+            $component->call('$refresh');
+            expect($component->viewData('mods')->total())->toBe(2);
+        });
+
         it('casts a string total from the cache store to an integer', function (): void {
             SptVersion::factory()->create(['version' => '3.11.4']);
 
@@ -801,6 +834,170 @@ describe('Index', function (): void {
 
             $adminComponent = Livewire::actingAs($admin)->test('pages::mod.index');
             expect($adminComponent->viewData('mods')->total())->toBe(2);
+        });
+    });
+
+    describe('updated window', function (): void {
+        beforeEach(function (): void {
+            $this->travelTo('2026-12-21 15:00:00');
+            SptVersion::factory()->create(['version' => '3.11.4']);
+        });
+
+        it('keeps only the mods updated inside a preset window', function (): void {
+            $recent = modBuiltAt('Recent', '2026-12-19 10:00:00');
+            modBuiltAt('Old', '2026-12-11 10:00:00');
+
+            $component = Livewire::test('pages::mod.index')->set('period', '7d');
+
+            expect($component->viewData('mods')->pluck('id')->all())->toBe([$recent->id]);
+        });
+
+        it('judges a mod by its newest update', function (): void {
+            $moved = modBuiltAt('Moved On', '2026-03-10 10:00:00');
+            modBuiltAt('', '2026-05-10 10:00:00', '1.1.0', $moved);
+            $march = modBuiltAt('March Only', '2026-03-15 10:00:00');
+
+            $component = Livewire::test('pages::mod.index')->call('applyPeriodRange', '2026-03-01', '2026-03-31');
+
+            expect($component->viewData('mods')->pluck('id')->all())->toBe([$march->id]);
+        });
+
+        it('reads custom dates in the viewer timezone', function (): void {
+            $late = modBuiltAt('Late', '2026-04-01 03:30:00');
+            $newYorker = User::factory()->create(['timezone' => 'America/New_York']);
+
+            $guest = Livewire::test('pages::mod.index')->call('applyPeriodRange', '', '2026-03-31');
+            expect($guest->viewData('mods')->pluck('id')->all())->not->toContain($late->id);
+
+            $local = Livewire::actingAs($newYorker)->test('pages::mod.index')->call('applyPeriodRange', '', '2026-03-31');
+            expect($local->viewData('mods')->pluck('id')->all())->toContain($late->id);
+        });
+
+        it('shows the window as a chip that clears it', function (): void {
+            $component = Livewire::test('pages::mod.index')->set('period', '7d');
+
+            $chips = $component->get('activeFilterChips');
+            expect($component->get('filterCount'))->toBe(1)
+                ->and($chips[0]->key)->toBe('updated')
+                ->and($chips[0]->label)->toBe('Updated: last 7 days')
+                ->and($chips[0]->removeAction)->toBe("clearFilter('updated')");
+
+            $component->call('clearFilter', 'updated');
+
+            expect($component->get('period'))->toBe('')
+                ->and($component->get('periodFrom'))->toBe('')
+                ->and($component->get('periodTo'))->toBe('')
+                ->and($component->get('filterCount'))->toBe(0);
+        });
+
+        it('clears a custom range with clear all', function (): void {
+            $component = Livewire::test('pages::mod.index')
+                ->call('applyPeriodRange', '2026-03-01', '2026-03-31')
+                ->call('resetFilters');
+
+            expect($component->get('period'))->toBe('')
+                ->and($component->get('periodFrom'))->toBe('')
+                ->and($component->get('periodTo'))->toBe('');
+        });
+
+        it('drops a custom range when a preset is picked', function (): void {
+            $component = Livewire::test('pages::mod.index')
+                ->call('applyPeriodRange', '2026-03-01', '2026-03-31')
+                ->set('period', '7d');
+
+            expect($component->get('period'))->toBe('7d')
+                ->and($component->get('periodFrom'))->toBe('')
+                ->and($component->get('periodTo'))->toBe('');
+        });
+
+        it('returns to page one when the window changes', function (): void {
+            foreach (range(1, 7) as $number) {
+                modBuiltAt('Paged '.$number, '2026-12-20 10:00:00');
+            }
+
+            $component = Livewire::test('pages::mod.index')->set('perPage', 6)->call('gotoPage', 2);
+
+            $component->set('period', '7d');
+            expect($component->get('paginators')['page'])->toBe(1);
+
+            $component->call('gotoPage', 2)->call('applyPeriodRange', '2026-12-01', '');
+            expect($component->get('paginators')['page'])->toBe(1);
+        });
+
+        it('leaves out a mod whose only recent version is disabled, for staff too', function (): void {
+            $mod = modBuiltAt('Hidden Update', '2026-10-22 10:00:00');
+            ModVersion::factory()->recycle($mod)->create(['version' => '1.1.0', 'spt_version_constraint' => '3.11.4', 'created_at' => '2026-12-20 10:00:00', 'disabled' => true]);
+            $staff = User::factory()->create(['user_role_id' => UserRole::factory()->create(['name' => 'Staff'])->id]);
+
+            $component = Livewire::actingAs($staff)->test('pages::mod.index')->set('period', '7d');
+
+            expect($component->viewData('mods')->pluck('id')->all())->not->toContain($mod->id);
+        });
+
+        it('leaves out a mod whose only recent version supports an unreleased SPT version', function (): void {
+            SptVersion::factory()->scheduled()->create(['version' => '3.12.0']);
+            $mod = modBuiltAt('Early Port', '2026-10-22 10:00:00');
+            ModVersion::factory()->recycle($mod)->create(['version' => '2.0.0', 'spt_version_constraint' => '3.12.0', 'created_at' => '2026-12-20 10:00:00']);
+
+            $component = Livewire::test('pages::mod.index')->set('period', '7d');
+
+            expect($component->viewData('mods')->pluck('id')->all())->not->toContain($mod->id);
+        });
+
+        it('ignores malformed window parameters', function (): void {
+            $first = modBuiltAt('First', '2026-12-19 10:00:00');
+            $second = modBuiltAt('Second', '2025-06-01 10:00:00');
+
+            $component = Livewire::withQueryParams(['updated' => ['7d'], 'from' => ['x'], 'to' => 'yesterday'])
+                ->test('pages::mod.index');
+
+            expect($component->get('period'))->toBe('')
+                ->and($component->get('periodFrom'))->toBe('')
+                ->and($component->get('filterCount'))->toBe(0)
+                ->and($component->viewData('mods')->pluck('id')->all())->toContain($first->id, $second->id);
+        });
+
+        it('carries the window into the RSS link', function (): void {
+            Livewire::test('pages::mod.index')
+                ->set('period', '7d')
+                ->assertSeeHtml('updated=7d');
+        });
+
+        it('resets the window on a fresh visit', function (): void {
+            Livewire::test('pages::mod.index')->set('period', '7d');
+
+            expect(Livewire::test('pages::mod.index')->get('period'))->toBe('');
+        });
+
+        it('shows the newest upload on cards while a window is set', function (): void {
+            $mod = modBuiltAt('Backported Mod', '2026-08-23 15:00:00', '2.0.0');
+            modBuiltAt('', '2026-12-20 15:00:00', '1.5.2', $mod);
+
+            Livewire::test('pages::mod.index')
+                ->set('period', '7d')
+                ->assertSee('Updated 1 day ago')
+                ->assertSee('Version 1.5.2 uploaded')
+                ->assertDontSee('Updated 4 months ago');
+        });
+
+        it('shows the newest upload on cards when sorted by recently updated', function (): void {
+            $mod = modBuiltAt('Backported Mod', '2026-08-23 15:00:00', '2.0.0');
+            modBuiltAt('', '2026-12-20 15:00:00', '1.5.2', $mod);
+
+            Livewire::test('pages::mod.index')
+                ->set('order', 'updated')
+                ->assertSee('Updated 1 day ago')
+                ->assertSee('Version 1.5.2 uploaded')
+                ->assertDontSee('Updated 4 months ago');
+        });
+
+        it('keeps the highest version on cards for other sorts without a window', function (): void {
+            $mod = modBuiltAt('Backported Mod', '2026-08-23 15:00:00', '2.0.0');
+            modBuiltAt('', '2026-12-20 15:00:00', '1.5.2', $mod);
+
+            Livewire::test('pages::mod.index')
+                ->assertSee('Updated 4 months ago')
+                ->assertSee('Version 2.0.0 uploaded');
         });
     });
 
@@ -1037,6 +1234,20 @@ describe('Filter Options', function (): void {
                         && $mod->relationLoaded('collaborators')
                         && $mod->relationLoaded('latestVersion')
                         && ($mod->latestVersion === null || $mod->latestVersion->relationLoaded('latestSptVersion'))));
+        });
+
+        it('eager loads the newest upload while a window is set', function (): void {
+            $this->travelTo('2026-12-21 15:00:00');
+            SptVersion::factory()->create(['version' => '3.11.4']);
+            foreach (['One', 'Two', 'Three'] as $name) {
+                modBuiltAt($name, '2026-12-20 10:00:00');
+            }
+
+            Livewire::test('pages::mod.index')
+                ->set('period', '7d')
+                ->assertViewHas('mods', fn (LengthAwarePaginator $mods): bool => $mods->count() === 3
+                    && $mods->getCollection()->every(fn (Mod $mod): bool => $mod->relationLoaded('latestUpdatedVersion')
+                        && $mod->latestUpdatedVersion->relationLoaded('latestSptVersion')));
         });
 
         it('eager loads legacy versions when the filter includes them', function (): void {

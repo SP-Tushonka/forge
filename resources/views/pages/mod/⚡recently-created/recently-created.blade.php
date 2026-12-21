@@ -103,7 +103,10 @@
                                 aria-labelledby="menu-button-per-page"
                                 tabindex="-1"
                             >
-                                <div class="flex flex-col py-1.5">
+                                <div
+                                    class="flex flex-col py-1.5"
+                                    x-on:click="isResultsPerPageOpen = false"
+                                >
                                     @foreach ($perPageOptions as $option)
                                         <x-filter-menu-item
                                             filterName="perPage"
