@@ -74,7 +74,7 @@ it('hides unreleased-only and disabled builds from players but not from staff', 
 
     $ids = [$releasedBuild->id, $unreleasedBuild->id, $legacyBuild->id, $disabledBuild->id];
     $visibleIds = fn (): array => ModVersionBuild::query()->visible()->whereIn('id', $ids)->orderBy('id')->pluck('id')->all();
-    $phpVisible = fn (): array => ModVersionBuild::query()->with('latestSptVersion')->whereIn('id', $ids)->orderBy('id')->get()
+    $phpVisible = fn (): array => ModVersionBuild::with('latestSptVersion')->whereKey($ids)->orderBy('id')->get()
         ->filter(fn (ModVersionBuild $build): bool => $build->isVisible())->pluck('id')->values()->all();
 
     expect($visibleIds())->toBe([$releasedBuild->id, $legacyBuild->id])

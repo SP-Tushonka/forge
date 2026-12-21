@@ -25,7 +25,7 @@ trait IssuesModerationWarnings
         try {
             return resolve(WarnResponsibleUser::class)->targetFor($staff, $subject, $userId);
         } catch (ValidationException $e) {
-            Flux::toast(text: $e->errors()['moderationWarnUserId'][0] ?? $e->getMessage(), variant: 'warning');
+            Flux::toast(text: $e->validator->errors()->first('moderationWarnUserId') ?: $e->getMessage(), variant: 'warning');
 
             throw $e;
         }

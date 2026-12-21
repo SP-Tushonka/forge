@@ -99,8 +99,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
     #[Computed]
     public function users(): LengthAwarePaginator
     {
-        $query = User::query()
-            ->with(['role', 'bans', 'oAuthConnections'])
+        $query = User::with(['role', 'bans', 'oAuthConnections'])
             ->withCount(['mods as mods_count', 'authoredComments as comments_count']);
 
         $this->applyFilters($query);
@@ -335,7 +334,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
             Track::eventSync(TrackingEventType::IP_BAN, additionalData: ['ip' => $ip, 'user_id' => $this->selectedUserId], isModerationAction: true, reason: $this->ipBanReason);
         }, 'ipBanReason');
 
-        if ($this->moderationResolveReport && ($result?->linked ?? 0) > 0) {
+        if ($this->moderationResolveReport && ($result->linked ?? 0) > 0) {
             $this->moderationResolveReport = false;
         }
 

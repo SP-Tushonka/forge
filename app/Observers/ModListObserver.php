@@ -71,7 +71,7 @@ final readonly class ModListObserver
             ModList::query()
                 ->where('owner_id', $modList->owner_id)
                 ->where('slug', $slug)
-                ->when($modList->exists, fn (Builder $q): Builder => $q->where('id', '!=', $modList->id))
+                ->when($modList->exists, fn (Builder $q): Builder => $q->whereKeyNot($modList))
                 ->exists()
         ) {
             $slug = $base.'-'.$suffix;

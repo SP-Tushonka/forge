@@ -74,7 +74,7 @@ new class extends Component
             return false;
         }
 
-        $version = ModVersionModel::query()->with('mod')->find($this->versionId);
+        $version = ModVersionModel::with('mod')->find($this->versionId);
 
         if (! $version) {
             return false;

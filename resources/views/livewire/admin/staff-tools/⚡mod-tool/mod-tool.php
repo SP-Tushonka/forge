@@ -94,8 +94,7 @@ new class extends Component
             return new Collection;
         }
 
-        return Mod::query()
-            ->with(['owner:id,name', 'license:id,name', 'category:id,title'])
+        return Mod::with(['owner:id,name', 'license:id,name', 'category:id,title'])
             ->where(function (Builder $query) use ($term): void {
                 $query->whereLike('name', '%'.$term.'%')
                     ->orWhereLike('slug', '%'.$term.'%')
@@ -123,14 +122,13 @@ new class extends Component
             return null;
         }
 
-        return Mod::query()
-            ->with([
-                'owner:id,name',
-                'license:id,name',
-                'category:id,title',
-                'sourceCodeLinks',
-                'versions.builds:id,mod_version_id,spt_version_constraint',
-            ])
+        return Mod::with([
+            'owner:id,name',
+            'license:id,name',
+            'category:id,title',
+            'sourceCodeLinks',
+            'versions.builds:id,mod_version_id,spt_version_constraint',
+        ])
             ->withCount('versions')
             ->find($this->modId);
     }

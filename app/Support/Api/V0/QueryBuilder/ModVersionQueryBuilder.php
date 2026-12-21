@@ -153,8 +153,7 @@ final class ModVersionQueryBuilder extends AbstractQueryBuilder
             throw new ModelNotFoundException()->setModel(ModVersion::class);
         }
 
-        $query = ModVersion::query()
-            ->with(['mod', 'defaultBuild', 'visibleBuilds.sptVersions:id,version'])
+        $query = ModVersion::with(['mod', 'defaultBuild', 'visibleBuilds.sptVersions:id,version'])
             ->whereModId($this->modId)
             ->where('mod_versions.disabled', false);
 

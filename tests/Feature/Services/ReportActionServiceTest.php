@@ -238,7 +238,7 @@ describe('staff discord', function (): void {
     it('keeps the name of a mod list deleted by the resolving action', function (): void {
         $list = ModList::factory()->public()->create(['title' => 'Deletable List']);
         $report = Report::factory()->create(['reportable_type' => ModList::class, 'reportable_id' => $list->id]);
-        $report = Report::query()->with('reportable')->findOrFail($report->id);
+        $report = Report::with('reportable')->findOrFail($report->id);
 
         $this->service->takeAction(
             report: $report,

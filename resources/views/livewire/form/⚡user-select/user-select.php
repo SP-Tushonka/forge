@@ -85,7 +85,7 @@ new class extends Component
 
             /** @var Collection<int, User> */
             return User::query()
-                ->whereIn('id', $this->selectedUsers)
+                ->whereKey($this->selectedUsers)
                 ->get();
         }
 

@@ -31,8 +31,8 @@ final class TrackingEventSeeder extends Seeder
 
         /** @var list<int> $userIds */
         $userIds = User::query()->pluck('id')->all();
-        $mods = array_values(Mod::query()->get(['id', 'name', 'slug', 'description'])->all());
-        $modVersions = array_values(ModVersion::query()->get(['id', 'mod_id', 'version', 'description'])->all());
+        $mods = array_values(Mod::all(['id', 'name', 'slug', 'description'])->all());
+        $modVersions = array_values(ModVersion::all(['id', 'mod_id', 'version', 'description'])->all());
         $modsById = new Collection($mods)->keyBy('id');
         $commentSnapshots = $this->loadCommentSnapshots();
 
@@ -54,7 +54,7 @@ final class TrackingEventSeeder extends Seeder
         $comments = Comment::query()->inRandomOrder()->limit(500)->get(['id', 'user_id']);
 
         /** @var Collection<int, string> $userNamesById */
-        $userNamesById = User::query()->whereIn('id', $comments->pluck('user_id'))->pluck('name', 'id');
+        $userNamesById = User::query()->whereKey($comments->pluck('user_id'))->pluck('name', 'id');
         /** @var Collection<int, string> $bodiesByCommentId */
         $bodiesByCommentId = CommentVersion::query()
             ->where('version_number', 1)

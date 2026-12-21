@@ -28,8 +28,7 @@ final class ResolveAddonVersionsJob implements ShouldBeUnique, ShouldQueue
      */
     public function handle(AddonVersionService $addonVersionService): void
     {
-        AddonVersion::query()
-            ->with('addon')
+        AddonVersion::with('addon')
             ->chunk(100, function (Collection $addonVersions) use ($addonVersionService): void {
                 foreach ($addonVersions as $addonVersion) {
                     $addonVersionService->resolve($addonVersion);

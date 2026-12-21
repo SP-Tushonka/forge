@@ -71,7 +71,7 @@ new #[Layout('layouts::base')] #[Title('Role Management - The Forge')] class ext
     #[Computed]
     public function usersWithRoles(): LengthAwarePaginator
     {
-        $query = User::query()->with('role')->whereNotNull('user_role_id');
+        $query = User::with('role')->whereNotNull('user_role_id');
 
         if ($this->roleFilter !== '' && $this->roleFilter !== '0') {
             $query->where('user_role_id', $this->roleFilter);
@@ -222,7 +222,7 @@ new #[Layout('layouts::base')] #[Title('Role Management - The Forge')] class ext
     #[Computed]
     public function selectedUser(): ?User
     {
-        return $this->selectedUserId ? User::query()->with('role')->find($this->selectedUserId) : null;
+        return $this->selectedUserId ? User::with('role')->find($this->selectedUserId) : null;
     }
 
     /**
@@ -231,6 +231,6 @@ new #[Layout('layouts::base')] #[Title('Role Management - The Forge')] class ext
     #[Computed]
     public function userToRemoveRole(): ?User
     {
-        return $this->userToRemoveRoleId ? User::query()->with('role')->find($this->userToRemoveRoleId) : null;
+        return $this->userToRemoveRoleId ? User::with('role')->find($this->userToRemoveRoleId) : null;
     }
 };

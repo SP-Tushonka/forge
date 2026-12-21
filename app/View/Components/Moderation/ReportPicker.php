@@ -28,7 +28,7 @@ final class ReportPicker extends Component
     {
         $reports = resolve(ReportActionService::class)->pendingReportsFor($this->target);
 
-        if ($this->selected !== null && ! $reports->contains('id', $this->selected)) {
+        if ($this->selected !== null && $reports->doesntContain('id', $this->selected)) {
             $selected = Report::query()->find($this->selected);
 
             if ($selected !== null) {

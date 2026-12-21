@@ -10,7 +10,6 @@ use App\Models\Mod;
 use App\Models\ReportAction;
 use App\Models\TrackingEvent;
 use App\Models\User;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
 
@@ -141,9 +140,10 @@ it('refuses resolving with a blank reason', function (): void {
 it('refuses entries that are not in the moderation log', function (): void {
     $event = Track::eventSync(TrackingEventType::MOD_DISABLE, $this->mod, isModerationAction: false, reason: 'x');
 
-    expect(fn () => Livewire::actingAs($this->admin)
+    Livewire::actingAs($this->admin)
         ->test('pages::admin.moderation-actions')
-        ->call('openLinkModal', $event->id))->toThrow(ModelNotFoundException::class);
+        ->call('openLinkModal', $event->id)
+        ->assertNotFound();
 });
 
 it('refuses a move to the report it is leaving', function (): void {

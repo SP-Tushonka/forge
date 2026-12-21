@@ -84,8 +84,7 @@ new #[Layout('layouts::base')] #[Title('Moderator Chats - The Forge')] class ext
             return null;
         }
 
-        $conversation = Conversation::query()
-            ->with(['user1', 'user2'])
+        $conversation = Conversation::with(['user1', 'user2'])
             ->where('hash_id', $this->conversationHash)
             ->firstOrFail();
 

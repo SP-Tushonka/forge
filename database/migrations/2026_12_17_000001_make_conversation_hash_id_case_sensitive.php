@@ -26,6 +26,10 @@ return new class extends Migration
         });
 
         foreach (DB::table('conversations')->whereNull('hash_id')->pluck('id') as $id) {
+            if (! is_numeric($id)) {
+                continue;
+            }
+
             DB::table('conversations')
                 ->where('id', $id)
                 ->update(['hash_id' => Conversation::generateHashId((int) $id)]);

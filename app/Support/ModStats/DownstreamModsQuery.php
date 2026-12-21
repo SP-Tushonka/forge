@@ -90,7 +90,7 @@ final class DownstreamModsQuery
 
         $visibleModIds = Mod::query()
             ->withoutGlobalScopes()
-            ->whereIn('id', $candidateModIds)
+            ->whereKey($candidateModIds)
             ->where('disabled', false)
             ->whereNotNull('published_at')
             ->where('published_at', '<=', now())

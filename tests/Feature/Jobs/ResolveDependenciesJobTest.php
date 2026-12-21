@@ -7,6 +7,7 @@ use App\Models\Dependency;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Services\DependencyVersionService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -179,7 +180,7 @@ it('resolves every eligible version across chunk boundaries', function (): void 
     $dependency = Mod::factory()->create();
     $matching = ModVersion::factory()->for($dependency)->create(['version' => '1.1.0']);
 
-    $versions = collect(range(1, 12))->map(fn (): ModVersion => versionDependingOn($dependency));
+    $versions = Collection::range(1, 12)->map(fn (): ModVersion => versionDependingOn($dependency));
 
     runResolveJob();
 

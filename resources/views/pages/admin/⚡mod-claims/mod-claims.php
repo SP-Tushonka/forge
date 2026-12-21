@@ -48,8 +48,7 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
     #[Computed]
     public function claims(): LengthAwarePaginator
     {
-        return ModClaim::query()
-            ->with(['user', 'mod.sourceCodeLinks'])
+        return ModClaim::with(['user', 'mod.sourceCodeLinks'])
             ->unless($this->showAll, fn ($query) => $query
                 ->where('status', ModClaimStatus::Pending)
                 ->whereNotNull('escalated_at'))
@@ -60,7 +59,7 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
     #[Computed]
     public function pendingClaim(): ?ModClaim
     {
-        return $this->pendingClaimId === null ? null : ModClaim::query()->with('mod')->find($this->pendingClaimId);
+        return $this->pendingClaimId === null ? null : ModClaim::with('mod')->find($this->pendingClaimId);
     }
 
     public function confirm(int $claimId, string $decision): void
@@ -95,7 +94,7 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
     {
         abort_unless($this->pendingClaimId !== null && in_array($this->pendingDecision, ['approve', 'reject'], true), 422);
 
-        $claim = ModClaim::query()->with('mod')->findOrFail($this->pendingClaimId);
+        $claim = ModClaim::with('mod')->findOrFail($this->pendingClaimId);
 
         $this->authorize('moderate', $claim);
 

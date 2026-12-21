@@ -21,7 +21,7 @@ final class DeclineCollaboratorInvitation
     {
         $invitation = DB::transaction(function () use ($invitation, $invitee): CollaboratorInvitation {
             $subject = $this->lockSubject($invitation);
-            $locked = CollaboratorInvitation::query()->with('invitedBy')->lockForUpdate()->find($invitation->id)
+            $locked = CollaboratorInvitation::with('invitedBy')->lockForUpdate()->find($invitation->id)
                 ?? throw CollaboratorActionException::because(__('This invite is no longer available.'));
             $locked->setRelation('authorable', $subject);
 

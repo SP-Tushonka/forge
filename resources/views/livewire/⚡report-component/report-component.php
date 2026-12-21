@@ -146,7 +146,7 @@ new class extends Component
 
         $moderatorAdminIds = $this->getModeratorAdminIds();
         if ($moderatorAdminIds !== []) {
-            $moderatorsAndAdmins = User::query()->whereIn('id', $moderatorAdminIds)->get();
+            $moderatorsAndAdmins = User::query()->whereKey($moderatorAdminIds)->get();
 
             Notification::send($moderatorsAndAdmins, new ReportSubmittedNotification($report));
         }

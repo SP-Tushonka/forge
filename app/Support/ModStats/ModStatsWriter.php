@@ -83,7 +83,7 @@ final class ModStatsWriter
         $known = [];
 
         foreach (array_chunk(array_keys($counts), self::CHUNK) as $ids) {
-            foreach (Mod::query()->withoutGlobalScopes()->whereIn('id', $ids)->get(['id']) as $mod) {
+            foreach (Mod::query()->withoutGlobalScopes()->whereKey($ids)->get(['id']) as $mod) {
                 $known[$mod->id] = true;
             }
         }

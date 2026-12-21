@@ -10,7 +10,6 @@ use App\Traits\Livewire\AuthorizesModTab;
 use App\Traits\Livewire\ModeratesModVersion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -41,8 +40,7 @@ new #[Lazy] class extends Component
     #[Computed]
     public function mod(): Mod
     {
-        return Mod::query()
-            ->with(['latestVersion', 'latestLegacyVersion'])
+        return Mod::with(['latestVersion', 'latestLegacyVersion'])
             ->findOrFail($this->modId);
     }
 
@@ -68,9 +66,9 @@ new #[Lazy] class extends Component
         return $this->mod
             ->versions()
             ->with([
-                'builds' => fn (Relation $relation): Relation => $relation instanceof HasMany
-                    ? $relation->chaperone('modVersion')->with(['latestSptVersion', 'visibleSptVersions', 'virusTotalLinks'])
-                    : $relation,
+                'builds' => fn (HasMany $relation): HasMany => $relation
+                    ->chaperone('modVersion')
+                    ->with(['latestSptVersion', 'visibleSptVersions', 'virusTotalLinks']),
                 'latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id',
                 'latestDependenciesResolved.mod.owner.role',
             ])

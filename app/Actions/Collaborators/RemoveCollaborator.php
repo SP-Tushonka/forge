@@ -22,7 +22,7 @@ final class RemoveCollaborator
     {
         [$membership, $moderation] = DB::transaction(function () use ($membership, $actor, $moderation): array {
             $subject = $this->lockSubject($membership);
-            $locked = Collaborator::query()->with(['grants', 'user'])->lockForUpdate()->find($membership->id)
+            $locked = Collaborator::with(['grants', 'user'])->lockForUpdate()->find($membership->id)
                 ?? throw CollaboratorActionException::because(__('That member is no longer on the team.'));
             $locked->setRelation('authorable', $subject);
 

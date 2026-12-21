@@ -18,16 +18,15 @@
         "overtype": "^2.4.2"
     },
     "devDependencies": {
-        "@discordapp/twemoji": "^16.0.1",
+        "@discordapp/twemoji": "^17.0.3",
         "@highlightjs/cdn-assets": "^11.12.0",
         "@shufo/prettier-plugin-blade": "^1.16.2",
         "@tailwindcss/forms": "^0.5.11",
         "@tailwindcss/typography": "^0.5.19",
         "@tailwindcss/vite": "^4.2.4",
         "axios": "^1.15.2",
-        "chokidar": "^5.0.0",
         "concurrently": "^10.0.3",
-        "jets": "^0.14.1",
+        "jets": "^0.15.0",
         "laravel-echo": "^2.3.4",
         "laravel-vite-plugin": "^3.1.0",
         "lodash": "^4.18.1",
@@ -36,14 +35,14 @@
         "prettier": "^3.9.4",
         "pusher-js": "^8.5.0",
         "tailwindcss": "^4.2.4",
-        "vite": "npm:@voidzero-dev/vite-plus-core@latest",
-        "vite-plus": "latest"
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+        "vite-plus": "1.11.1"
     },
     "overrides": {
         "brace-expansion": "^5.0.8",
         "shell-quote": "^1.10.0",
-        "vite": "npm:@voidzero-dev/vite-plus-core@latest",
-        "vitest": "npm:@voidzero-dev/vite-plus-test@latest",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+        "vitest": "5.1.2",
         "ws": "^8.20.1"
     },
     "allowScripts": {

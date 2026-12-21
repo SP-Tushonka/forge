@@ -49,7 +49,7 @@ it('updates only the rows whose count changed', function (): void {
     $this->rows[1]['downloads'] = 4;
     expect($this->writer->writeDownloads($this->day, $this->rows))->toBeTrue();
 
-    $countries = ModCountryDailyDownload::query()->get()->keyBy('country_code');
+    $countries = ModCountryDailyDownload::all()->keyBy('country_code');
     expect($countries['US']->downloads)->toBe(4)
         ->and($countries['DE']->updated_at?->toDateTimeString())->toBe('2026-09-18 12:00:00')
         ->and(ModDailyStat::query()->sole()->downloads)->toBe(7);

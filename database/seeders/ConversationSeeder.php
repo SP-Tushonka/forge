@@ -287,7 +287,7 @@ final class ConversationSeeder extends Seeder
      */
     private function seedMarkdownConversation(User $testAccount): void
     {
-        $randomUser = User::query()->where('id', '!=', $testAccount->id)->inRandomOrder()->first();
+        $randomUser = User::query()->whereKeyNot($testAccount)->inRandomOrder()->first();
         if (! $randomUser) {
             return;
         }

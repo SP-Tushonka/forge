@@ -1133,7 +1133,7 @@ new #[On('comment-ban-updated')] class extends Component
         $target = $this->moderationWarnTarget($comment, $this->moderationWarn, $this->moderationWarnUserId);
 
         $this->withModerationReport($this->moderationReason, function () use ($comment, $recipients, $target): void {
-            Comment::query()->whereIn('id', $comment->chainIds())->delete();
+            Comment::query()->whereKey($comment->chainIds())->delete();
             $comment->delete();
 
             $event = Track::eventSync(
@@ -1719,8 +1719,7 @@ new #[On('comment-ban-updated')] class extends Component
      */
     protected function validateParentComment(int $parentId): Comment
     {
-        $parentComment = Comment::query()
-            ->with('user')
+        $parentComment = Comment::with('user')
             ->where('id', $parentId)
             ->where('commentable_id', $this->getCommentableId())
             ->where('commentable_type', $this->commentable::class)

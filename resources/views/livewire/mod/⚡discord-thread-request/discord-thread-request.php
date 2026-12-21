@@ -58,8 +58,7 @@ new class extends Component
     #[Computed]
     public function requests(): Collection
     {
-        return ModDiscordThread::query()
-            ->with('thread')
+        return ModDiscordThread::with('thread')
             ->where('mod_id', $this->modId)
             ->latest('id')
             ->get();

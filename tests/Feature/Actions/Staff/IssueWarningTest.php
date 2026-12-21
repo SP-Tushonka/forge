@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Notification;
  */
 function warningChatEntriesFor(User $user): array
 {
-    return Message::query()->get()
+    return Message::all()
         ->filter(fn (Message $message): bool => $message->conversation->moderatorChatUser()?->id === $user->id)
         ->pluck('content')
         ->values()

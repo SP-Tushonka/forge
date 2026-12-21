@@ -4,11 +4,14 @@
         "copilot"
     ],
     "cloud": false,
-    "guidelines": false,
-    "mcp": false,
+    "guidelines": true,
+    "mcp": true,
+    "nightwatch": false,
     "packages": [
+        "livewire/blaze",
         "barryvdh/laravel-debugbar"
     ],
+    "sail": false,
     "skills": [
         "infer-conventions",
         "fortify-development",
@@ -23,6 +26,7 @@
         "livewire-development",
         "echo-development",
         "tailwindcss-development",
+        "blaze-optimize",
         "debug-using-debugbar"
     ]
 }

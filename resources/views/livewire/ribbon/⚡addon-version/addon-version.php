@@ -75,7 +75,7 @@ new class extends Component
             return false;
         }
 
-        $version = AddonVersionModel::query()->with('addon')->find($this->versionId);
+        $version = AddonVersionModel::with('addon')->find($this->versionId);
 
         if (! $version) {
             return false;

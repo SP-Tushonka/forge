@@ -85,7 +85,7 @@ new #[Lazy] class extends Component
     public function sptVersionOptions(): EloquentCollection
     {
         return SptVersion::query()
-            ->whereIn('id', array_keys($this->dependentVersionIds['bySpt']))
+            ->whereKey(array_keys($this->dependentVersionIds['bySpt']))
             ->orderByDesc('version_major')
             ->orderByDesc('version_minor')
             ->orderByDesc('version_patch')
@@ -146,7 +146,7 @@ new #[Lazy] class extends Component
         $pageIds = $sortedIds->forPage($page, self::PER_PAGE)->values();
 
         $mods = Mod::query()
-            ->whereIn('id', $pageIds)
+            ->whereKey($pageIds)
             ->with('owner.role')
             ->get()
             ->sortBy(fn (Mod $mod): int => (int) $pageIds->search($mod->id))

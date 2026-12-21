@@ -47,8 +47,7 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
     #[Computed]
     public function pending(): Collection
     {
-        return ModDiscordThread::query()
-            ->with(['mod.owner', 'thread'])
+        return ModDiscordThread::with(['mod.owner', 'thread'])
             ->where('status', ModDiscordThreadStatus::Pending)
             ->oldest()
             ->get();
@@ -60,8 +59,7 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
     #[Computed]
     public function history(): LengthAwarePaginator
     {
-        return ModDiscordThread::query()
-            ->with(['mod', 'thread', 'reviewedBy'])
+        return ModDiscordThread::with(['mod', 'thread', 'reviewedBy'])
             ->where('status', '!=', ModDiscordThreadStatus::Pending)
             ->orderByRaw('COALESCE(reviewed_at, updated_at) DESC')
             ->paginate(25, pageName: 'history');
@@ -75,8 +73,7 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
     #[Computed]
     public function approvedElsewhere(): Illuminate\Support\Collection
     {
-        $approved = ModDiscordThread::query()
-            ->with('mod')
+        $approved = ModDiscordThread::with('mod')
             ->where('status', ModDiscordThreadStatus::Approved)
             ->whereIn('discord_thread_id', $this->pending->pluck('discord_thread_id'))
             ->get();
@@ -116,7 +113,7 @@ new #[Layout('layouts::base')] #[Title('Approvals - The Forge')] class extends C
     #[Computed]
     public function selectedRequest(): ?ModDiscordThread
     {
-        return $this->selectedId === null ? null : ModDiscordThread::query()->with('mod')->find($this->selectedId);
+        return $this->selectedId === null ? null : ModDiscordThread::with('mod')->find($this->selectedId);
     }
 
     public function approve(int $id, ReviewModDiscordThread $review): void

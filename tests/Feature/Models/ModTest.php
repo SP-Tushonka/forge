@@ -402,7 +402,7 @@ describe('Mod model', function (): void {
             ]);
 
             $mods = Mod::query()
-                ->whereIn('id', [$modA->id, $modB->id])
+                ->whereKey([$modA->id, $modB->id])
                 ->with('latestVersion')
                 ->get()
                 ->keyBy('id');

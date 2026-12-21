@@ -118,7 +118,7 @@ final class SweepAltWatchesJob implements ShouldBeUnique, ShouldQueue
         $ids = array_values(array_unique(array_map($this->int(...), $ids)));
 
         // Matches reference users by foreign key, so ids of accounts deleted since their activity are dropped.
-        $existing = $ids === [] ? [] : array_map($this->int(...), User::query()->whereIn('id', $ids)->pluck('id')->all());
+        $existing = $ids === [] ? [] : array_map($this->int(...), User::query()->whereKey($ids)->pluck('id')->all());
 
         return [array_values($existing), $positions];
     }
@@ -209,7 +209,7 @@ final class SweepAltWatchesJob implements ShouldBeUnique, ShouldQueue
      */
     private function alert(AltWatch $watch, array $matches): void
     {
-        $users = User::query()->whereIn('id', array_map(static fn (AltWatchMatch $match): int => $match->user_id, $matches))->get()->keyBy('id');
+        $users = User::query()->whereKey(array_map(static fn (AltWatchMatch $match): int => $match->user_id, $matches))->get()->keyBy('id');
         $accounts = [];
         $kinds = [];
 

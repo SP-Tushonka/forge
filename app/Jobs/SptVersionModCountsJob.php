@@ -26,8 +26,7 @@ final class SptVersionModCountsJob implements ShouldBeUnique, ShouldQueue
      */
     public function handle(): void
     {
-        SptVersion::query()
-            ->get()
+        SptVersion::all()
             ->each(function (SptVersion $sptVersion): void {
                 $sptVersion->updateModCount();
             });

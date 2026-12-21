@@ -45,7 +45,7 @@ final class DiscordPanelService
     {
         $ids = $this->discordIds($user);
 
-        return $ids->isNotEmpty() && DiscordViewer::query()->whereIn('discord_user_id', $ids->all())->exists();
+        return $ids->isNotEmpty() && DiscordViewer::query()->whereKey($ids->all())->exists();
     }
 
     public function botHealthy(): bool

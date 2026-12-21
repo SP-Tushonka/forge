@@ -58,7 +58,7 @@ it('requires a staff reason and messages the owner and the invitee', function ()
     $action->execute($this->invitation, $staff, new StaffModeration('Invite sent by a compromised account', 'We cancelled this invite.'));
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::COLLABORATOR_CANCEL->value)->sole();
-    $recipients = Message::query()->with(['conversation.user1', 'conversation.user2'])->get()
+    $recipients = Message::with(['conversation.user1', 'conversation.user2'])->get()
         ->map(fn (Message $message): ?int => $message->conversation->moderatorChatUser()?->id)
         ->all();
 

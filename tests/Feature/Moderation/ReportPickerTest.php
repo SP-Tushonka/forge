@@ -28,7 +28,7 @@ it('lists only pending reports, related to the target first', function (): void 
     expect($ids)->toBe([$related->id, $other->id]);
 });
 
-it('treats reports on a version\'s mod as related', function (): void {
+it("treats reports on a version's mod as related", function (): void {
     $version = ModVersion::factory()->for(Mod::factory())->create();
     $related = pendingReportOn($version->mod, ['created_at' => now()->subDays(3)]);
     $other = pendingReportOn(Mod::factory()->create());
@@ -71,7 +71,7 @@ it('labels reports on deleted content', function (): void {
 
 it('renders nothing for users who cannot see reports', function (): void {
     $this->actingAs(User::factory()->create());
-    expect(mb_trim(Blade::render('<x-moderation.report-picker />')))->toBe('');
+    expect(mb_trim(Blade::render('<x-moderation.report-picker />')))->toBeEmpty();
 
     $this->actingAs(User::factory()->moderator()->create());
     expect(Blade::render('<x-moderation.report-picker />'))->toContain('Related report (optional)');

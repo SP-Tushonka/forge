@@ -8,7 +8,6 @@ use App\Contracts\ApiUsageStore;
 use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Support\Facades\Redis;
 use Redis as PhpRedis;
-use RuntimeException;
 
 /**
  * Redis-backed {@see ApiUsageStore}.
@@ -132,10 +131,6 @@ final readonly class RedisApiUsageStore implements ApiUsageStore
      */
     private function connection(): PhpRedisConnection
     {
-        $connection = Redis::connection($this->connection);
-
-        throw_unless($connection instanceof PhpRedisConnection, RuntimeException::class, 'The API usage store requires a phpredis Redis connection.');
-
-        return $connection;
+        return Redis::connection($this->connection);
     }
 }

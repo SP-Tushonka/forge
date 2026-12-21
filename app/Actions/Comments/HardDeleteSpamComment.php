@@ -17,7 +17,7 @@ final class HardDeleteSpamComment
             $descendantIds = $comment->chainIds();
 
             if ($descendantIds !== []) {
-                Comment::query()->whereIn('id', $descendantIds)->delete();
+                Comment::query()->whereKey($descendantIds)->delete();
             }
 
             Track::eventSync(

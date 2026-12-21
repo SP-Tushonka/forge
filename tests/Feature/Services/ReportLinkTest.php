@@ -34,8 +34,8 @@ it('links every moderation entry written inside the wrapper', function (): void 
     expect($result->linked)->toBe(2)
         ->and($this->report->actions()->count())->toBe(2)
         ->and($this->report->fresh()->status)->toBe(ReportStatus::PENDING)
-        ->and(app(ModerationReportLink::class)->report)->toBeNull()
-        ->and(app(ModerationReportLink::class)->linked)->toBe(0);
+        ->and(resolve(ModerationReportLink::class)->report)->toBeNull()
+        ->and(resolve(ModerationReportLink::class)->linked)->toBe(0);
 });
 
 it('ignores entries that are not moderation actions', function (): void {
@@ -73,7 +73,7 @@ it('resolves the report with the closing note after the action', function (): vo
 });
 
 it('does not resolve when nothing was linked', function (): void {
-    $this->service->linkWhile($this->report->id, true, 'Malware', fn () => null);
+    $this->service->linkWhile($this->report->id, true, 'Malware', fn (): null => null);
 
     expect($this->report->fresh()->status)->toBe(ReportStatus::PENDING)
         ->and($this->report->notes()->count())->toBe(0);
@@ -123,8 +123,8 @@ it('empties the holder when the action throws', function (): void {
     expect($this->report->actions()->count())->toBe(1)
         ->and(ReportAction::query()->count())->toBe(1)
         ->and($this->report->fresh()->status)->toBe(ReportStatus::PENDING)
-        ->and(app(ModerationReportLink::class)->report)->toBeNull()
-        ->and(app(ModerationReportLink::class)->linked)->toBe(0);
+        ->and(resolve(ModerationReportLink::class)->report)->toBeNull()
+        ->and(resolve(ModerationReportLink::class)->linked)->toBe(0);
 });
 
 it('rejects a deleted report before the action runs', function (): void {

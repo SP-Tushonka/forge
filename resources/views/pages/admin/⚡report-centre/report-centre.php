@@ -188,7 +188,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function showActionUserMessage(): bool
     {
-        $report = $this->activeReportId === 0 ? null : Report::query()->with('reportable')->find($this->activeReportId);
+        $report = $this->activeReportId === 0 ? null : Report::with('reportable')->find($this->activeReportId);
 
         return $report instanceof Report && $this->actionMessageRecipients($report)->isNotEmpty();
     }
@@ -296,7 +296,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function executeAction(): void
     {
-        $report = Report::query()->with('reportable')->findOrFail($this->activeReportId);
+        $report = Report::with('reportable')->findOrFail($this->activeReportId);
         $this->authorize('update', $report);
 
         // Captured before the action, which may delete the content
@@ -327,8 +327,10 @@ new #[Layout('layouts::base')] class extends Component
         };
 
         // Posted after the action's transaction has committed
-        if ($reportAction instanceof ReportAction && $recipients->isNotEmpty()) {
-            resolve(ModeratorChatService::class)->postActionEntry($reportAction->trackingEvent, $report->reportable, $this->actionUserMessage, $recipients);
+        $subject = $report->reportable;
+
+        if ($reportAction instanceof ReportAction && $subject instanceof Model && $recipients->isNotEmpty()) {
+            resolve(ModeratorChatService::class)->postActionEntry($reportAction->trackingEvent, $subject, $this->actionUserMessage, $recipients);
         }
 
         $this->showActionModal = false;

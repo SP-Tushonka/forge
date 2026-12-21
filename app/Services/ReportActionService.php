@@ -144,7 +144,7 @@ final readonly class ReportActionService
         }
 
         // Eager-load so content the action deletes survives into closeReport.
-        $report = Report::query()->with('reportable')->find($reportId);
+        $report = Report::with('reportable')->find($reportId);
 
         if (! $report instanceof Report) {
             throw ValidationException::withMessages(['moderationReportId' => 'The selected report no longer exists.']);
@@ -156,22 +156,19 @@ final readonly class ReportActionService
             throw ValidationException::withMessages(['reason' => 'A reason is required to resolve the report.']);
         }
 
-        $link = app(ModerationReportLink::class);
-        $link->report = $report;
-        $link->linked = 0;
+        $link = resolve(ModerationReportLink::class);
+        $link->begin($report);
 
         try {
             $action();
-            $linked = $link->linked;
         } finally {
-            $link->report = null;
-            $link->linked = 0;
+            $linked = $link->end();
         }
 
         $closedMeanwhile = false;
 
         if ($resolve && $linked > 0) {
-            $closedMeanwhile = $this->closeReport($report, ReportStatus::RESOLVED, $closingNote) === null;
+            $closedMeanwhile = ! $this->closeReport($report, ReportStatus::RESOLVED, $closingNote) instanceof ReportNote;
         }
 
         return new ReportLinkResult($linked, $closedMeanwhile);
@@ -271,7 +268,7 @@ final readonly class ReportActionService
 
         return match (true) {
             $target instanceof ModVersion => $reportable instanceof Mod && $reportable->is($target->mod),
-            $target instanceof ModVersionBuild => $reportable instanceof Mod && $reportable->is($target->modVersion?->mod),
+            $target instanceof ModVersionBuild => $reportable instanceof Mod && $reportable->is($target->modVersion->mod),
             $target instanceof AddonVersion => $reportable instanceof Addon && $reportable->is($target->addon),
             $target instanceof Addon => $reportable instanceof Mod && $reportable->is($target->mod),
             $target instanceof User => (($reportable instanceof Mod || $reportable instanceof Addon) && $reportable->owner_id === $target->id)

@@ -96,7 +96,7 @@ return new class extends Migration
 
         resolve(SptVersionService::class)->resolveAll();
 
-        SptVersion::query()->get()->each(function (SptVersion $sptVersion): void {
+        SptVersion::all()->each(function (SptVersion $sptVersion): void {
             $sptVersion->updateModCount();
         });
 

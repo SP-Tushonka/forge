@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Actions\Staff\IssueWarning;
 use App\Models\User;
-use App\Traits\Livewire\LinksModerationReport;
 use App\Support\DataTransferObjects\WarningOutcome;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Component;

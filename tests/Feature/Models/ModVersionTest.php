@@ -1270,7 +1270,7 @@ describe('Dependencies', function (): void {
             SptVersion::factory()->state(['version' => '3.8.0'])->create();
 
             $mod = Mod::factory()->create();
-            ModVersion::factory(2)->recycle($mod)->create();
+            ModVersion::factory()->count(2)->recycle($mod)->create();
 
             $serviceSpy = $this->spy(DependencyResolver::class);
 

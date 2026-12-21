@@ -49,178 +49,178 @@
     }
 
     // Be careful not to change the order of these colors. They're used in the hash function below and changing them would
-// change actual user avatar colors that they might have grown to identify with.
-$colors = [
-    'red',
-    'orange',
-    'amber',
-    'yellow',
-    'lime',
-    'green',
-    'emerald',
-    'teal',
-    'cyan',
-    'sky',
-    'blue',
-    'indigo',
-    'violet',
-    'purple',
-    'fuchsia',
-    'pink',
-    'rose',
-];
+    // change actual user avatar colors that they might have grown to identify with.
+    $colors = [
+        'red',
+        'orange',
+        'amber',
+        'yellow',
+        'lime',
+        'green',
+        'emerald',
+        'teal',
+        'cyan',
+        'sky',
+        'blue',
+        'indigo',
+        'violet',
+        'purple',
+        'fuchsia',
+        'pink',
+        'rose',
+    ];
 
-if ($hasTextContent && $color === 'auto') {
-    $colorSeed = $attributes->pluck('color:seed') ?? ($name ?? ($icon ?? ($initials ?? $slot)));
-    $hash = crc32((string) $colorSeed);
-    $color = $colors[$hash % count($colors)];
-}
+    if ($hasTextContent && $color === 'auto') {
+        $colorSeed = $attributes->pluck('color:seed') ?? ($name ?? ($icon ?? ($initials ?? $slot)));
+        $hash = crc32((string) $colorSeed);
+        $color = $colors[$hash % count($colors)];
+    }
 
-$classes = Flux::classes()
-    ->add(
-        match ($size) {
-            'xl' => '[:where(&)]:size-16 [:where(&)]:text-base',
-            'lg' => '[:where(&)]:size-12 [:where(&)]:text-base',
-            default => '[:where(&)]:size-10 [:where(&)]:text-sm',
-            'sm' => '[:where(&)]:size-8 [:where(&)]:text-sm',
-            'xs' => '[:where(&)]:size-6 [:where(&)]:text-xs',
-        },
-    )
-    ->add(
-        $circle
-            ? '[--avatar-radius:calc(infinity*1px)]'
-            : match ($size) {
-                'xl' => '[--avatar-radius:var(--radius-xl)]',
-                'lg' => '[--avatar-radius:var(--radius-lg)]',
-                default => '[--avatar-radius:var(--radius-lg)]',
-                'sm' => '[--avatar-radius:var(--radius-md)]',
-                'xs' => '[--avatar-radius:var(--radius-sm)]',
+    $classes = Flux::classes()
+        ->add(
+            match ($size) {
+                'xl' => '[:where(&)]:size-16 [:where(&)]:text-base',
+                'lg' => '[:where(&)]:size-12 [:where(&)]:text-base',
+                default => '[:where(&)]:size-10 [:where(&)]:text-sm',
+                'sm' => '[:where(&)]:size-8 [:where(&)]:text-sm',
+                'xs' => '[:where(&)]:size-6 [:where(&)]:text-xs',
             },
-    )
-    ->add('relative flex-none isolate flex items-center justify-center')
-    ->add('[:where(&)]:font-medium')
-    ->add('rounded-[var(--avatar-radius)]')
-    ->add(
-        $src
-            ? '[:where(&)]:bg-transparent'
-            : ($hasTextContent
-                ? '[:where(&)]:bg-zinc-600 [:where(&)]:text-white'
-                : ''),
-    )
-    ->add(
-        $src
-            ? ''
-            : match ($color) {
-                'red' => 'bg-red-200 text-red-800',
-                'orange' => 'bg-orange-200 text-orange-800',
-                'amber' => 'bg-amber-200 text-amber-800',
-                'yellow' => 'bg-yellow-200 text-yellow-800',
-                'lime' => 'bg-lime-200 text-lime-800',
-                'green' => 'bg-green-200 text-green-800',
-                'emerald' => 'bg-emerald-200 text-emerald-800',
-                'teal' => 'bg-teal-200 text-teal-800',
-                'cyan' => 'bg-cyan-200 text-cyan-800',
-                'sky' => 'bg-sky-200 text-sky-800',
-                'blue' => 'bg-blue-200 text-blue-800',
-                'indigo' => 'bg-indigo-200 text-indigo-800',
-                'violet' => 'bg-violet-200 text-violet-800',
-                'purple' => 'bg-purple-200 text-purple-800',
-                'fuchsia' => 'bg-fuchsia-200 text-fuchsia-800',
-                'pink' => 'bg-pink-200 text-pink-800',
-                'rose' => 'bg-rose-200 text-rose-800',
-                default => '',
+        )
+        ->add(
+            $circle
+                ? '[--avatar-radius:calc(infinity*1px)]'
+                : match ($size) {
+                    'xl' => '[--avatar-radius:var(--radius-xl)]',
+                    'lg' => '[--avatar-radius:var(--radius-lg)]',
+                    default => '[--avatar-radius:var(--radius-lg)]',
+                    'sm' => '[--avatar-radius:var(--radius-md)]',
+                    'xs' => '[--avatar-radius:var(--radius-sm)]',
+                },
+        )
+        ->add('relative flex-none isolate flex items-center justify-center')
+        ->add('[:where(&)]:font-medium')
+        ->add('rounded-[var(--avatar-radius)]')
+        ->add(
+            $src
+                ? '[:where(&)]:bg-transparent'
+                : ($hasTextContent
+                    ? '[:where(&)]:bg-zinc-600 [:where(&)]:text-white'
+                    : ''),
+        )
+        ->add(
+            $src
+                ? ''
+                : match ($color) {
+                    'red' => 'bg-red-200 text-red-800',
+                    'orange' => 'bg-orange-200 text-orange-800',
+                    'amber' => 'bg-amber-200 text-amber-800',
+                    'yellow' => 'bg-yellow-200 text-yellow-800',
+                    'lime' => 'bg-lime-200 text-lime-800',
+                    'green' => 'bg-green-200 text-green-800',
+                    'emerald' => 'bg-emerald-200 text-emerald-800',
+                    'teal' => 'bg-teal-200 text-teal-800',
+                    'cyan' => 'bg-cyan-200 text-cyan-800',
+                    'sky' => 'bg-sky-200 text-sky-800',
+                    'blue' => 'bg-blue-200 text-blue-800',
+                    'indigo' => 'bg-indigo-200 text-indigo-800',
+                    'violet' => 'bg-violet-200 text-violet-800',
+                    'purple' => 'bg-purple-200 text-purple-800',
+                    'fuchsia' => 'bg-fuchsia-200 text-fuchsia-800',
+                    'pink' => 'bg-pink-200 text-pink-800',
+                    'rose' => 'bg-rose-200 text-rose-800',
+                    default => '',
+                },
+        )
+        ->add(
+            true
+                ? [
+                    $src
+                        ? 'after:absolute after:inset-0 after:inset-ring-[1px] after:inset-ring-transparent'
+                        : 'after:absolute after:inset-0 after:inset-ring-[1px] after:inset-ring-white/10',
+                    $circle
+                        ? 'after:rounded-full'
+                        : match ($size) {
+                            'xl' => 'after:rounded-xl',
+                            'lg' => 'after:rounded-lg',
+                            default => 'after:rounded-lg',
+                            'sm' => 'after:rounded-md',
+                            'xs' => 'after:rounded-sm',
+                        },
+                ]
+                : [],
+        );
+
+    $iconClasses = Flux::classes()
+        ->add('opacity-75')
+        ->add(
+            match ($size) {
+                'lg' => 'size-8',
+                default => 'size-6',
+                'sm' => 'size-5',
+                'xs' => 'size-4',
             },
-    )
-    ->add(
-        true
-            ? [
-                $src
-                    ? 'after:absolute after:inset-0 after:inset-ring-[1px] after:inset-ring-transparent'
-                    : 'after:absolute after:inset-0 after:inset-ring-[1px] after:inset-ring-white/10',
-                $circle
-                    ? 'after:rounded-full'
-                    : match ($size) {
-                        'xl' => 'after:rounded-xl',
-                        'lg' => 'after:rounded-lg',
-                        default => 'after:rounded-lg',
-                        'sm' => 'after:rounded-md',
-                        'xs' => 'after:rounded-sm',
-                    },
-            ]
-            : [],
-    );
+        );
 
-$iconClasses = Flux::classes()
-    ->add('opacity-75')
-    ->add(
-        match ($size) {
-            'lg' => 'size-8',
-            default => 'size-6',
-            'sm' => 'size-5',
-            'xs' => 'size-4',
-        },
-    );
+    $badgeColor =
+        $attributes->pluck('badge:color') ?: (is_object($badge) ? $badge?->attributes?->pluck('color') : null);
+    $badgeCircle =
+        $attributes->pluck('badge:circle') ?: (is_object($badge) ? $badge?->attributes?->pluck('circle') : null);
+    $badgePosition =
+        $attributes->pluck('badge:position') ?: (is_object($badge) ? $badge?->attributes?->pluck('position') : null);
+    $badgeVariant =
+        $attributes->pluck('badge:variant') ?: (is_object($badge) ? $badge?->attributes?->pluck('variant') : null);
 
-$badgeColor =
-    $attributes->pluck('badge:color') ?: (is_object($badge) ? $badge?->attributes?->pluck('color') : null);
-$badgeCircle =
-    $attributes->pluck('badge:circle') ?: (is_object($badge) ? $badge?->attributes?->pluck('circle') : null);
-$badgePosition =
-    $attributes->pluck('badge:position') ?: (is_object($badge) ? $badge?->attributes?->pluck('position') : null);
-$badgeVariant =
-    $attributes->pluck('badge:variant') ?: (is_object($badge) ? $badge?->attributes?->pluck('variant') : null);
-
-$badgeClasses = Flux::classes()
-    ->add('absolute ring-[2px] ring-zinc-900 z-10')
-    ->add(
-        match ($size) {
-            default => 'h-3 min-w-3',
-            'sm' => 'h-2 min-w-2',
-            'xs' => 'h-2 min-w-2',
-        },
-    )
-    ->add('flex items-center justify-center tabular-nums overflow-hidden')
-    ->add('text-[.625rem] text-white font-medium')
-    ->add($badgeCircle ? 'rounded-full' : 'rounded-[3px]')
-    ->add(
-        $badgeVariant === 'outline'
-            ? [
-                'after:absolute after:inset-[3px] after:bg-zinc-900',
-                $badgeCircle ? 'after:rounded-full' : 'after:rounded-[1px]',
-            ]
-            : [],
-    )
-    ->add(
-        match ($badgePosition) {
-            'top left' => 'top-0 left-0',
-            'top right' => 'top-0 right-0',
-            'bottom left' => 'bottom-0 left-0',
-            'bottom right' => 'bottom-0 right-0',
-            default => 'bottom-0 right-0',
-        },
-    )
-    ->add(
-        match ($badgeColor) {
-            'red' => 'bg-red-400',
-            'orange' => 'bg-orange-400',
-            'amber' => 'bg-amber-400',
-            'yellow' => 'bg-yellow-400',
-            'lime' => 'bg-lime-400',
-            'green' => 'bg-green-400',
-            'emerald' => 'bg-emerald-400',
-            'teal' => 'bg-teal-400',
-            'cyan' => 'bg-cyan-400',
-            'sky' => 'bg-sky-400',
-            'blue' => 'bg-blue-400',
-            'indigo' => 'bg-indigo-400',
-            'violet' => 'bg-violet-400',
-            'purple' => 'bg-purple-400',
-            'fuchsia' => 'bg-fuchsia-400',
-            'pink' => 'bg-pink-400',
-            'rose' => 'bg-rose-400',
-            'zinc' => 'bg-zinc-300',
-            'gray' => 'bg-zinc-300',
-            default => 'bg-zinc-900',
+    $badgeClasses = Flux::classes()
+        ->add('absolute ring-[2px] ring-zinc-900 z-10')
+        ->add(
+            match ($size) {
+                default => 'h-3 min-w-3',
+                'sm' => 'h-2 min-w-2',
+                'xs' => 'h-2 min-w-2',
+            },
+        )
+        ->add('flex items-center justify-center tabular-nums overflow-hidden')
+        ->add('text-[.625rem] text-white font-medium')
+        ->add($badgeCircle ? 'rounded-full' : 'rounded-[3px]')
+        ->add(
+            $badgeVariant === 'outline'
+                ? [
+                    'after:absolute after:inset-[3px] after:bg-zinc-900',
+                    $badgeCircle ? 'after:rounded-full' : 'after:rounded-[1px]',
+                ]
+                : [],
+        )
+        ->add(
+            match ($badgePosition) {
+                'top left' => 'top-0 left-0',
+                'top right' => 'top-0 right-0',
+                'bottom left' => 'bottom-0 left-0',
+                'bottom right' => 'bottom-0 right-0',
+                default => 'bottom-0 right-0',
+            },
+        )
+        ->add(
+            match ($badgeColor) {
+                'red' => 'bg-red-400',
+                'orange' => 'bg-orange-400',
+                'amber' => 'bg-amber-400',
+                'yellow' => 'bg-yellow-400',
+                'lime' => 'bg-lime-400',
+                'green' => 'bg-green-400',
+                'emerald' => 'bg-emerald-400',
+                'teal' => 'bg-teal-400',
+                'cyan' => 'bg-cyan-400',
+                'sky' => 'bg-sky-400',
+                'blue' => 'bg-blue-400',
+                'indigo' => 'bg-indigo-400',
+                'violet' => 'bg-violet-400',
+                'purple' => 'bg-purple-400',
+                'fuchsia' => 'bg-fuchsia-400',
+                'pink' => 'bg-pink-400',
+                'rose' => 'bg-rose-400',
+                'zinc' => 'bg-zinc-300',
+                'gray' => 'bg-zinc-300',
+                default => 'bg-zinc-900',
             },
         );
 
