@@ -83,7 +83,7 @@ beforeEach(function (): void {
 });
 
 describe('On PC', function (): void {
-    it('reacts from the smiley beside the other person\'s message', function (): void {
+    it("reacts from the smiley beside the other person's message", function (): void {
         $this->actingAs($this->alice);
         $id = $this->bobMessage->id;
 
@@ -175,7 +175,7 @@ describe('On PC', function (): void {
         expect(chatLayout($page, "((c, t) => Math.abs((c.top + c.bottom) / 2 - (t.top + t.bottom) / 2) <= 4 && c.left > t.right)(rect('reaction-chip-{$id}-heart'), rect('message-time-{$id}'))"))->toBeTrue();
     });
 
-    it('shows the other person\'s reaction under your own message, left of the time and without a smiley', function (): void {
+    it("shows the other person's reaction under your own message, left of the time and without a smiley", function (): void {
         $this->bobMessage->reactions()->create(['user_id' => $this->alice->id, 'emoji_id' => $this->heart->id]);
         $this->actingAs($this->bob);
         $id = $this->bobMessage->id;
@@ -223,7 +223,7 @@ describe('On phones', function (): void {
         $this->actingAs($this->alice);
     });
 
-    it('opens the picker by holding the other person\'s message', function (int $width, int $height): void {
+    it("opens the picker by holding the other person's message", function (int $width, int $height): void {
         $id = $this->bobMessage->id;
         $picker = sprintf('[data-test="reaction-picker-%d"]', $id);
 
@@ -320,7 +320,7 @@ describe('On phones', function (): void {
         $page->wait(0.7)->assertMissing(sprintf('[data-test="reaction-picker-%d"]', $id));
     });
 
-    it('opens the picker from the phone\'s own long-press', function (): void {
+    it("opens the picker from the phone's own long-press", function (): void {
         $id = $this->bobMessage->id;
 
         $page = visit(route('chat', ['conversationHash' => $this->conversation->hash_id]))

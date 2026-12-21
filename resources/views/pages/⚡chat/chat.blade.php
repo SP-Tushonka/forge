@@ -450,7 +450,8 @@
                                                 :whitelist="$this->reactionWhitelist"
                                                 :can-react="$this->canReactToMessages"
                                             >
-                                                <div class="rounded-lg bg-gray-900 px-3 py-1.5 text-gray-100 shadow-sm">
+                                                <div
+                                                    class="rounded-lg bg-gray-900 px-3 py-1.5 text-gray-100 shadow-sm">
                                                     <div class="user-markdown-message max-w-none text-sm">
                                                         {!! $message->content_html !!}</div>
                                                 </div>

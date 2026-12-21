@@ -11,7 +11,10 @@
         type="button"
         @class([
             'pointer-coarse:py-1 flex items-center gap-1 rounded-full border px-2 py-0.5 transition',
-            'border-cyan-500 bg-cyan-950/40 text-cyan-300' => in_array($item->id, $mine, true),
+            'border-cyan-500 bg-cyan-950/40 text-cyan-300' => in_array(
+                $item->id,
+                $mine,
+                true),
             'border-gray-700 text-gray-300' => !in_array($item->id, $mine, true),
             'hover:border-cyan-600' => $canReact,
             'cursor-default' => !$canReact,
