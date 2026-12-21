@@ -9,6 +9,8 @@ use App\Enums\ModSortOrder;
 use App\Models\Mod;
 use App\Models\SptVersion;
 use App\Support\SemiJoinHint;
+use App\Support\UpdatedWindow;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Cache;
@@ -28,6 +30,7 @@ final class ModFilter
         'category',
         'fikaCompatibility',
         'sptVersions',
+        'updated',
     ];
 
     /**
@@ -200,6 +203,24 @@ final class ModFilter
                 ->unless($showDisabled, fn (Builder $q): Builder => $q->where('disabled', false))
                 ->where('fika_compatibility', FikaCompatibility::Compatible->value);
         });
+    }
+
+    /**
+     * Keep the mods whose latest update falls inside the window.
+     *
+     * @return Builder<Mod>
+     */
+    private function updated(mixed $window): Builder
+    {
+        if (! $window instanceof UpdatedWindow) {
+            return $this->builder;
+        }
+
+        $showDisabled = auth()->user()?->isModOrAdmin() ?? false;
+
+        return $this->builder
+            ->when($window->start(), fn (Builder $query, CarbonImmutable $start): Builder => $query->where(Mod::latestUpdateQuery($showDisabled), '>=', $start))
+            ->when($window->end(), fn (Builder $query, CarbonImmutable $end): Builder => $query->where(Mod::latestUpdateQuery($showDisabled), '<', $end));
     }
 
     /**

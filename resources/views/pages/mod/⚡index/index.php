@@ -10,6 +10,8 @@ use App\Models\ModVersion;
 use App\Models\SptVersion;
 use App\Support\DataTransferObjects\ActiveFilterChip;
 use App\Support\IgnoredContent;
+use App\Support\Timezone;
+use App\Support\UpdatedWindow;
 use App\Traits\Livewire\ModeratesMod;
 use App\Traits\Livewire\ProvidesReactionSummary;
 use Illuminate\Database\Eloquent\Builder;
@@ -91,6 +93,24 @@ new #[Layout('layouts::base')] class extends Component
     public mixed $fikaCompatibility = false;
 
     /**
+     * The updated window preset key, one of UpdatedWindow::presetLabels().
+     */
+    #[Url(as: 'updated', except: '')]
+    public mixed $period = '';
+
+    /**
+     * The first day of a custom updated window, as Y-m-d.
+     */
+    #[Url(as: 'from', except: '')]
+    public mixed $periodFrom = '';
+
+    /**
+     * The last day of a custom updated window, as Y-m-d.
+     */
+    #[Url(as: 'to', except: '')]
+    public mixed $periodTo = '';
+
+    /**
      * Called when a component is created.
      */
     public function mount(): void
@@ -110,6 +130,18 @@ new #[Layout('layouts::base')] class extends Component
 
         if (! is_bool($this->fikaCompatibility)) {
             $this->fikaCompatibility = false;
+        }
+
+        if (! $this->isPeriodPreset($this->period)) {
+            $this->period = '';
+        }
+
+        if (! is_string($this->periodFrom)) {
+            $this->periodFrom = '';
+        }
+
+        if (! is_string($this->periodTo)) {
+            $this->periodTo = '';
         }
 
         // Set default versions if none provided via URL
@@ -135,6 +167,7 @@ new #[Layout('layouts::base')] class extends Component
         $this->featured = 'include';
         $this->category = '';
         $this->fikaCompatibility = false;
+        $this->reset('period', 'periodFrom', 'periodTo');
 
         unset($this->splitSptVersions); // Clear computed property cache
     }
@@ -150,6 +183,7 @@ new #[Layout('layouts::base')] class extends Component
             'category' => $this->category = '',
             'fika' => $this->fikaCompatibility = false,
             'versions' => $this->sptVersions = $this->defaultSptVersions(),
+            'updated' => $this->reset('period', 'periodFrom', 'periodTo'),
             default => null,
         };
 
@@ -206,6 +240,39 @@ new #[Layout('layouts::base')] class extends Component
         if (ModSortOrder::tryFrom($value) === null) {
             $this->order = 'created';
         }
+    }
+
+    /**
+     * Picking a preset (or All time) replaces any custom range.
+     */
+    public function updatedPeriod(mixed $value): void
+    {
+        if (! $this->isPeriodPreset($value)) {
+            $this->period = '';
+        }
+
+        $this->periodFrom = '';
+        $this->periodTo = '';
+        $this->resetPage();
+    }
+
+    /**
+     * Narrow the listing to a custom range of whole days, replacing any preset.
+     */
+    public function applyPeriodRange(string $from, string $to): void
+    {
+        $this->period = '';
+        $this->periodFrom = $from;
+        $this->periodTo = $to;
+        $this->resetPage();
+    }
+
+    /**
+     * The updated window the listing is narrowed to, or null for All time.
+     */
+    public function timeWindow(): ?UpdatedWindow
+    {
+        return UpdatedWindow::resolve($this->period, $this->periodFrom, $this->periodTo, Timezone::resolve(auth()->user()?->timezone));
     }
 
     /**
@@ -290,6 +357,12 @@ new #[Layout('layouts::base')] class extends Component
             $chips[] = new ActiveFilterChip('category', $categoryTitle, "clearFilter('category')");
         }
 
+        $window = $this->timeWindow();
+
+        if ($window instanceof UpdatedWindow) {
+            $chips[] = new ActiveFilterChip('updated', $window->label(), "clearFilter('updated')");
+        }
+
         return $chips;
     }
 
@@ -316,6 +389,10 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function getDisplayVersion(Mod $mod, bool $includeLegacy): ?ModVersion
     {
+        if ($this->cardsShowNewestUpload() && $mod->latestUpdatedVersion !== null) {
+            return $mod->latestUpdatedVersion;
+        }
+
         $version = $mod->latestVersion;
 
         if ($includeLegacy && ! $version && $mod->latestLegacyVersion) {
@@ -340,6 +417,7 @@ new #[Layout('layouts::base')] class extends Component
             'sptVersions' => $this->sptVersions,
             'category' => $this->category,
             'fikaCompatibility' => $this->fikaCompatibility,
+            'updated' => $this->timeWindow(),
         ]);
 
         $builder = $filters->apply()->withoutIgnoredBy(auth()->user());
@@ -356,6 +434,10 @@ new #[Layout('layouts::base')] class extends Component
             $relations[] = 'latestLegacyVersion.latestSptVersion';
         }
 
+        if ($this->cardsShowNewestUpload()) {
+            $relations[] = 'latestUpdatedVersion.latestSptVersion';
+        }
+
         $modCollection->loadMissing($relations);
 
         $this->redirectOutOfBoundsPage($paginatedMods);
@@ -363,6 +445,20 @@ new #[Layout('layouts::base')] class extends Component
         $this->rememberReactableIds($paginatedMods->items());
 
         return ['mods' => $paginatedMods, 'includeLegacy' => $includeLegacy];
+    }
+
+    /**
+     * Whether the cards show the newest upload instead of the highest version, so their date matches the window or
+     * the Recently Updated sort.
+     */
+    private function cardsShowNewestUpload(): bool
+    {
+        return $this->timeWindow() instanceof UpdatedWindow || $this->order === ModSortOrder::Updated->value;
+    }
+
+    private function isPeriodPreset(mixed $value): bool
+    {
+        return is_string($value) && array_key_exists($value, UpdatedWindow::presetLabels());
     }
 
     /**
@@ -503,12 +599,17 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Build the cache key for the paginator total. Returns null when a search query is set, the viewer has ignored content,
-     * the category slug is unknown, or the version selection contains values outside the filter options.
+     * Build the cache key for the paginator total. Returns null when a search query or updated window is set, the viewer
+     * has ignored content, the category slug is unknown, or the version selection contains values outside the filter
+     * options.
      */
     private function modTotalCacheKey(): ?string
     {
         if (IgnoredContent::hasAny(auth()->user())) {
+            return null;
+        }
+
+        if ($this->timeWindow() instanceof UpdatedWindow) {
             return null;
         }
 
