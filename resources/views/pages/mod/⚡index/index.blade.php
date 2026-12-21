@@ -211,7 +211,8 @@
                     </div>
 
                     {{-- Sort Dropdown --}}
-                    <div class="order-3 flex flex-shrink-0 items-center self-stretch border-r border-gray-700 md:order-4">
+                    <div
+                        class="order-3 flex flex-shrink-0 items-center self-stretch border-r border-gray-700 md:order-4">
                         <div
                             class="relative inline-block px-3 sm:px-3 lg:px-3 xl:px-4"
                             x-data="{ isSortOpen: false }"
@@ -295,7 +296,7 @@
                     {{-- Updated Dropdown --}}
                     @php($window = $this->timeWindow())
                     @php($windowLabel = $window?->shortLabel() ?? __('All time'))
-                    @php($windowKey = $window === null ? '' : ($window->preset ?? 'custom'))
+                    @php($windowKey = $window === null ? '' : $window->preset ?? 'custom')
                     <div class="order-4 flex flex-shrink-0 items-center self-stretch md:order-5">
                         <div
                             class="relative inline-block px-3 sm:px-3 lg:px-3 xl:px-4"
@@ -313,7 +314,8 @@
                                     aria-haspopup="true"
                                     data-test="updated-filter-button"
                                 >
-                                    <span class="hidden xl:inline">{{ __('Updated: :window', ['window' => $windowLabel]) }}</span>
+                                    <span
+                                        class="hidden xl:inline">{{ __('Updated: :window', ['window' => $windowLabel]) }}</span>
                                     <span class="inline-flex items-center gap-1 xl:hidden">
                                         <flux:icon.clock
                                             variant="micro"
