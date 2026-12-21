@@ -21,6 +21,12 @@
                                 icon:trailing="pencil-square"
                             >Edit Addon</flux:menu.item>
                         @endcachedCan
+                        @cachedCan('viewStats', $this->addon)
+                            <flux:menu.item
+                                href="{{ route('addon.stats', ['addonId' => $this->addonId, 'slug' => $this->addon->slug]) }}"
+                                icon:trailing="chart-bar"
+                            >View Stats</flux:menu.item>
+                        @endcachedCan
                         @cachedCan('viewTeam', [App\Models\Collaborator::class, $this->addon])
                             <flux:menu.item
                                 href="{{ route('addon.collaborators', ['addonId' => $this->addonId, 'slug' => $this->addon->slug]) }}"
@@ -94,6 +100,12 @@
                             >Edit Addon</flux:menu.item>
                         @endcachedCan
                         @unless ($this->addon->isCollaborator(auth()->user()))
+                            @cachedCan('viewStats', $this->addon)
+                                <flux:menu.item
+                                    href="{{ route('addon.stats', ['addonId' => $this->addonId, 'slug' => $this->addon->slug]) }}"
+                                    icon:trailing="chart-bar"
+                                >View Stats</flux:menu.item>
+                            @endcachedCan
                             @cachedCan('viewTeam', [App\Models\Collaborator::class, $this->addon])
                                 <flux:menu.item
                                     href="{{ route('addon.collaborators', ['addonId' => $this->addonId, 'slug' => $this->addon->slug]) }}"

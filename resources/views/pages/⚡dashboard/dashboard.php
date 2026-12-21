@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Enums\StatsSubject;
 use App\Models\User;
-use App\Services\ModStatsService;
-use App\Support\DataTransferObjects\StatsRange;
+use App\Services\StatsService;
+use App\Traits\Livewire\HasStatsRange;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -12,16 +13,15 @@ use Livewire\Component;
 
 new #[Layout('layouts::base')] class extends Component
 {
+    use HasStatsRange;
+
     /**
      * @var list<string>
      */
     private const array SORTABLE = ['name', 'downloads', 'views'];
 
     #[Url]
-    public string $days = '30';
-
-    #[Url]
-    public string $grain = 'daily';
+    public string $tab = 'mods';
 
     #[Url]
     public string $sortBy = 'downloads';
@@ -29,11 +29,12 @@ new #[Layout('layouts::base')] class extends Component
     #[Url]
     public string $sortDirection = 'desc';
 
-    public function updatedDays(): void
+    /**
+     * Put the switch on the tab that is shown when the URL asks for one the user doesn't have.
+     */
+    public function mount(): void
     {
-        if ($this->days === '7') {
-            $this->grain = 'daily';
-        }
+        $this->tab = $this->subject === StatsSubject::Addon ? 'addons' : 'mods';
     }
 
     public function sort(string $column): void
@@ -46,10 +47,29 @@ new #[Layout('layouts::base')] class extends Component
         $this->sortBy = $column;
     }
 
+    /**
+     * What the user has stats for.
+     *
+     * @return list<StatsSubject>
+     */
     #[Computed]
-    public function range(): StatsRange
+    public function subjects(): array
     {
-        return StatsRange::make($this->days, $this->grain);
+        return array_values(array_filter(
+            StatsSubject::cases(),
+            fn (StatsSubject $subject): bool => resolve(StatsService::class)->accessibleIds($subject, $this->user()) !== [],
+        ));
+    }
+
+    /**
+     * What the open tab is about, or null when the user has neither mods nor addons.
+     */
+    #[Computed]
+    public function subject(): ?StatsSubject
+    {
+        $wanted = $this->tab === 'addons' ? StatsSubject::Addon : StatsSubject::Mod;
+
+        return in_array($wanted, $this->subjects, true) ? $wanted : ($this->subjects[0] ?? null);
     }
 
     /**
@@ -58,10 +78,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function report(): array
     {
-        $user = auth()->user();
-        abort_unless($user instanceof User, 403);
-
-        return resolve(ModStatsService::class)->forUser($user, $this->range);
+        return resolve(StatsService::class)->overview($this->subject ?? StatsSubject::Mod, $this->user(), $this->range);
     }
 
     /**
@@ -70,15 +87,23 @@ new #[Layout('layouts::base')] class extends Component
      * @return list<array<string, mixed>>
      */
     #[Computed]
-    public function mods(): array
+    public function rows(): array
     {
-        /** @var list<array<string, mixed>> $mods */
-        $mods = $this->report['mods'];
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->report['items'];
         $column = in_array($this->sortBy, self::SORTABLE, true) ? $this->sortBy : 'downloads';
         $ascending = $this->sortDirection === 'asc';
 
-        usort($mods, fn (array $a, array $b): int => $ascending ? $a[$column] <=> $b[$column] : $b[$column] <=> $a[$column]);
+        usort($rows, fn (array $a, array $b): int => $ascending ? $a[$column] <=> $b[$column] : $b[$column] <=> $a[$column]);
 
-        return $mods;
+        return $rows;
+    }
+
+    private function user(): User
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 };

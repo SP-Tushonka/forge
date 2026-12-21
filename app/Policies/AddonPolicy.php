@@ -296,6 +296,23 @@ final class AddonPolicy
     }
 
     /**
+     * Determine whether the user can view the addon's stats: its owner, members holding View stats, and staff
+     * administrators. Moderators are deliberately excluded.
+     */
+    public function viewStats(User $user, Addon $addon): bool
+    {
+        if (! $user->hasVerifiedEmail()) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return $addon->collaboratorCan($user, CollaboratorPermission::ViewStats);
+    }
+
+    /**
      * Determine whether the user can report an addon.
      *
      * Authentication and email verification are required.

@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
-use App\Enums\ModStatsSource;
+use App\Enums\StatsSource;
+use App\Enums\StatsSubject;
 use App\Services\CloudflareAnalyticsService;
-use App\Support\ModStats\DownloadStatsCollector;
-use App\Support\ModStats\ModStatsState;
-use App\Support\ModStats\ModStatsWriter;
+use App\Support\Stats\DownloadStatsCollector;
+use App\Support\Stats\StatsState;
+use App\Support\Stats\StatsWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,9 +22,10 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Reconciles one UTC day of mod stats with its sources: page views from Cloudflare and downloads from tracking_events.
- * The sources are independent. Views go first because a Cloudflare failure only skips them; a downloads failure throws
- * so the job retries, and must not cost the views already written.
+ * Reconciles one UTC day of mod and addon stats with their sources: page views from Cloudflare and downloads from
+ * tracking_events. The sources are independent. Views go first because a Cloudflare failure only skips them; a downloads
+ * failure throws so the job retries, and must not cost the views already written. Mods go before addons for the same
+ * reason.
  */
 #[Timeout(300)]
 #[Tries(3)]
@@ -45,82 +47,113 @@ final class SyncModStatsForDayJob implements ShouldBeUnique, ShouldQueue
 
     private const float DRIFT_THRESHOLD = 0.02;
 
+    /**
+     * Declared here, not promoted: a job queued before this property existed unserializes to the default.
+     */
+    public bool $addonsOnly = false;
+
     public function __construct(public readonly string $date) {}
+
+    /**
+     * A run that leaves mods alone, for filling in addon history. Recounting old mod days would lower them, because the
+     * events of deleted accounts and versions are gone.
+     */
+    public static function forAddons(string $date): self
+    {
+        $job = new self($date);
+        $job->addonsOnly = true;
+
+        return $job;
+    }
 
     public function uniqueId(): string
     {
-        return $this->date;
+        return $this->addonsOnly ? 'addons:'.$this->date : $this->date;
     }
 
     public function handle(
         DownloadStatsCollector $collector,
         CloudflareAnalyticsService $cloudflare,
-        ModStatsWriter $writer,
-        ModStatsState $state,
+        StatsWriter $writer,
+        StatsState $state,
     ): void {
         $day = CarbonImmutable::parse($this->date, 'UTC')->startOfDay();
         $today = CarbonImmutable::now('UTC')->startOfDay();
 
-        $this->syncViews($day, $today, $cloudflare, $writer, $state);
-        $this->syncDownloads($day, $today, $collector, $writer, $state);
+        foreach ($this->addonsOnly ? [StatsSubject::Addon] : [StatsSubject::Mod, StatsSubject::Addon] as $subject) {
+            $this->syncViews($subject, $day, $today, $cloudflare, $writer, $state);
+            $this->syncDownloads($subject, $day, $today, $collector, $writer, $state);
+        }
     }
 
     public function failed(?Throwable $exception): void
     {
         Log::error('SyncModStatsForDayJob failed', [
             'date' => $this->date,
+            'addons_only' => $this->addonsOnly,
             'error' => $exception?->getMessage(),
         ]);
     }
 
-    private function syncViews(CarbonImmutable $day, CarbonImmutable $today, CloudflareAnalyticsService $cloudflare, ModStatsWriter $writer, ModStatsState $state): void
+    private function syncViews(StatsSubject $subject, CarbonImmutable $day, CarbonImmutable $today, CloudflareAnalyticsService $cloudflare, StatsWriter $writer, StatsState $state): void
     {
         if ($day->lt($today->subDays(self::VIEWS_MAX_AGE_DAYS))) {
             return;
         }
 
         // The service has already logged why; unknown views must never be written as zero.
-        $views = $cloudflare->modPageViews($day, $day->addDay()->min(CarbonImmutable::now('UTC')));
+        $views = $cloudflare->pageViews($subject, $day, $day->addDay()->min(CarbonImmutable::now('UTC')));
 
         if ($views === null) {
             return;
         }
 
-        $views = $writer->knownModsOnly($views);
-        $this->warnOnDrift(ModStatsSource::Views, $day, $today, $writer, array_sum($views));
+        $views = $writer->knownOnly($subject, $views);
+        $this->warnOnDrift($subject, StatsSource::Views, $day, $today, $writer, array_sum($views));
 
-        if ($writer->writeViews($day, $views)) {
+        if ($writer->writeViews($subject, $day, $views)) {
             $state->bumpVersion();
         }
 
-        $state->markSynced(ModStatsSource::Views);
+        $this->markSynced($subject, StatsSource::Views, $state);
     }
 
-    private function syncDownloads(CarbonImmutable $day, CarbonImmutable $today, DownloadStatsCollector $collector, ModStatsWriter $writer, ModStatsState $state): void
+    private function syncDownloads(StatsSubject $subject, CarbonImmutable $day, CarbonImmutable $today, DownloadStatsCollector $collector, StatsWriter $writer, StatsState $state): void
     {
-        $rows = $collector->forDay($day);
-        $this->warnOnDrift(ModStatsSource::Downloads, $day, $today, $writer, array_sum(array_column($rows, 'downloads')));
+        $rows = $collector->forDay($subject, $day);
+        $this->warnOnDrift($subject, StatsSource::Downloads, $day, $today, $writer, array_sum(array_column($rows, 'downloads')));
 
-        if ($writer->writeDownloads($day, $rows)) {
+        if ($writer->writeDownloads($subject, $day, $rows)) {
             $state->bumpVersion();
         }
 
-        $state->markSynced(ModStatsSource::Downloads);
+        $this->markSynced($subject, StatsSource::Downloads, $state);
     }
 
-    private function warnOnDrift(ModStatsSource $source, CarbonImmutable $day, CarbonImmutable $today, ModStatsWriter $writer, int $fresh): void
+    /**
+     * app:mod-stats-status reads these marks, so only mods set them: an addon backfill must not hide a stalled mod sync.
+     */
+    private function markSynced(StatsSubject $subject, StatsSource $source, StatsState $state): void
+    {
+        if ($subject === StatsSubject::Mod) {
+            $state->markSynced($source);
+        }
+    }
+
+    private function warnOnDrift(StatsSubject $subject, StatsSource $source, CarbonImmutable $day, CarbonImmutable $today, StatsWriter $writer, int $fresh): void
     {
         if ($day->gt($today->subDays(self::DRIFT_MIN_AGE_DAYS))) {
             return;
         }
 
-        $stored = $writer->storedTotal($day, $source);
+        $stored = $writer->storedTotal($subject, $day, $source);
 
         if ($stored === 0 || abs($fresh - $stored) / $stored <= self::DRIFT_THRESHOLD) {
             return;
         }
 
-        Log::warning('Mod stats drifted on a settled day', [
+        Log::warning('Stats drifted on a settled day', [
+            'subject' => $subject->value,
             'date' => $day->toDateString(),
             'source' => $source->value,
             'stored' => $stored,

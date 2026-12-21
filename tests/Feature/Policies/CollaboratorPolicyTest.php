@@ -145,7 +145,7 @@ it('refuses boxes that do not apply to addons', function (): void {
     $addon = Addon::factory()->create(['owner_id' => $this->owner->id]);
 
     expect(teamCan($this->owner, 'grant', $addon, P::TriageIssues))->toBeFalse()
-        ->and(teamCan($this->moderator, 'grant', $addon, P::ViewStats))->toBeFalse()
+        ->and(teamCan($this->moderator, 'grant', $addon, P::ManageAddons))->toBeFalse()
         ->and(teamCan($this->owner, 'grant', $addon, P::PinComments))->toBeTrue();
 });
 

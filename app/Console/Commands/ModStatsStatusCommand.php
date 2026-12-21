@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Enums\ModStatsSource;
-use App\Support\ModStats\ModStatsState;
+use App\Enums\StatsSource;
+use App\Support\Stats\StatsState;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
 #[Signature('app:mod-stats-status {--max-age=120 : Minutes after which a source counts as stale}')]
 final class ModStatsStatusCommand extends Command
 {
-    public function handle(ModStatsState $state): int
+    public function handle(StatsState $state): int
     {
         $maxAge = $this->option('max-age');
         $maxAge = is_numeric($maxAge) ? (int) $maxAge : 120;
@@ -23,7 +23,7 @@ final class ModStatsStatusCommand extends Command
         $now = CarbonImmutable::now('UTC');
         $healthy = true;
 
-        foreach (ModStatsSource::cases() as $source) {
+        foreach (StatsSource::cases() as $source) {
             $synced = $state->lastSynced($source);
 
             if (! $synced instanceof CarbonImmutable) {

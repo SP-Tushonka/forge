@@ -13,7 +13,7 @@ use App\Models\ModVersionBuild;
 use App\Services\License\CustomLicenseVerificationService;
 use App\Support\IgnoredContent;
 use App\Support\LastDownloads;
-use App\Support\ModStats\DownstreamModsQuery;
+use App\Support\Stats\DownstreamModsQuery;
 use App\Traits\Livewire\HandlesIgnoredContent;
 use App\Traits\Livewire\HandlesReactions;
 use App\Traits\Livewire\ModeratesAddon;
