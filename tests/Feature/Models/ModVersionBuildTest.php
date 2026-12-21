@@ -177,6 +177,15 @@ describe('verification status refresh', function (): void {
             ->last_verified_at->not->toBeNull();
     });
 
+    it('refreshes the verification status when the file tree is larger than the database sort buffer', function (): void {
+        $build = ModVersionBuild::factory()->create();
+        VerificationResult::factory()->forBuild($build)->passed()->oversizedFileTree()->create();
+
+        $build->refreshVerificationStatus();
+
+        expect($build->refresh()->verification_status)->toBe(VerificationStatus::Passed);
+    });
+
     it('clears the verification status when no completed results remain', function (): void {
         $build = ModVersionBuild::factory()->create();
         $build->updateQuietly(['verification_status' => VerificationStatus::Passed, 'last_verified_at' => now()]);
