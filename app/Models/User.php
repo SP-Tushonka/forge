@@ -630,11 +630,12 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     }
 
     /**
-     * Update the user's last seen timestamp.
+     * Update the user's last seen timestamp. Saved quietly because Scout re-indexes the user on every save, and the
+     * timestamp isn't in the search data.
      */
     public function updateLastSeen(): void
     {
-        $this->update(['last_seen_at' => now()]);
+        $this->updateQuietly(['last_seen_at' => now()]);
     }
 
     /**
