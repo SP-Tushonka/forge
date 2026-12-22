@@ -104,8 +104,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         $this->honeypotData = new HoneypotData();
 
-        $this->addon = Addon::query()
-            ->with(['sourceCodeLinks', 'memberships.grants', 'mod'])
+        $this->addon = Addon::with(['sourceCodeLinks', 'memberships.grants', 'mod'])
             ->findOrFail($addonId);
 
         $this->authorize('update', $this->addon);

@@ -64,6 +64,6 @@ it('shows the banner on the profile of an ignored user', function (): void {
     $this->viewer->ignoreUser($this->target);
     $url = route('user.show', ['userId' => $this->target->id, 'slug' => $this->target->slug]);
 
-    $this->actingAs($this->viewer)->get($url)->assertSee('data-test="ignored-content-banner"', false);
-    $this->actingAs(User::factory()->create())->get($url)->assertDontSee('data-test="ignored-content-banner"', false);
+    $this->actingAs($this->viewer)->get($url)->assertSeeHtml('data-test="ignored-content-banner"');
+    $this->actingAs(User::factory()->create())->get($url)->assertDontSeeHtml('data-test="ignored-content-banner"');
 });

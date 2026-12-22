@@ -36,7 +36,7 @@ final class ModSeeder extends Seeder
         $modVersionCount = $counts['modVersion'];
 
         /** @var non-empty-list<int> $licenseIds */
-        $licenseIds = License::factory($licenseCount)->create()->pluck('id')->all();
+        $licenseIds = License::factory()->count($licenseCount)->create()->pluck('id')->all();
         /** @var list<int> $categoryIds */
         $categoryIds = ModCategory::query()->pluck('id')->all();
         /** @var list<int> $userIds */
@@ -152,13 +152,16 @@ final class ModSeeder extends Seeder
      */
     private function addCollaborators(array $modIds, array $userIds): void
     {
-        $users = User::query()->whereIn('id', $userIds)->get(['id']);
+        $users = User::query()->whereKey($userIds)->get(['id']);
 
-        foreach (Mod::query()->withoutGlobalScopes()->whereIn('id', $modIds)->get(['id', 'owner_id']) as $mod) {
-            $candidates = $users->where('id', '!=', $mod->owner_id)->values()->all();
+        foreach (Mod::query()->withoutGlobalScopes()->whereKey($modIds)->get(['id', 'owner_id']) as $mod) {
+            $candidates = array_values($users->where('id', '!=', $mod->owner_id)->all());
             $count = min(random_int(0, 2), count($candidates));
-
             if ($count === 0) {
+                continue;
+            }
+
+            if ($candidates === []) {
                 continue;
             }
 

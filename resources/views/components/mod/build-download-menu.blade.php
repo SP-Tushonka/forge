@@ -14,11 +14,11 @@
         },
         pick(row, modal) {
             const newest = this.newest(row)
-
+    
             if (newest !== null) {
                 localStorage.setItem('forge.lastSptVersion', newest)
             }
-
+    
             $flux.modal(modal).show()
         },
     }"

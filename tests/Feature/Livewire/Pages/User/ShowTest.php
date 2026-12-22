@@ -231,7 +231,7 @@ describe('cover banner', function (): void {
         ]));
 
         $response->assertStatus(200);
-        $response->assertSee($user->cover_photo_url, false);
+        $response->assertSeeHtml($user->cover_photo_url);
         $response->assertDontSee($user->cover_photo_gradient);
     });
 });
@@ -923,7 +923,7 @@ describe('search indexing', function (): void {
         ]));
 
         $response->assertStatus(200);
-        $response->assertSee('noindex,follow', false);
+        $response->assertSeeHtml('noindex,follow');
     });
 
     it('does not mark an author profile as noindex', function (): void {
@@ -943,7 +943,7 @@ describe('search indexing', function (): void {
         ]));
 
         $response->assertStatus(200);
-        $response->assertDontSee('noindex', false);
+        $response->assertDontSeeHtml('noindex');
     });
 });
 
@@ -972,10 +972,7 @@ describe('profile actions', function (): void {
     });
 
     it('shows members the more-actions menu but not the moderation menu', function (): void {
-        $this->actingAs(User::factory()->create())
-            ->get($this->profileUrl)
-            ->assertSee('data-test="profile-more-actions"', false)
-            ->assertDontSee('data-test="profile-moderation-actions"', false);
+        $this->actingAs(User::factory()->create())->get($this->profileUrl)->assertSeeHtml('data-test="profile-more-actions"')->assertDontSeeHtml('data-test="profile-moderation-actions"');
     });
 
     it('renders the profile actions once', function (): void {
@@ -987,9 +984,7 @@ describe('profile actions', function (): void {
     });
 
     it('gives moderators the warn action', function (): void {
-        $this->actingAs(User::factory()->moderator()->create())
-            ->get($this->profileUrl)
-            ->assertSee('data-test="profile-moderation-actions"', false)
+        $this->actingAs(User::factory()->moderator()->create())->get($this->profileUrl)->assertSeeHtml('data-test="profile-moderation-actions"')
             ->assertSee('Warn User')
             ->assertDontSee('Ban User');
     });
@@ -1002,9 +997,7 @@ describe('profile actions', function (): void {
     });
 
     it('shows owners no actions', function (): void {
-        $this->actingAs($this->profileUser)
-            ->get($this->profileUrl)
-            ->assertDontSee('data-test="profile-more-actions"', false);
+        $this->actingAs($this->profileUser)->get($this->profileUrl)->assertDontSeeHtml('data-test="profile-more-actions"');
     });
 });
 

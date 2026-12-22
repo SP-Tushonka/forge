@@ -22,7 +22,7 @@ it('sends mail only to an on-demand notifiable', function (): void {
 
 it('ignores the moderation email preference', function (): void {
     $user = User::factory()->create(['email_moderation_notifications_enabled' => false]);
-    $notification = new StaffAccountActionNotification(StaffActionType::AccountLocked, null);
+    $notification = new StaffAccountActionNotification(StaffActionType::AccountLocked);
 
     expect($notification->via($user))->toContain('mail');
 });
@@ -38,7 +38,7 @@ it('includes the staff reason in the mail body', function (): void {
 
 it('renders without a reason', function (): void {
     $user = User::factory()->create();
-    $notification = new StaffAccountActionNotification(StaffActionType::PhotoRemoved, null);
+    $notification = new StaffAccountActionNotification(StaffActionType::PhotoRemoved);
 
     expect((string) $notification->toMail($user)->render())->toContain('A profile image was removed');
 });

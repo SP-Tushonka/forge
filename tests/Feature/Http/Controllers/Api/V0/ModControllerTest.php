@@ -273,7 +273,7 @@ describe('index', function (): void {
     it('includes license relationship when a filter is applied', function (): void {
         SptVersion::factory()->state(['version' => '3.8.0'])->create();
 
-        $mod = Mod::factory(['name' => 'MegaMod'])->hasVersions(1, ['spt_version_constraint' => '3.8.0'])->create();
+        $mod = Mod::factory()->state(['name' => 'MegaMod'])->hasVersions(1, ['spt_version_constraint' => '3.8.0'])->create();
 
         $response = $this->getJson('/api/v0/mods?filter[name]=MegaMod&include=license');
 

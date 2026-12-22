@@ -2,7 +2,8 @@
 
 @if ($download)
     @if ($updateAvailable)
-        <div class="flex items-start gap-2 rounded-lg bg-cyan-950/50 px-3 py-2 text-sm text-cyan-200 ring-1 ring-cyan-800/60">
+        <div
+            class="flex items-start gap-2 rounded-lg bg-cyan-950/50 px-3 py-2 text-sm text-cyan-200 ring-1 ring-cyan-800/60">
             <flux:icon.arrow-path class="mt-0.5 size-4 shrink-0" />
             <div>
                 <p class="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-semibold">

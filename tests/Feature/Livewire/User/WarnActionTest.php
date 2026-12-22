@@ -54,7 +54,7 @@ it('requires a reason and a user message', function (): void {
         ->call('warn')
         ->assertHasErrors(['reason' => 'max', 'userMessage' => 'max']);
 
-    expect(UserWarning::count())->toBe(0);
+    expect(UserWarning::query()->count())->toBe(0);
 });
 
 it('warns the member and reloads the profile', function (): void {
@@ -65,7 +65,7 @@ it('warns the member and reloads the profile', function (): void {
         ->assertHasNoErrors()
         ->assertRedirect(route('user.show', ['userId' => $this->target->id, 'slug' => $this->target->slug]));
 
-    expect(UserWarning::count())->toBe(1);
+    expect(UserWarning::query()->count())->toBe(1);
 });
 
 it('refuses members who may not warn', function (): void {
@@ -77,5 +77,5 @@ it('refuses members who may not warn', function (): void {
         ->call('warn')
         ->assertForbidden();
 
-    expect(UserWarning::count())->toBe(0);
+    expect(UserWarning::query()->count())->toBe(0);
 });

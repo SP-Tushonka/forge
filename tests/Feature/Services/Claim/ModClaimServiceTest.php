@@ -11,7 +11,7 @@ use App\Models\ModClaim;
 use App\Models\User;
 use App\Services\Claim\ModClaimService;
 
-it('drops the claimant\'s membership and invite when a claim is awarded', function (): void {
+it("drops the claimant's membership and invite when a claim is awarded", function (): void {
     $claimant = User::factory()->create();
     $mod = Mod::factory()->create(['owner_id' => null]);
     $mod->addCollaborator($claimant);
@@ -27,7 +27,7 @@ it('drops the claimant\'s membership and invite when a claim is awarded', functi
         ->and($mod->collaboratorInvitations()->where('user_id', $claimant->id)->exists())->toBeFalse();
 });
 
-it('lifts the claimant\'s comment ban when a claim is awarded', function (): void {
+it("lifts the claimant's comment ban when a claim is awarded", function (): void {
     $claimant = User::factory()->create();
     $mod = Mod::factory()->create(['owner_id' => null]);
     CommentBan::factory()->for($mod, 'bannable')->for($claimant, 'user')->create();
@@ -42,6 +42,7 @@ it('awards nothing and keeps the team when the mod is already owned', function (
     $claimant = User::factory()->create();
     $mod = Mod::factory()->create();
     $mod->addCollaborator($claimant);
+
     $claim = ModClaim::factory()->for($mod)->for($claimant)->create();
 
     $awarded = resolve(ModClaimService::class)->award($claim, ClaimVerificationMethod::Manual);

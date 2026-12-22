@@ -297,6 +297,10 @@
                             placeholder="{{ __('Explain why you are taking this action...') }}"
                             rows="3"
                         />
+
+                        @if ($this->activeComment)
+                            <x-moderation.report-picker :target="$this->activeComment" />
+                        @endif
                     </div>
 
                     <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">

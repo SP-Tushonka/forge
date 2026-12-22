@@ -9,6 +9,7 @@ use App\Models\ModIssueBan;
 use App\Models\Scopes\PublishedScope;
 use App\Models\User;
 use App\Support\Timezone;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +19,8 @@ use Livewire\Component;
 
 new class extends Component
 {
+    use LinksModerationReport;
+
     #[Locked]
     public int $modId;
 
@@ -73,13 +76,16 @@ new class extends Component
         /** @var User $actor */
         $actor = Auth::user();
 
-        resolve(LiftModIssueBan::class)->execute(
+        $reason = $this->requiresReason ? $this->liftReason : null;
+
+        $this->withModerationReport($reason ?? '', fn () => resolve(LiftModIssueBan::class)->execute(
             $this->mod->issueBans()->findOrFail($banId),
             $actor,
-            $this->requiresReason ? $this->liftReason : null,
-        );
+            $reason,
+        ), 'liftReason');
 
         $this->reset('liftReason');
+        $this->resetModerationReport();
         unset($this->bans);
 
         Flux::toast(text: __('Ban lifted.'), variant: 'success');

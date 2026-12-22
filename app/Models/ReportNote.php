@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Enums\ReportNoteKind;
 use Carbon\CarbonImmutable;
+use Database\Factories\ReportNoteFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Override;
@@ -25,6 +27,9 @@ use Override;
  */
 final class ReportNote extends Model
 {
+    /** @use HasFactory<ReportNoteFactory> */
+    use HasFactory;
+
     /**
      * Get the report this entry belongs to.
      *

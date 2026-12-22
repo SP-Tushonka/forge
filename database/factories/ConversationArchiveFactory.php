@@ -24,7 +24,7 @@ final class ConversationArchiveFactory extends Factory
         return [
             'conversation_id' => Conversation::factory(),
             'user_id' => User::factory(),
-            'archived_at' => $this->faker->dateTimeBetween('-1 month', 'now'),
+            'archived_at' => fake()->dateTimeBetween('-1 month', 'now'),
         ];
     }
 
@@ -34,7 +34,7 @@ final class ConversationArchiveFactory extends Factory
     public function recent(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'archived_at' => $this->faker->dateTimeBetween('-1 day', 'now'),
+            'archived_at' => fake()->dateTimeBetween('-1 day', 'now'),
         ]);
     }
 
@@ -44,7 +44,7 @@ final class ConversationArchiveFactory extends Factory
     public function old(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'archived_at' => $this->faker->dateTimeBetween('-6 months', '-1 month'),
+            'archived_at' => fake()->dateTimeBetween('-6 months', '-1 month'),
         ]);
     }
 }

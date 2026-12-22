@@ -85,8 +85,11 @@ final class RepairCensorMasksCommand extends Command
 
         foreach ($attributes as $attribute) {
             $original = $record->getRawOriginal($attribute);
+            if (! is_string($original)) {
+                continue;
+            }
 
-            if (! is_string($original) || ! str_contains($original, '*')) {
+            if (! str_contains($original, '*')) {
                 continue;
             }
 
@@ -155,7 +158,7 @@ final class RepairCensorMasksCommand extends Command
 
             foreach ([0, ...$candidate['fits']] as $length) {
                 $chosen[$i] = $length;
-                $visible = mb_substr_count(strip_tags(Markdown::convert($this->apply($text, $candidates, $chosen))->getContent()), '*');
+                $visible = mb_substr_count(strip_tags((string) Markdown::convert($this->apply($text, $candidates, $chosen))->getContent()), '*');
 
                 if ($visible < $fewest) {
                     $best = $length;

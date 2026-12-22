@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 describe('Mod model', function (): void {
@@ -401,7 +402,7 @@ describe('Mod model', function (): void {
             ]);
 
             $mods = Mod::query()
-                ->whereIn('id', [$modA->id, $modB->id])
+                ->whereKey([$modA->id, $modB->id])
                 ->with('latestVersion')
                 ->get()
                 ->keyBy('id');
@@ -555,7 +556,7 @@ describe('Mod model', function (): void {
 
             $response = $this->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Compatible Version Available', false);
+            $response->assertSeeHtml('Fika Compatible Version Available');
         });
 
         it('shows fika compatibility unknown when all versions are unknown', function (): void {
@@ -573,7 +574,7 @@ describe('Mod model', function (): void {
 
             $response = $this->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Compatibility Unknown', false);
+            $response->assertSeeHtml('Fika Compatibility Unknown');
         });
 
         it('shows fika incompatible when at least one version is incompatible and none are compatible', function (): void {
@@ -591,7 +592,7 @@ describe('Mod model', function (): void {
 
             $response = $this->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Incompatible', false);
+            $response->assertSeeHtml('Fika Incompatible');
         });
 
         it('shows fika incompatible when all versions are incompatible', function (): void {
@@ -609,7 +610,7 @@ describe('Mod model', function (): void {
 
             $response = $this->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Incompatible', false);
+            $response->assertSeeHtml('Fika Incompatible');
         });
 
         it('shows fika compatibility unknown when mod has no published versions', function (): void {
@@ -624,7 +625,7 @@ describe('Mod model', function (): void {
             $response = $this->actingAs($user)
                 ->get(route('mod.show', [$mod->id, $mod->slug]));
 
-            $response->assertSee('Fika Compatibility Unknown', false);
+            $response->assertSeeHtml('Fika Compatibility Unknown');
         });
     });
 });
@@ -2286,8 +2287,9 @@ describe('Cheat Notice', function (): void {
 
             // Check for the red warning box with cheat notice
             $response->assertSee('bg-red-700');
-            $response->assertSee('similar to traditional multiplayer');
-            $response->assertSee('will not work and will result in an immediate and permanent ban');
+            expect(Str::squish((string) $response->getContent()))
+                ->toContain('similar to traditional multiplayer')
+                ->toContain('will not work and will result in an immediate and permanent ban');
         });
 
         it('does not display warning when cheat notice is disabled', function (): void {

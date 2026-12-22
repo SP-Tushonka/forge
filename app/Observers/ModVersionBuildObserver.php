@@ -60,9 +60,9 @@ final class ModVersionBuildObserver
         $build->virusTotalLinks()->delete();
 
         // Read from the row: downloads counted since the build was loaded aren't in the model.
-        $downloads = (int) DB::table('mod_version_builds')->where('id', $build->id)->value('downloads');
+        $downloads = DB::table('mod_version_builds')->where('id', $build->id)->value('downloads');
 
-        DB::table('mod_versions')->where('id', $build->mod_version_id)->decrement('downloads', $downloads);
+        DB::table('mod_versions')->where('id', $build->mod_version_id)->decrement('downloads', is_numeric($downloads) ? (int) $downloads : 0);
     }
 
     /**

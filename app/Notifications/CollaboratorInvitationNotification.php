@@ -18,16 +18,13 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notification;
+use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 
+#[DeleteWhenMissingModels]
 final class CollaboratorInvitationNotification extends Notification implements Presentable, ShouldQueue
 {
     use Queueable;
     use ThrottlesOutboundEmail;
-
-    /**
-     * An invite cancelled or answered before the worker runs drops its notice instead of failing the job.
-     */
-    public bool $deleteWhenMissingModels = true;
 
     public function __construct(public CollaboratorInvitation $invitation) {}
 
@@ -116,9 +113,8 @@ final class CollaboratorInvitationNotification extends Notification implements P
      */
     private function permissionLabels(): array
     {
-        return $this->invitation->permissions
+        return array_values($this->invitation->permissions
             ->map(fn (CollaboratorPermission $permission): string => $permission->label())
-            ->values()
-            ->all();
+            ->all());
     }
 }

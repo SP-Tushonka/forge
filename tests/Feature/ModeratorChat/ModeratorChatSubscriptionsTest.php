@@ -33,7 +33,7 @@ function subscriptionChat(Mod $mod, ?User $actor): Conversation
         'is_moderation_action' => true,
         'reason' => 'Internal note',
     ]);
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
     $service->postActionEntry($event, $mod, 'Please fix the readme.');
 
     return $service->openChatFor($mod->owner);
@@ -43,7 +43,7 @@ it('the moderator whose action starts a chat is subscribed', function (): void {
     $actor = User::factory()->moderator()->create();
     $chat = subscriptionChat(Mod::factory()->create(), $actor);
 
-    expect(app(ModeratorChatService::class)->isSubscribed($chat, $actor))->toBeTrue();
+    expect(resolve(ModeratorChatService::class)->isSubscribed($chat, $actor))->toBeTrue();
 });
 
 it('a moderator whose action joins an open chat is subscribed too', function (): void {
@@ -54,7 +54,7 @@ it('a moderator whose action joins an open chat is subscribed too', function ():
     $chat = subscriptionChat($mod, $second);
 
     expect(Conversation::query()->moderatorChats()->count())->toBe(1)
-        ->and(app(ModeratorChatService::class)->subscriptionsFor($chat)->pluck('user_id')->sort()->values()->all())
+        ->and(resolve(ModeratorChatService::class)->subscriptionsFor($chat)->pluck('user_id')->sort()->values()->all())
         ->toBe(collect([$first->id, $second->id])->sort()->values()->all());
 });
 
@@ -65,7 +65,7 @@ it('an action subscribes its author to every recipient chat but never their own'
     $mod->addCollaborator($actor);
     $mod->addCollaborator($collaborator);
     subscriptionChat($mod, $actor);
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
 
     $subscribedChatUserIds = Conversation::query()->moderatorChats()->get()
         ->filter(fn (Conversation $chat): bool => $service->isSubscribed($chat, $actor))
@@ -80,7 +80,7 @@ it('an action subscribes its author to every recipient chat but never their own'
 it('unsubscribing sticks when the same moderator acts again', function (): void {
     $actor = User::factory()->moderator()->create();
     $mod = Mod::factory()->create();
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
     $chat = subscriptionChat($mod, $actor);
     $service->setSubscribed($chat, $actor, false);
 
@@ -93,9 +93,9 @@ it('a hand-typed reply does not subscribe', function (): void {
     $staff = User::factory()->moderator()->create();
     $chat = subscriptionChat(Mod::factory()->create(), User::factory()->moderator()->create());
 
-    app(ModeratorChatService::class)->postStaffReply($chat, $staff, 'We are on it.');
+    resolve(ModeratorChatService::class)->postStaffReply($chat, $staff, 'We are on it.');
 
-    expect(app(ModeratorChatService::class)->isSubscribed($chat, $staff))->toBeFalse();
+    expect(resolve(ModeratorChatService::class)->isSubscribed($chat, $staff))->toBeFalse();
 });
 
 it('an action without an author subscribes nobody', function (): void {
@@ -107,7 +107,7 @@ it('an action without an author subscribes nobody', function (): void {
 it('only staff rows count as subscribers', function (): void {
     $actor = User::factory()->moderator()->create();
     $mod = Mod::factory()->create();
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
     $chat = subscriptionChat($mod, $actor);
     $chat->subscriptions()->create(['user_id' => $mod->owner_id, 'notifications_enabled' => true]);
     $demoted = User::factory()->moderator()->create();
@@ -125,7 +125,7 @@ it('subscribers are emailed when the user replies, even after a colleague read i
     $follower = User::factory()->moderator()->create();
     $mod = Mod::factory()->create();
     $chat = subscriptionChat($mod, $actor);
-    app(ModeratorChatService::class)->setSubscribed($chat, $follower, true);
+    resolve(ModeratorChatService::class)->setSubscribed($chat, $follower, true);
     $reply = $chat->messages()->create(['user_id' => $mod->owner_id, 'content' => 'Why was it disabled?']);
     $chat->markReadBy(User::moderatorAccount());
 
@@ -142,7 +142,7 @@ it('a new subscriber is emailed only about replies after they subscribed', funct
     $chat = subscriptionChat($mod, User::factory()->moderator()->create());
     $chat->messages()->create(['user_id' => $mod->owner_id, 'content' => 'Old question.']);
     $this->travel(1)->hours();
-    app(ModeratorChatService::class)->setSubscribed($chat, $follower, true);
+    resolve(ModeratorChatService::class)->setSubscribed($chat, $follower, true);
     $this->travel(1)->minutes();
     $reply = $chat->messages()->create(['user_id' => $mod->owner_id, 'content' => 'New question.']);
 
@@ -157,7 +157,7 @@ it('unsubscribed staff and staff with moderation emails off are not emailed', fu
     $leaver = User::factory()->moderator()->create();
     $mod = Mod::factory()->create();
     $chat = subscriptionChat($mod, $actor);
-    app(ModeratorChatService::class)->setSubscribed($chat, $leaver, false);
+    resolve(ModeratorChatService::class)->setSubscribed($chat, $leaver, false);
     $reply = $chat->messages()->create(['user_id' => $mod->owner_id, 'content' => 'Why?']);
 
     new ProcessChatMessageNotification($reply)->handle();
@@ -171,7 +171,7 @@ it('a subscriber who answered is emailed only about newer messages', function ()
     $chat = subscriptionChat($mod, $actor);
     $first = $chat->messages()->create(['user_id' => $mod->owner_id, 'content' => 'Why?']);
     $this->travel(1)->minutes();
-    app(ModeratorChatService::class)->postStaffReply($chat, $actor, 'Because of the readme.');
+    resolve(ModeratorChatService::class)->postStaffReply($chat, $actor, 'Because of the readme.');
 
     new ProcessChatMessageNotification($first)->handle();
 
@@ -254,6 +254,6 @@ it('the unsubscribe link unsubscribes staff and returns them to the staff chat p
     $this->get(URL::signedRoute('chat.unsubscribe', ['user' => $actor->id, 'conversation' => $chat->hash_id]))
         ->assertRedirect(route('moderator-chat', ['conversationHash' => $chat->hash_id]));
 
-    expect(app(ModeratorChatService::class)->isSubscribed($chat, $actor))->toBeFalse()
+    expect(resolve(ModeratorChatService::class)->isSubscribed($chat, $actor))->toBeFalse()
         ->and($chat->subscriptions()->where('user_id', $actor->id)->sole()->notifications_enabled)->toBeFalse();
 });

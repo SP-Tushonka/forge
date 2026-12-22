@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Carbon\CarbonInterface;
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Enumerable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 
@@ -23,7 +23,7 @@ return new class extends Migration
             ->select(['mod_id', 'mod_version_id', 'date', 'downloads'])
             ->orderBy('mod_id')
             ->cursor()
-            ->chunkWhile(fn (object $row, int $key, Collection $modRows): bool => $row->mod_id === $modRows->last()->mod_id)
+            ->chunkWhile(fn (stdClass $row, int $key, Enumerable $modRows): bool => $row->mod_id === $modRows->last()?->mod_id)
             ->flatMap(fn (LazyCollection $modRows): array => $this->sumByLine($modRows, $lines, $now))
             ->chunk(500)
             ->each(function (LazyCollection $rows): void {
@@ -53,16 +53,23 @@ return new class extends Migration
 
         $published = (clone $covered)->where('spt_versions.publish_date', '<=', now());
 
-        return array_map(
-            intval(...),
-            $published->pluck('line', 'mod_version_id')->all() + $covered->pluck('line', 'mod_version_id')->all(),
-        );
+        $lines = [];
+
+        foreach ([$published, $covered] as $query) {
+            foreach ($query->get() as $row) {
+                if (is_numeric($row->mod_version_id) && is_numeric($row->line)) {
+                    $lines[(int) $row->mod_version_id] ??= (int) $row->line;
+                }
+            }
+        }
+
+        return $lines;
     }
 
     /**
      * Sums one mod's per-version daily rows into one row per (date, SPT line).
      *
-     * @param  iterable<object>  $rows
+     * @param  iterable<stdClass>  $rows
      * @param  array<int, int>  $lines
      * @return list<array<string, mixed>>
      */
@@ -71,8 +78,9 @@ return new class extends Migration
         $sums = [];
 
         foreach ($rows as $row) {
-            $line = $lines[$row->mod_version_id] ?? 0;
-            $key = $row->date.'|'.$line;
+            $line = is_numeric($row->mod_version_id) ? $lines[(int) $row->mod_version_id] ?? 0 : 0;
+            $date = is_string($row->date) ? $row->date : '';
+            $key = $date.'|'.$line;
 
             $sums[$key] ??= [
                 'mod_id' => $row->mod_id,
@@ -82,7 +90,7 @@ return new class extends Migration
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
-            $sums[$key]['downloads'] += $row->downloads;
+            $sums[$key]['downloads'] += is_numeric($row->downloads) ? (int) $row->downloads : 0;
         }
 
         return array_values($sums);

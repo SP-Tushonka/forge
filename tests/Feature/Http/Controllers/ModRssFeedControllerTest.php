@@ -438,3 +438,33 @@ it('respects mod access permissions', function (): void {
     expect($items)->toHaveCount(1)
         ->and((string) $items[0]->title)->toBe('Enabled Mod');
 });
+
+it('filters the feed by the updated window', function (): void {
+    foreach (['Fresh Feed Mod' => now()->subDays(2), 'Stale Feed Mod' => now()->subDays(10)] as $name => $builtAt) {
+        $mod = Mod::factory()->create(['name' => $name, 'published_at' => now()]);
+        ModVersion::factory()->create(['mod_id' => $mod->id, 'published_at' => now(), 'spt_version_constraint' => '3.9.0', 'created_at' => $builtAt]);
+    }
+
+    $items = simplexml_load_string((string) $this->get(route('mods.rss', ['updated' => '7d']))->getContent())->channel->item;
+
+    expect($items)->toHaveCount(1)
+        ->and((string) $items[0]->title)->toBe('Fresh Feed Mod');
+});
+
+it('filters the feed by a custom range', function (): void {
+    foreach (['March Feed Mod' => '2026-03-15 10:00:00', 'May Feed Mod' => '2026-05-10 10:00:00'] as $name => $builtAt) {
+        $mod = Mod::factory()->create(['name' => $name, 'published_at' => now()]);
+        ModVersion::factory()->create(['mod_id' => $mod->id, 'published_at' => now(), 'spt_version_constraint' => '3.9.0', 'created_at' => $builtAt]);
+    }
+
+    $items = simplexml_load_string((string) $this->get(route('mods.rss', ['from' => '2026-03-01', 'to' => '2026-03-31']))->getContent())->channel->item;
+
+    expect($items)->toHaveCount(1)
+        ->and((string) $items[0]->title)->toBe('March Feed Mod');
+});
+
+it('describes the updated window in the feed description', function (): void {
+    $xml = simplexml_load_string((string) $this->get(route('mods.rss', ['updated' => '7d']))->getContent());
+
+    expect((string) $xml->channel->description)->toContain('Updated: last 7 days');
+});

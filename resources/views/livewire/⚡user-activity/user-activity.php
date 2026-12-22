@@ -15,7 +15,7 @@ use App\Models\User;
 use App\Support\IgnoredContent;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
@@ -57,7 +57,7 @@ new class extends Component
         $events->each(function (TrackingEvent $event): void {
             if ($event->visitable instanceof ModVersion && ! $event->visitable->relationLoaded('mod')) {
                 $event->visitable->loadMissing([
-                    'mod' => function (BelongsTo $relation): void {
+                    'mod' => function (Relation $relation): void {
                         $relation->getQuery()->withoutGlobalScopes();
                     },
                 ]);
@@ -65,7 +65,7 @@ new class extends Component
         });
 
         new Collection($events->pluck('visitable')->whereInstanceOf(ModVersionBuild::class)->all())->loadMissing([
-            'modVersion.mod' => function (BelongsTo $relation): void {
+            'modVersion.mod' => function (Relation $relation): void {
                 $relation->getQuery()->withoutGlobalScopes();
             },
             'latestSptVersion',
@@ -146,7 +146,7 @@ new class extends Component
     public function hasContext(TrackingEvent $event): bool
     {
         $eventType = $this->getEventType($event);
-        $shouldShowContext = ! $eventType || $eventType->shouldShowContext();
+        $shouldShowContext = ! $eventType instanceof TrackingEventType || $eventType->shouldShowContext();
 
         return $shouldShowContext && ! empty($event->event_context);
     }
@@ -158,7 +158,7 @@ new class extends Component
     {
         $eventType = $this->getEventType($event);
 
-        return $eventType && $eventType->isPrivate();
+        return $eventType instanceof TrackingEventType && $eventType->isPrivate();
     }
 
     /**
@@ -180,8 +180,15 @@ new class extends Component
         // The timeline shows the comment body, so a comment the public thread hides must stay hidden here too.
         if ($event->visitable_type === Comment::class) {
             $comment = $event->visitable;
+            if (! $comment instanceof Comment) {
+                return true;
+            }
 
-            return ! $comment instanceof Comment || $comment->isHiddenFromPublic() || ! $comment->isSpamClean();
+            if ($comment->isHiddenFromPublic()) {
+                return true;
+            }
+
+            return ! $comment->isSpamClean();
         }
 
         // For mod-related events, check if the mod is unpublished

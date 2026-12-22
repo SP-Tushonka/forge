@@ -33,7 +33,7 @@ final class AddonPolicy
         }
 
         // For non-privileged users, check if addon is publicly visible
-        $isPrivilegedUser = $user && ($addon->isCollaborator($user) || $user->isModOrAdmin());
+        $isPrivilegedUser = $user instanceof User && ($addon->isCollaborator($user) || $user->isModOrAdmin());
         if (! $isPrivilegedUser) {
             if (! $addon->isPubliclyVisible()) {
                 return false;
@@ -288,11 +288,28 @@ final class AddonPolicy
     }
 
     /**
-     * Every member sees the action menu. Each item in it is authorised on its own.
+     * Every member sees the action menu. Each item in it is authorized on its own.
      */
     public function viewActions(User $user, Addon $addon): bool
     {
         return $addon->isCollaborator($user);
+    }
+
+    /**
+     * Determine whether the user can view the addon's stats: its owner, members holding View stats, and staff
+     * administrators. Moderators are deliberately excluded.
+     */
+    public function viewStats(User $user, Addon $addon): bool
+    {
+        if (! $user->hasVerifiedEmail()) {
+            return false;
+        }
+
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return $addon->collaboratorCan($user, CollaboratorPermission::ViewStats);
     }
 
     /**

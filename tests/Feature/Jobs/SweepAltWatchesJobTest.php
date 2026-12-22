@@ -32,7 +32,7 @@ function sweepTrackEvent(int $visitorId, string $ip, array $overrides = []): voi
 
 function runAltSweep(): void
 {
-    SweepAltWatchesJob::dispatchSync();
+    dispatch_sync(new SweepAltWatchesJob());
 }
 
 function watchFor(AltIndicatorType $type, string $value, ?AltWatch $watch = null): AltWatch

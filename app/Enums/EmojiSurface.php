@@ -11,7 +11,7 @@ namespace App\Enums;
  * Two of them govern text rather than reacting - a shortcode written into a comment or into a mod's description -
  * and a restriction there leaves the shortcode on the page as the author typed it.
  *
- * The summarised figure on mod cards has no surface of its own: it is a rollup of mod reactions and follows that
+ * The summarized figure on mod cards has no surface of its own: it is a rollup of mod reactions and follows that
  * permission, so an emoji kept off mod reactions leaves the card totals too.
  */
 enum EmojiSurface: string
@@ -28,6 +28,9 @@ enum EmojiSurface: string
     /** A mod's description text: :shortcode: written into it. */
     case ModDescription = 'mod_description';
 
+    /** The reaction bar beneath a private message. */
+    case MessageReactions = 'message_reactions';
+
     /**
      * Every surface, in the order the staff table shows them.
      *
@@ -35,7 +38,7 @@ enum EmojiSurface: string
      */
     public static function ordered(): array
     {
-        return [self::Comments, self::CommentReactions, self::ModReactions, self::ModDescription];
+        return [self::Comments, self::CommentReactions, self::ModReactions, self::ModDescription, self::MessageReactions];
     }
 
     /**
@@ -48,6 +51,7 @@ enum EmojiSurface: string
             self::CommentReactions => 'allow_comment_reactions',
             self::ModReactions => 'allow_mod_reactions',
             self::ModDescription => 'allow_mod_description',
+            self::MessageReactions => 'allow_message_reactions',
         };
     }
 
@@ -61,6 +65,7 @@ enum EmojiSurface: string
             self::CommentReactions => 'Comment reacts',
             self::ModReactions => 'Mod & addon reacts',
             self::ModDescription => 'Mod description',
+            self::MessageReactions => 'Message reacts',
         };
     }
 }

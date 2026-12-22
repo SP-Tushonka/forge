@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Enums\EmojiSurface;
 use App\Events\ConversationUpdated;
+use App\Events\MessageReactionsUpdated;
 use App\Events\MessageRead;
 use App\Events\MessageSent;
 use App\Events\UserStartedTyping;
@@ -11,10 +13,12 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\UserBlockingService;
+use App\Traits\Livewire\HandlesReactions;
 use Flux\Flux;
 use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -24,6 +28,8 @@ use Livewire\Component;
 
 new #[Layout('layouts::base')] class extends Component
 {
+    use HandlesReactions;
+
     /**
      * The conversation hash ID that is injected into the component from the URL.
      */
@@ -123,7 +129,7 @@ new #[Layout('layouts::base')] class extends Component
 
         // Only switch conversation if we don't already have one selected or if the hash doesn't match the current
         // selection
-        if ($this->conversationHash && (! $this->selectedConversation || $this->selectedConversation->hash_id !== $this->conversationHash)) {
+        if ($this->conversationHash && (! $this->selectedConversation instanceof Conversation || $this->selectedConversation->hash_id !== $this->conversationHash)) {
             $this->switchConversation($this->conversationHash);
         } elseif (! $this->selectedConversation instanceof Conversation) {
             $this->redirectToLatestIfExists();
@@ -207,6 +213,7 @@ new #[Layout('layouts::base')] class extends Component
         if ($this->conversationHash) {
             $listeners[sprintf('echo-private:conversation.%s,MessageSent', $this->conversationHash)] = 'handleIncomingMessage';
             $listeners[sprintf('echo-private:conversation.%s,MessageRead', $this->conversationHash)] = 'handleMessageRead';
+            $listeners[sprintf('echo-private:conversation.%s,MessageReactionsUpdated', $this->conversationHash)] = 'handleReactionsUpdated';
             $listeners[sprintf('echo-presence:conversation.%s,UserStartedTyping', $this->conversationHash)] = 'handleUserStartedTyping';
             $listeners[sprintf('echo-presence:conversation.%s,UserStoppedTyping', $this->conversationHash)] = 'handleUserStoppedTyping';
             $listeners[sprintf('echo-presence:conversation.%s,leaving', $this->conversationHash)] = 'handleUserLeavingConversation';
@@ -217,6 +224,7 @@ new #[Layout('layouts::base')] class extends Component
             if ($hash !== $this->conversationHash) {
                 $listeners[sprintf('echo-private:conversation.%s,MessageSent', $hash)] = 'handleIncomingMessage';
                 $listeners[sprintf('echo-private:conversation.%s,MessageRead', $hash)] = 'handleMessageRead';
+                $listeners[sprintf('echo-private:conversation.%s,MessageReactionsUpdated', $hash)] = 'handleReactionsUpdated';
                 $listeners[sprintf('echo-presence:conversation.%s,UserStartedTyping', $hash)] = 'handleUserStartedTyping';
                 $listeners[sprintf('echo-presence:conversation.%s,UserStoppedTyping', $hash)] = 'handleUserStoppedTyping';
                 $listeners[sprintf('echo-presence:conversation.%s,leaving', $hash)] = 'handleUserLeavingConversation';
@@ -234,7 +242,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleIncomingMessage(array|bool $event): void
     {
         // Handle authorization failure or empty event
-        if (is_bool($event) || ! $this->selectedConversation || ! $this->conversationHash) {
+        if (is_bool($event) || ! $this->selectedConversation instanceof Conversation || ! $this->conversationHash) {
             return;
         }
 
@@ -271,7 +279,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleMessageRead(array|bool $event): void
     {
         // Handle authorization failure or empty event
-        if (is_bool($event) || ! $this->selectedConversation || ! $this->conversationHash) {
+        if (is_bool($event) || ! $this->selectedConversation instanceof Conversation || ! $this->conversationHash) {
             return;
         }
 
@@ -282,6 +290,34 @@ new #[Layout('layouts::base')] class extends Component
 
         // Refresh to update read status
         $this->dispatch('messages-updated');
+    }
+
+    /**
+     * Re-render with fresh reaction counts. Deliberately no messages-updated dispatch: that scrolls to the bottom, and
+     * the reader may be scrolled up to the message that was reacted to. Every conversation is subscribed (the browser
+     * keeps the listeners from the first load), so an update for one that isn't open is dropped without a render.
+     *
+     * @param  array<string, mixed>|bool  $event
+     */
+    public function handleReactionsUpdated(array|bool $event): void
+    {
+        if (is_bool($event) || ($event['conversation_hash_id'] ?? null) !== $this->selectedConversation?->hash_id) {
+            $this->skipRender();
+
+            return;
+        }
+
+        unset($this->reactionSummary);
+    }
+
+    #[Computed]
+    public function canReactToMessages(): bool
+    {
+        if (! $this->selectedConversation instanceof Conversation || $this->selectedConversation->isModeratorChat()) {
+            return false;
+        }
+
+        return Auth::user()?->can('sendMessage', $this->selectedConversation) ?? false;
     }
 
     /**
@@ -306,7 +342,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function sendMessage(): void
     {
-        if (! $this->selectedConversation || in_array(mb_trim($this->messageText), ['', '0'], true)) {
+        if (! $this->selectedConversation instanceof Conversation || in_array(mb_trim($this->messageText), ['', '0'], true)) {
             return;
         }
 
@@ -407,7 +443,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function loadMoreMessages(): void
     {
-        if (! $this->selectedConversation || ! $this->hasMoreMessages) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->hasMoreMessages) {
             return;
         }
 
@@ -498,7 +534,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function handleTyping(): void
     {
-        if (! $this->selectedConversation || ! Auth::check()) {
+        if (! $this->selectedConversation instanceof Conversation || ! Auth::check()) {
             return;
         }
 
@@ -515,7 +551,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function stopTyping(): void
     {
-        if (! $this->selectedConversation || ! $this->isTyping || ! Auth::check()) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->isTyping || ! Auth::check()) {
             return;
         }
 
@@ -535,7 +571,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleUserStartedTyping(array|bool $event): void
     {
         // Handle authorization failure or when conversation is not selected
-        if (is_bool($event) || ! $this->selectedConversation || ! $this->conversationHash) {
+        if (is_bool($event) || ! $this->selectedConversation instanceof Conversation || ! $this->conversationHash) {
             return;
         }
 
@@ -544,12 +580,10 @@ new #[Layout('layouts::base')] class extends Component
             return;
         }
 
-        if (! isset($this->typingUsers[$event['user_id']])) {
-            $this->typingUsers[$event['user_id']] = [
-                'id' => $event['user_id'],
-                'name' => $event['user_name'],
-            ];
-        }
+        $this->typingUsers[$event['user_id']] ??= [
+            'id' => $event['user_id'],
+            'name' => $event['user_name'],
+        ];
     }
 
     /**
@@ -560,7 +594,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleUserStoppedTyping(array|bool $event): void
     {
         // Handle authorization failure or when conversation is not selected
-        if (is_bool($event) || ! $this->selectedConversation || ! $this->conversationHash) {
+        if (is_bool($event) || ! $this->selectedConversation instanceof Conversation || ! $this->conversationHash) {
             return;
         }
 
@@ -689,7 +723,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleForwardedConversationUpdate(array $event): void
     {
         // Refresh if this is our conversation
-        if ($this->selectedConversation && isset($event['conversation_id']) && $this->selectedConversation->id === $event['conversation_id']) {
+        if ($this->selectedConversation instanceof Conversation && isset($event['conversation_id']) && $this->selectedConversation->id === $event['conversation_id']) {
             $this->dispatch('$refresh');
         }
     }
@@ -733,7 +767,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleForwardedTypingStarted(array $event): void
     {
         // Only process if this is for the current conversation
-        if (! $this->selectedConversation || $this->selectedConversation->hash_id !== $event['conversation_hash']) {
+        if (! $this->selectedConversation instanceof Conversation || $this->selectedConversation->hash_id !== $event['conversation_hash']) {
             return;
         }
 
@@ -742,12 +776,10 @@ new #[Layout('layouts::base')] class extends Component
             return;
         }
 
-        if (! isset($this->typingUsers[$event['user_id']])) {
-            $this->typingUsers[$event['user_id']] = [
-                'id' => $event['user_id'],
-                'name' => $event['user_name'],
-            ];
-        }
+        $this->typingUsers[$event['user_id']] ??= [
+            'id' => $event['user_id'],
+            'name' => $event['user_name'],
+        ];
     }
 
     /**
@@ -758,7 +790,7 @@ new #[Layout('layouts::base')] class extends Component
     public function handleForwardedTypingStopped(array $event): void
     {
         // Only process if this is for the current conversation
-        if (! $this->selectedConversation || $this->selectedConversation->hash_id !== $event['conversation_hash']) {
+        if (! $this->selectedConversation instanceof Conversation || $this->selectedConversation->hash_id !== $event['conversation_hash']) {
             return;
         }
 
@@ -834,7 +866,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function isUserBlocked(): bool
     {
-        if (! $this->selectedConversation || ! $this->selectedConversation->other_user) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->selectedConversation->other_user) {
             return false;
         }
 
@@ -852,7 +884,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function isConversationBlocked(): bool
     {
-        if (! $this->selectedConversation || ! $this->selectedConversation->other_user) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->selectedConversation->other_user) {
             return false;
         }
 
@@ -869,7 +901,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function confirmBlock(): void
     {
-        if (! $this->selectedConversation || ! $this->selectedConversation->other_user) {
+        if (! $this->selectedConversation instanceof Conversation || ! $this->selectedConversation->other_user) {
             return;
         }
 
@@ -936,11 +968,41 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function with(): array
     {
+        $messages = $this->fetchMessages();
+        $this->rememberReactableIds($this->selectedConversation?->isModeratorChat() ? [] : $messages);
+
         return [
             'conversations' => $this->fetchConversations(),
-            'messages' => $this->fetchMessages(),
+            'messages' => $messages,
             'searchResults' => $this->fetchSearchResults(),
         ];
+    }
+
+    protected function reactableClass(): string
+    {
+        return Message::class;
+    }
+
+    protected function reactionSurface(): EmojiSurface
+    {
+        return EmojiSurface::MessageReactions;
+    }
+
+    /**
+     * The shared trait would accept any message id on the site; only the open conversation's messages are reactable here.
+     */
+    protected function guardReactable(Model $reactable): void
+    {
+        abort_unless($reactable instanceof Message && $reactable->conversation_id === $this->selectedConversation?->id, 404);
+    }
+
+    protected function afterReactionToggled(Model $reactable): void
+    {
+        unset($this->reactionSummary);
+
+        if ($this->selectedConversation instanceof Conversation) {
+            $this->broadcastSafely(new MessageReactionsUpdated($this->selectedConversation));
+        }
     }
 
     /**

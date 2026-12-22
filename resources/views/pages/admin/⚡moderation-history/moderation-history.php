@@ -183,6 +183,8 @@ new #[Layout('layouts::base')] #[Title('Moderation History - The Forge')] class 
         return $model::query()
             ->withoutGlobalScopes()
             ->select('id')
-            ->where(fn (Builder $q): Builder => $q->where('owner_id', $this->id)->orWhereIn('id', $coOwned));
+            ->where(function (Builder $q) use ($coOwned): void {
+                $q->where('owner_id', $this->id)->orWhereIn('id', $coOwned);
+            });
     }
 };

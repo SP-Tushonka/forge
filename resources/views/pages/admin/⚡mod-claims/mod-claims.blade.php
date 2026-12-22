@@ -23,18 +23,42 @@
                 <table class="min-w-full divide-y divide-gray-700">
                     <thead class="bg-gray-800">
                         <tr>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Mod') }}</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Claimant') }}</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Source') }}</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Token') }}</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Status') }}</th>
-                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Requested') }}</th>
-                            <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Actions') }}</th>
+                            <th
+                                scope="col"
+                                class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                            >{{ __('Mod') }}</th>
+                            <th
+                                scope="col"
+                                class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                            >{{ __('Claimant') }}</th>
+                            <th
+                                scope="col"
+                                class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                            >{{ __('Source') }}</th>
+                            <th
+                                scope="col"
+                                class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                            >{{ __('Token') }}</th>
+                            <th
+                                scope="col"
+                                class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                            >{{ __('Status') }}</th>
+                            <th
+                                scope="col"
+                                class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                            >{{ __('Requested') }}</th>
+                            <th
+                                scope="col"
+                                class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-400"
+                            >{{ __('Actions') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-800">
                         @forelse ($this->claims as $claim)
-                            <tr wire:key="claim-{{ $claim->id }}" class="hover:bg-gray-800/50">
+                            <tr
+                                wire:key="claim-{{ $claim->id }}"
+                                class="hover:bg-gray-800/50"
+                            >
                                 <td class="px-6 py-4">
                                     <a
                                         href="{{ route('mod.show', [$claim->mod->id, $claim->mod->slug]) }}"
@@ -103,7 +127,10 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-6 py-12 text-center">
+                                <td
+                                    colspan="7"
+                                    class="px-6 py-12 text-center"
+                                >
                                     <div class="flex flex-col items-center justify-center gap-2">
                                         <flux:icon.inbox class="h-12 w-12 text-gray-600" />
                                         <p class="text-gray-400">{{ __('No claims awaiting review') }}</p>
@@ -140,6 +167,10 @@
             />
 
             <x-moderation.user-message-field model="claimUserMessage" />
+
+            @if ($this->pendingClaim)
+                <x-moderation.report-picker :target="$this->pendingClaim->mod" />
+            @endif
 
             <div class="flex justify-end gap-2">
                 <flux:button

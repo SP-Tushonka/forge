@@ -20,8 +20,8 @@ final class OAuthConnectionFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'provider' => $this->faker->randomElement(['discord', 'google', 'facebook']),
-            'provider_id' => (string) $this->faker->unique()->numberBetween(100000, 999999),
+            'provider' => fake()->randomElement(['discord', 'google', 'facebook']),
+            'provider_id' => (string) fake()->unique()->numberBetween(100000, 999999),
             'created_at' => now(),
             'updated_at' => now(),
         ];

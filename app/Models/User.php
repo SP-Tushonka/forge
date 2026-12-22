@@ -221,7 +221,7 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
             ->where('system_key', self::MODERATOR_KEY)
             ->value('id');
 
-        return $id === null ? null : (int) $id;
+        return is_numeric($id) ? (int) $id : null;
     }
 
     /**
@@ -817,6 +817,15 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     }
 
     /**
+     * Accounts created through Discord have no password, and Laravel ignores the remember-me cookie when this is null.
+     */
+    #[Override]
+    public function getAuthPassword(): string
+    {
+        return (string) $this->password;
+    }
+
+    /**
      * Where mail notifications for this user are delivered
      */
     public function routeNotificationForMail(): ?string
@@ -1373,8 +1382,7 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     #[Scope]
     protected function conversationSearch(Builder $query, self $user, string $search): Builder
     {
-        return $query
-            ->where('id', '!=', $user->id)
+        return $query->whereKeyNot($user)
             ->whereNotNull('email_verified_at')
             ->whereDoesntHave('bans', function (Builder $query): void {
                 $query->whereNull('expired_at')->orWhere('expired_at', '>', now());

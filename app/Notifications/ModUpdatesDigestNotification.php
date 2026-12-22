@@ -53,7 +53,7 @@ final class ModUpdatesDigestNotification extends Notification implements ShouldQ
     /**
      * Escape markdown so a mod's free-text name (up to 75 chars) cannot inject links or formatting into the email.
      */
-    private static function escapeMarkdown(string $name): string
+    private function escapeMarkdown(string $name): string
     {
         return addcslashes($name, '\\`*_[]()<>#');
     }
@@ -64,7 +64,7 @@ final class ModUpdatesDigestNotification extends Notification implements ShouldQ
     private function singleReleaseMail(User $notifiable, array $release): NotificationMailMessage
     {
         $unsubscribeUrl = URL::signedRoute('mod.unsubscribe', ['user' => $notifiable->id, 'modId' => $release['mod_id']]);
-        $modName = self::escapeMarkdown($release['mod_name']);
+        $modName = $this->escapeMarkdown($release['mod_name']);
         $isBuild = $release['is_build'] ?? false;
         $sptVersion = ModVersionReleasedNotification::sptSummary($release);
 
@@ -98,7 +98,7 @@ final class ModUpdatesDigestNotification extends Notification implements ShouldQ
 
             $message->line(sprintf(
                 '- [%s v%s](%s)%s ([unsubscribe](%s))',
-                self::escapeMarkdown($release['mod_name']),
+                $this->escapeMarkdown($release['mod_name']),
                 $release['version'],
                 $release['mod_url'],
                 match (true) {

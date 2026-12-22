@@ -2,15 +2,24 @@
 
 declare(strict_types=1);
 
+use App\Enums\ReportStatus;
 use App\Enums\TrackingEventType;
+use App\Models\Report;
 use App\Models\ReportAction;
+use App\Models\ReportNote;
 use App\Models\TrackingEvent;
 use App\Models\User;
+use App\Services\ReportActionService;
+use App\Support\DataTransferObjects\ReportLinkResult;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -19,7 +28,16 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts::base')] #[Title('Moderation Actions - The Forge')] class extends Component
 {
+    use LinksModerationReport;
     use WithPagination;
+
+    public ?int $linkingActionId = null;
+
+    public ?int $movingFromReportId = null;
+
+    public string $linkReason = '';
+
+    public bool $showLinkModal = false;
 
     /** Search term for action content. */
     public string $search = '';
@@ -74,7 +92,7 @@ new #[Layout('layouts::base')] #[Title('Moderation Actions - The Forge')] class 
 
         $moderatorIds = TrackingEvent::query()->whereIn('event_name', $moderationEventNames)->where('is_moderation_action', true)->whereNotNull('visitor_id')->distinct()->pluck('visitor_id');
 
-        return User::query()->whereIn('id', $moderatorIds)->orderBy('name')->get();
+        return User::query()->whereKey($moderatorIds)->orderBy('name')->get();
     }
 
     /**
@@ -144,6 +162,90 @@ new #[Layout('layouts::base')] #[Title('Moderation Actions - The Forge')] class 
 
         Flux::toast(heading: 'Action Detached', text: 'The action has been detached from the report.', variant: 'success');
         $this->dispatch('$refresh');
+    }
+
+    #[Computed]
+    public function linkingAction(): ?TrackingEvent
+    {
+        if ($this->linkingActionId === null) {
+            return null;
+        }
+
+        return TrackingEvent::query()->moderationLog()->find($this->linkingActionId);
+    }
+
+    public function openLinkModal(int $trackingEventId, ?int $fromReportId = null): void
+    {
+        TrackingEvent::query()->moderationLog()->findOrFail($trackingEventId);
+
+        $this->linkingActionId = $trackingEventId;
+        $this->movingFromReportId = $fromReportId;
+        $this->linkReason = '';
+        $this->resetModerationReport();
+        $this->showLinkModal = true;
+    }
+
+    public function saveLink(): void
+    {
+        abort_if($this->linkingActionId === null, 404);
+
+        $trackingEvent = TrackingEvent::query()->moderationLog()->findOrFail($this->linkingActionId);
+
+        $this->validate(['moderationReportId' => 'required']);
+
+        $report = Report::with('reportable')->find($this->moderationReportId);
+
+        if (! $report instanceof Report) {
+            throw ValidationException::withMessages(['moderationReportId' => 'The selected report no longer exists.']);
+        }
+
+        $from = null;
+
+        if ($this->movingFromReportId !== null) {
+            if ($report->id === $this->movingFromReportId) {
+                throw ValidationException::withMessages(['moderationReportId' => sprintf('Pick a report other than Report #%d.', $report->id)]);
+            }
+
+            $from = Report::query()->find($this->movingFromReportId);
+        }
+
+        Gate::authorize('update', $report);
+
+        if ($from instanceof Report) {
+            Gate::authorize('update', $from);
+        }
+
+        if ($this->moderationResolveReport && mb_trim($this->linkReason) === '') {
+            throw ValidationException::withMessages(['linkReason' => 'A reason is required to resolve the report.']);
+        }
+
+        $service = resolve(ReportActionService::class);
+
+        if ($this->movingFromReportId !== null) {
+            $noLongerLinked = ValidationException::withMessages(['moderationReportId' => sprintf('This action is no longer linked to Report #%d.', $this->movingFromReportId)]);
+
+            throw_unless($from instanceof Report, $noLongerLinked);
+
+            try {
+                $service->moveAction($trackingEvent, $from, $report);
+            } catch (ModelNotFoundException) {
+                throw $noLongerLinked;
+            }
+        } elseif (! $service->linkExistingAction($report, $trackingEvent)->wasRecentlyCreated) {
+            Flux::toast(text: sprintf(ReportLinkResult::ALREADY_LINKED, $report->id), variant: 'warning');
+
+            return;
+        }
+
+        if ($this->moderationResolveReport && ! $service->closeReport($report, ReportStatus::RESOLVED, $this->linkReason) instanceof ReportNote) {
+            Flux::toast(text: ReportLinkResult::CLOSED_MEANWHILE, variant: 'warning');
+        }
+
+        Flux::toast(text: sprintf($this->movingFromReportId === null ? 'Action linked to Report #%d.' : 'Action moved to Report #%d.', $report->id));
+
+        $this->showLinkModal = false;
+        $this->reset('linkingActionId', 'movingFromReportId', 'linkReason');
+        $this->resetModerationReport();
     }
 
     /**

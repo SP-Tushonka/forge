@@ -66,8 +66,8 @@ final class UpdateCollaboratorPermissions
                 CollaboratorMembershipChange::PermissionsChanged,
                 $subject->name,
                 $subject->detail_url,
-                self::labels($granted),
-                self::labels($revoked),
+                $this->labels($granted),
+                $this->labels($revoked),
                 $moderation?->reason,
             ));
         }
@@ -77,13 +77,13 @@ final class UpdateCollaboratorPermissions
      * @param  list<CollaboratorPermission>  $permissions
      * @return list<string>
      */
-    private static function labels(array $permissions): array
+    private function labels(array $permissions): array
     {
         return array_map(fn (CollaboratorPermission $permission): string => $permission->label(), $permissions);
     }
 
     /**
-     * Every cell is authorised before anything is written, so one denial leaves the whole save unapplied.
+     * Every cell is authorized before anything is written, so one denial leaves the whole save unapplied.
      *
      * @param  list<array{target: 'member'|'invitation', id: int, permission: CollaboratorPermission, grant: bool}>  $changes
      * @return list<array{user: User, member: bool, before: list<CollaboratorPermission>, after: list<CollaboratorPermission>, granted: list<CollaboratorPermission>, revoked: list<CollaboratorPermission>}>
@@ -92,7 +92,7 @@ final class UpdateCollaboratorPermissions
     {
         // The subject row before any team row, the order every team write locks in, and before any plain read, which on
         // MySQL would fix the snapshot ahead of the lock. The actor's own boxes are then read once for every cell.
-        $subject = $subject->newQuery()->withoutGlobalScopes()->lockForUpdate()->findOrFail($subject->getKey())
+        $subject = $subject->newQuery()->withoutGlobalScopes()->lockForUpdate()->findOrFail($subject->id)
             ->loadMissing('memberships.grants');
         $targets = $this->freshTargets($subject, $changes);
         $gate = Gate::forUser($actor);
@@ -118,7 +118,7 @@ final class UpdateCollaboratorPermissions
         $diffs = [];
         foreach (array_unique([...array_keys($granted), ...array_keys($revoked)]) as $key) {
             $target = $targets[$key];
-            $before = self::inEnumOrder($target instanceof Collaborator ? $target->permissions() : $target->permissions->values()->all());
+            $before = self::inEnumOrder($target instanceof Collaborator ? $target->permissions() : array_values($target->permissions->all()));
             $grantedHere = self::inEnumOrder($granted[$key] ?? []);
             $revokedHere = self::inEnumOrder($revoked[$key] ?? []);
             $after = self::inEnumOrder([

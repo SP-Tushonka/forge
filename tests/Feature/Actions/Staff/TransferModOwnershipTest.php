@@ -86,7 +86,7 @@ it('does not keep the previous owner as a member when not asked', function (): v
     expect($mod->fresh()->collaborators->pluck('id')->all())->not->toContain($previous->id);
 });
 
-it('drops the new owner\'s membership and pending invite on transfer', function (): void {
+it("drops the new owner's membership and pending invite on transfer", function (): void {
     Notification::fake();
 
     $staff = User::factory()->admin()->create();
@@ -103,7 +103,7 @@ it('drops the new owner\'s membership and pending invite on transfer', function 
         ->and(CollaboratorGrant::query()->count())->toBe(0);
 });
 
-it('lifts the new owner\'s comment ban on the mod', function (): void {
+it("lifts the new owner's comment ban on the mod", function (): void {
     Notification::fake();
 
     $staff = User::factory()->admin()->create();
@@ -129,6 +129,7 @@ it('refuses to transfer to a banned account', function (): void {
     $owner = User::factory()->create();
     $banned = User::factory()->create();
     $banned->ban();
+
     $mod = Mod::factory()->recycle($owner)->create();
 
     resolve(TransferModOwnership::class)->execute($staff, $mod, $banned->fresh(), false, 'nope', 'Message');
@@ -141,7 +142,7 @@ it('refuses to transfer to a locked account', function (): void {
     $mod = Mod::factory()->recycle($owner)->create();
 
     // Exactly what LockAccount leaves behind: an undeliverable address that can never verify.
-    resolve(DetachUserEmail::class)->execute($locked, false, 'Message');
+    resolve(DetachUserEmail::class)->execute($locked, false);
 
     resolve(TransferModOwnership::class)->execute($staff, $mod, $locked->fresh(), false, 'nope', 'Message');
 })->throws(StaffActionException::class, 'Cannot transfer ownership to an account with an unverified email address.');
@@ -163,6 +164,7 @@ it('refuses to transfer to someone with a block relationship with an author', fu
 
     $mod = Mod::factory()->recycle($owner)->create();
     $mod->addCollaborator($author);
+
     $next->block($author);
 
     resolve(TransferModOwnership::class)->execute($staff, $mod, $next, false, 'nope', 'Message');

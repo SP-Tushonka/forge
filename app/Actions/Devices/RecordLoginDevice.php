@@ -29,7 +29,7 @@ final readonly class RecordLoginDevice
 
         $newToAccount = $touch->created && $user->devices()->whereKeyNot($touch->device->id)->exists();
 
-        if (! $newToAccount && ! ($interactive && $touch->wasRevoked)) {
+        if (! $newToAccount && (! $interactive || ! $touch->wasRevoked)) {
             return;
         }
 

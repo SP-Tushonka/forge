@@ -7,6 +7,8 @@ namespace App\Http\Controllers;
 use App\Http\Filters\ModFilter;
 use App\Models\Mod;
 use App\Models\SptVersion;
+use App\Support\Timezone;
+use App\Support\UpdatedWindow;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -21,14 +23,16 @@ final class ModRssFeedController extends Controller
      */
     public function index(Request $request): Response
     {
-        // Get the filters from the request
-        /** @var array<string, string|array<int, string>> $filters */
+        $timezone = Timezone::resolve(auth()->user()?->timezone);
+
+        /** @var array<string, string|array<int, string>|UpdatedWindow|null> $filters */
         $filters = [
             'query' => $request->string('query', '')->toString(),
             'order' => $request->string('order', 'created')->toString(),
             'sptVersions' => $this->parseSptVersions($request),
             'featured' => $request->string('featured', 'include')->toString(),
             'category' => $request->string('category', '')->toString(),
+            'updated' => UpdatedWindow::resolve($request->query('updated'), $request->query('from'), $request->query('to'), $timezone),
         ];
 
         // Mod and admin viewers always get a freshly built feed that includes disabled mods
@@ -38,7 +42,8 @@ final class ModRssFeedController extends Controller
             ]);
         }
 
-        $cacheKey = 'mods-rss:'.hash('xxh128', (string) $request->getQueryString());
+        // From and To are read in the viewer's timezone, so signed-in viewers in other zones need their own entry.
+        $cacheKey = 'mods-rss:'.hash('xxh128', $timezone.'|'.$request->getQueryString());
         $rss = Cache::remember($cacheKey, self::CACHE_TTL, fn (): string => $this->buildFeed($request, $filters));
 
         return response($rss, 200, [
@@ -50,7 +55,7 @@ final class ModRssFeedController extends Controller
     /**
      * Query the filtered mods and render the RSS XML.
      *
-     * @param  array<string, string|array<int, string>>  $filters
+     * @param  array<string, string|array<int, string>|UpdatedWindow|null>  $filters
      */
     private function buildFeed(Request $request, array $filters): string
     {
@@ -70,7 +75,7 @@ final class ModRssFeedController extends Controller
     private function parseSptVersions(Request $request): string|array
     {
         /** @var string|array<int, string>|null $versions */
-        $versions = $request->get('versions');
+        $versions = $request->input('versions');
 
         if (! $versions) {
             // Default to latest minor versions if not specified
@@ -112,7 +117,7 @@ final class ModRssFeedController extends Controller
      * Generate RSS feed XML.
      *
      * @param  Collection<int, Mod>  $mods
-     * @param  array<string, string|array<int, string>>  $filters
+     * @param  array<string, string|array<int, string>|UpdatedWindow|null>  $filters
      */
     private function generateRssFeed(Request $request, Collection $mods, array $filters): string
     {
@@ -172,7 +177,7 @@ final class ModRssFeedController extends Controller
     /**
      * Generate feed description based on active filters.
      *
-     * @param  array<string, string|array<int, string>>  $filters
+     * @param  array<string, string|array<int, string>|UpdatedWindow|null>  $filters
      */
     private function generateFeedDescription(array $filters): string
     {
@@ -198,6 +203,10 @@ final class ModRssFeedController extends Controller
 
         if (! empty($filters['sptVersions']) && $filters['sptVersions'] !== 'all' && is_array($filters['sptVersions'])) {
             $parts[] = 'for SPT versions: '.implode(', ', $filters['sptVersions']);
+        }
+
+        if (($filters['updated'] ?? null) instanceof UpdatedWindow) {
+            $parts[] = $filters['updated']->label();
         }
 
         if (isset($filters['order']) && is_string($filters['order'])) {

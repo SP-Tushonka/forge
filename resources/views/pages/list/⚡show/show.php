@@ -70,13 +70,12 @@ new #[Layout('layouts::base')] class extends Component
 
     public function mount(int $listId, string $slug, ?string $shareToken = null): void
     {
-        $this->modList = ModList::query()
-            ->with([
-                'owner:id,name',
-                'sptVersion',
-                'forkedFromList:id,owner_id,title,slug,visibility,disabled,share_token',
-                'forkedFromList.owner:id,name',
-            ])
+        $this->modList = ModList::with([
+            'owner:id,name',
+            'sptVersion',
+            'forkedFromList:id,owner_id,title,slug,visibility,disabled,share_token',
+            'forkedFromList.owner:id,name',
+        ])
             ->withCount([
                 'publicForks as public_forks_count',
             ])

@@ -95,9 +95,18 @@
         <flux:card class="flex flex-col gap-4">
             <flux:heading size="lg">{{ __('Details') }}</flux:heading>
 
-            <flux:input wire:model="name" :label="__('Name')" />
-            <flux:input wire:model="guid" :label="__('GUID')" />
-            <flux:input wire:model="teaser" :label="__('Summary')" />
+            <flux:input
+                wire:model="name"
+                :label="__('Name')"
+            />
+            <flux:input
+                wire:model="guid"
+                :label="__('GUID')"
+            />
+            <flux:input
+                wire:model="teaser"
+                :label="__('Summary')"
+            />
             <x-markdown-editor
                 wire-model="description"
                 name="description"
@@ -106,13 +115,19 @@
                 purify-config="description"
             />
 
-            <flux:select wire:model="category" :label="__('Category')">
+            <flux:select
+                wire:model="category"
+                :label="__('Category')"
+            >
                 @foreach ($this->categories as $category)
                     <flux:select.option value="{{ $category->id }}">{{ $category->title }}</flux:select.option>
                 @endforeach
             </flux:select>
 
-            <flux:select wire:model="license" :label="__('License')">
+            <flux:select
+                wire:model="license"
+                :label="__('License')"
+            >
                 @foreach ($this->licenses as $license)
                     <flux:select.option value="{{ $license->id }}">{{ $license->name }}</flux:select.option>
                 @endforeach
@@ -128,13 +143,34 @@
             </div>
 
             <div class="flex flex-col gap-2">
-                <flux:checkbox wire:model="containsAds" :label="__('Contains ads')" />
-                <flux:checkbox wire:model="commentsDisabled" :label="__('Comments disabled')" />
-                <flux:checkbox wire:model="addonsDisabled" :label="__('Addons disabled')" />
-                <flux:checkbox wire:model="listsDisabled" :label="__('Lists disabled')" />
-                <flux:checkbox wire:model.live="issuesEnabled" :label="__('Issues enabled')" />
-                <flux:checkbox wire:model="cheatNotice" :label="__('Show cheat notice')" />
-                <flux:checkbox wire:model="disableProfileBindingNotice" :label="__('Hide profile binding notice')" />
+                <flux:checkbox
+                    wire:model="containsAds"
+                    :label="__('Contains ads')"
+                />
+                <flux:checkbox
+                    wire:model="commentsDisabled"
+                    :label="__('Comments disabled')"
+                />
+                <flux:checkbox
+                    wire:model="addonsDisabled"
+                    :label="__('Addons disabled')"
+                />
+                <flux:checkbox
+                    wire:model="listsDisabled"
+                    :label="__('Lists disabled')"
+                />
+                <flux:checkbox
+                    wire:model.live="issuesEnabled"
+                    :label="__('Issues enabled')"
+                />
+                <flux:checkbox
+                    wire:model="cheatNotice"
+                    :label="__('Show cheat notice')"
+                />
+                <flux:checkbox
+                    wire:model="disableProfileBindingNotice"
+                    :label="__('Hide profile binding notice')"
+                />
             </div>
 
             @if ($issuesEnabled)
@@ -155,9 +191,13 @@
                 <flux:heading size="sm">{{ __('Comment version tag colours') }}</flux:heading>
                 <div class="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     @foreach (App\Enums\VersionChange::cases() as $change)
-                        <flux:select wire:model="commentVersionColors.{{ $change->value }}" :label="$change->label()">
+                        <flux:select
+                            wire:model="commentVersionColors.{{ $change->value }}"
+                            :label="$change->label()"
+                        >
                             @foreach (App\Enums\VersionTagColor::cases() as $color)
-                                <flux:select.option value="{{ $color->value }}">{{ $color->label() }}</flux:select.option>
+                                <flux:select.option value="{{ $color->value }}">{{ $color->label() }}
+                                </flux:select.option>
                             @endforeach
                         </flux:select>
                     @endforeach
@@ -174,8 +214,13 @@
                 rows="2"
             />
 
+            <x-moderation.report-picker :target="$this->target" />
+
             <div>
-                <flux:button variant="primary" wire:click="saveDetails">{{ __('Save details') }}</flux:button>
+                <flux:button
+                    variant="primary"
+                    wire:click="saveDetails"
+                >{{ __('Save details') }}</flux:button>
             </div>
         </flux:card>
 
@@ -241,6 +286,8 @@
                 <x-moderation.user-message-field model="ownershipUserMessage" />
             @endif
 
+            <x-moderation.report-picker :target="$this->target" />
+
             <flux:error name="newOwnerId" />
             <flux:error name="action" />
 
@@ -279,7 +326,9 @@
                         @foreach ($mod->versions as $version)
                             <flux:table.row :key="'version-' . $version->id">
                                 <flux:table.cell class="font-mono text-xs">{{ $version->version }}</flux:table.cell>
-                                <flux:table.cell class="font-mono text-xs">{{ $version->builds->pluck('spt_version_constraint')->implode(' | ') }}</flux:table.cell>
+                                <flux:table.cell class="font-mono text-xs">
+                                    {{ $version->builds->pluck('spt_version_constraint')->implode(' | ') }}
+                                </flux:table.cell>
                                 {{-- Always renders a publish state, so the column is never blank. --}}
                                 <flux:table.cell>
                                     <div class="flex flex-wrap gap-1">
@@ -296,7 +345,8 @@
                                         @endif
                                     </div>
                                 </flux:table.cell>
-                                <flux:table.cell align="end">{{ number_format($version->downloads) }}</flux:table.cell>
+                                <flux:table.cell align="end">{{ number_format($version->downloads) }}
+                                </flux:table.cell>
                                 <flux:table.cell align="end">
                                     <div class="flex justify-end gap-2">
                                         <flux:button

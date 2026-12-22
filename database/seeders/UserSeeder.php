@@ -45,7 +45,7 @@ final class UserSeeder extends Seeder
             'email' => 'test@example.com',
         ]);
 
-        $this->command->outputComponents()->info('Test account created: '.$this->testAccount->email);
+        $this->command?->outputComponents()->info('Test account created: '.$this->testAccount->email);
 
         $newUserIds = $this->seedUsers($staffRole->id, $moderatorRole->id, $staffCount, $moderatorCount, $userCount);
 

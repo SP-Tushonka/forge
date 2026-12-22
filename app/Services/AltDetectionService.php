@@ -114,7 +114,7 @@ final class AltDetectionService
         }
 
         /** @var Collection<int, User> $users */
-        $users = User::query()->whereIn('id', $candidateIds)->get()->keyBy('id');
+        $users = User::query()->whereKey($candidateIds)->get()->keyBy('id');
 
         $suspectWindows = $keptIps === [] ? [] : $this->userWindowsPerIp($suspectId, $keptIps);
         $fingerprints = $this->fingerprints([$suspectId, ...$candidateIds]);
@@ -831,7 +831,11 @@ final class AltDetectionService
 
         foreach ($sharedDevices as $hash => $sharedDevice) {
             $suspectWindow = $suspectWindows[$hash] ?? null;
-            if ($suspectWindow === null || $sharedDevice['first_seen'] === '') {
+            if ($suspectWindow === null) {
+                continue;
+            }
+
+            if ($sharedDevice['first_seen'] === '') {
                 continue;
             }
 

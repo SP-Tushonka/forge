@@ -7,6 +7,7 @@ use App\Services\UserBlockingService;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -45,7 +46,8 @@ new class extends Component
      *
      * @return LengthAwarePaginator<int, UserBlock>
      */
-    public function getBlockedUsersProperty(): LengthAwarePaginator
+    #[Computed]
+    public function blockedUsers(): LengthAwarePaginator
     {
         $user = Auth::user();
         if (! $user) {

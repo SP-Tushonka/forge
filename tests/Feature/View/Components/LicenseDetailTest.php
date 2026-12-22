@@ -88,8 +88,6 @@ describe('LicenseDetail Blade Component', function (): void {
         ]);
         $modVersion->sptVersions()->sync($sptVersion->id);
 
-        $this->get($mod->refresh()->detail_url)
-            ->assertOk()
-            ->assertSee('https://github.com/owner/repo/blob/HEAD/LICENSE.md', false);
+        $this->get($mod->refresh()->detail_url)->assertOk()->assertSeeHtml('https://github.com/owner/repo/blob/HEAD/LICENSE.md');
     });
 });

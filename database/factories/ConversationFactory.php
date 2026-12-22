@@ -26,7 +26,7 @@ final class ConversationFactory extends Factory
         return [
             'user1_id' => $user1,
             'user2_id' => $user2,
-            'created_by' => $this->faker->randomElement([$user1, $user2]),
+            'created_by' => fake()->randomElement([$user1, $user2]),
             'last_message_at' => null,
             'last_message_id' => null,
         ];
@@ -38,7 +38,7 @@ final class ConversationFactory extends Factory
     public function withLastMessage(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'last_message_at' => $this->faker->dateTimeBetween('-1 month', 'now'),
+            'last_message_at' => fake()->dateTimeBetween('-1 month', 'now'),
         ]);
     }
 
@@ -48,8 +48,8 @@ final class ConversationFactory extends Factory
     public function recent(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'created_at' => $this->faker->dateTimeBetween('-1 week', 'now'),
-            'last_message_at' => $this->faker->dateTimeBetween('-1 week', 'now'),
+            'created_at' => fake()->dateTimeBetween('-1 week', 'now'),
+            'last_message_at' => fake()->dateTimeBetween('-1 week', 'now'),
         ]);
     }
 
@@ -59,8 +59,8 @@ final class ConversationFactory extends Factory
     public function old(): self
     {
         return $this->state(fn (array $attributes): array => [
-            'created_at' => $this->faker->dateTimeBetween('-6 months', '-3 months'),
-            'last_message_at' => $this->faker->dateTimeBetween('-3 months', '-1 month'),
+            'created_at' => fake()->dateTimeBetween('-6 months', '-3 months'),
+            'last_message_at' => fake()->dateTimeBetween('-3 months', '-1 month'),
         ]);
     }
 
@@ -72,7 +72,7 @@ final class ConversationFactory extends Factory
         return $this->state(fn (array $attributes): array => [
             'user1_id' => $user1->id,
             'user2_id' => $user2->id,
-            'created_by' => $this->faker->randomElement([$user1->id, $user2->id]),
+            'created_by' => fake()->randomElement([$user1->id, $user2->id]),
         ]);
     }
 }

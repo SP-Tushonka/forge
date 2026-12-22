@@ -21,7 +21,7 @@ final class ModVersionFactory extends Factory
 {
     public function definition(): array
     {
-        $versionString = $this->faker->numerify('#.#.#');
+        $versionString = fake()->numerify('#.#.#');
 
         // Parse the version components directly in the factory to ensure that version segments are always set
         try {
@@ -46,10 +46,10 @@ final class ModVersionFactory extends Factory
             'version_labels' => $versionLabels,
             'description' => fake()->text(),
             'link' => 'https://example.com/'.fake()->slug().'.7z',
-            'spt_version_constraint' => $this->faker->randomElement(['^1.0.0', '^2.0.0', '>=3.0.0', '<4.0.0']),
+            'spt_version_constraint' => fake()->randomElement(['^1.0.0', '^2.0.0', '>=3.0.0', '<4.0.0']),
             'downloads' => fake()->randomNumber(),
             'disabled' => false,
-            'fika_compatibility' => $this->faker->randomElement(FikaCompatibility::cases()),
+            'fika_compatibility' => fake()->randomElement(FikaCompatibility::cases()),
             'discord_notification_sent' => true,
             'published_at' => Date::now()->subDays(random_int(0, 365))->subHours(random_int(0, 23)),
             'created_at' => Date::now()->subDays(random_int(0, 365))->subHours(random_int(0, 23)),

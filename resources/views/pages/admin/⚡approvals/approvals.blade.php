@@ -5,7 +5,11 @@
 
     <div class="max-w-page mx-auto space-y-8 px-4 py-6 sm:px-6 sm:pt-0 lg:px-8">
         @error('request')
-            <flux:callout variant="danger" icon="exclamation-triangle" :heading="$message" />
+            <flux:callout
+                variant="danger"
+                icon="exclamation-triangle"
+                :heading="$message"
+            />
         @enderror
 
         <section>
@@ -18,16 +22,34 @@
                     <table class="min-w-full divide-y divide-gray-700">
                         <thead class="bg-gray-800">
                             <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Mod') }}</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Owner') }}</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Thread') }}</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Requested') }}</th>
-                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Actions') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Mod') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Owner') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Thread') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Requested') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Actions') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-800">
                             @forelse ($this->pending as $request)
-                                <tr wire:key="pending-{{ $request->id }}" class="hover:bg-gray-800/50">
+                                <tr
+                                    wire:key="pending-{{ $request->id }}"
+                                    class="hover:bg-gray-800/50"
+                                >
                                     <td class="px-6 py-4">
                                         <a
                                             href="{{ route('mod.show', [$request->mod->id, $request->mod->slug]) }}"
@@ -51,10 +73,16 @@
                                             <div class="flex flex-wrap items-center gap-2">
                                                 <span class="text-gray-200">{{ $request->thread->name }}</span>
                                                 @if ($request->thread->archived)
-                                                    <flux:badge size="sm" color="amber">{{ __('Archived') }}</flux:badge>
+                                                    <flux:badge
+                                                        size="sm"
+                                                        color="amber"
+                                                    >{{ __('Archived') }}</flux:badge>
                                                 @endif
                                                 @if ($request->thread->locked)
-                                                    <flux:badge size="sm" color="amber">{{ __('Locked') }}</flux:badge>
+                                                    <flux:badge
+                                                        size="sm"
+                                                        color="amber"
+                                                    >{{ __('Locked') }}</flux:badge>
                                                 @endif
                                             </div>
                                             <a
@@ -64,7 +92,10 @@
                                                 rel="noopener noreferrer"
                                             >{{ __('Open in Discord') }}</a>
                                         @else
-                                            <flux:badge size="sm" color="red">{{ __('Deleted in Discord') }}</flux:badge>
+                                            <flux:badge
+                                                size="sm"
+                                                color="red"
+                                            >{{ __('Deleted in Discord') }}</flux:badge>
                                         @endif
 
                                         @if ($this->startedByOwner[$request->id] ?? false)
@@ -113,7 +144,10 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="px-6 py-12 text-center">
+                                    <td
+                                        colspan="5"
+                                        class="px-6 py-12 text-center"
+                                    >
                                         <div class="flex flex-col items-center justify-center gap-2">
                                             <flux:icon.inbox class="h-12 w-12 text-gray-600" />
                                             <p class="text-gray-400">{{ __('No requests awaiting review') }}</p>
@@ -128,24 +162,48 @@
         </section>
 
         <section>
-            <flux:heading size="lg" class="mb-4">{{ __('History') }}</flux:heading>
+            <flux:heading
+                size="lg"
+                class="mb-4"
+            >{{ __('History') }}</flux:heading>
 
             <div class="overflow-hidden rounded-lg border border-gray-700 bg-gray-900 shadow-sm">
                 <div class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-gray-700">
                         <thead class="bg-gray-800">
                             <tr>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Mod') }}</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Thread') }}</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Status') }}</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Reviewed by') }}</th>
-                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Reason') }}</th>
-                                <th scope="col" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-400">{{ __('Actions') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Mod') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Thread') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Status') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Reviewed by') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Reason') }}</th>
+                                <th
+                                    scope="col"
+                                    class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-400"
+                                >{{ __('Actions') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-800">
                             @forelse ($this->history as $request)
-                                <tr wire:key="history-{{ $request->id }}" class="hover:bg-gray-800/50">
+                                <tr
+                                    wire:key="history-{{ $request->id }}"
+                                    class="hover:bg-gray-800/50"
+                                >
                                     <td class="px-6 py-4">
                                         <a
                                             href="{{ route('mod.show', [$request->mod->id, $request->mod->slug]) }}"
@@ -163,17 +221,14 @@
                                     <td class="px-6 py-4">
                                         <flux:badge
                                             size="sm"
-                                            :color="match ($request->status) {
-                                                \App\Enums\ModDiscordThreadStatus::Approved => 'green',
-                                                \App\Enums\ModDiscordThreadStatus::Denied, \App\Enums\ModDiscordThreadStatus::Revoked => 'red',
-                                                default => 'zinc',
-                                            }"
+                                            :color="$request->status->badgeColor()"
                                         >{{ ucfirst($request->status->value) }}</flux:badge>
                                     </td>
                                     <td class="px-6 py-4 text-sm text-gray-300">
                                         @if ($request->reviewedBy)
                                             {{ $request->reviewedBy->name }}
-                                            <div class="text-xs text-gray-500">{{ $request->reviewed_at?->diffForHumans() }}</div>
+                                            <div class="text-xs text-gray-500">
+                                                {{ $request->reviewed_at?->diffForHumans() }}</div>
                                         @else
                                             <span class="text-gray-500">{{ __('Not applicable') }}</span>
                                         @endif
@@ -197,7 +252,10 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="px-6 py-12 text-center text-gray-400">{{ __('No decided requests yet') }}</td>
+                                    <td
+                                        colspan="6"
+                                        class="px-6 py-12 text-center text-gray-400"
+                                    >{{ __('No decided requests yet') }}</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -223,7 +281,11 @@
             </flux:heading>
 
             @error('request')
-                <flux:callout variant="danger" icon="exclamation-triangle" :heading="$message" />
+                <flux:callout
+                    variant="danger"
+                    icon="exclamation-triangle"
+                    :heading="$message"
+                />
             @enderror
 
             <flux:textarea
@@ -232,6 +294,10 @@
                 badge="Required"
                 rows="3"
             />
+
+            @if ($this->selectedRequest)
+                <x-moderation.report-picker :target="$this->selectedRequest->mod" />
+            @endif
 
             <div class="flex justify-end gap-2">
                 <flux:button

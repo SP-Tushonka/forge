@@ -28,7 +28,7 @@ use Override;
  * @property int|null $assignee_id
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- * @property Model $reportable
+ * @property Model|null $reportable
  * @property User $reporter
  * @property User|null $assignee
  * @property-read Collection<int, ReportAction> $actions
@@ -116,6 +116,33 @@ final class Report extends Model
     public function isAssignedTo(User $user): bool
     {
         return $this->assignee_id === $user->id;
+    }
+
+    /**
+     * One-line summary used by the report picker on moderation modals.
+     */
+    public function pickerLabel(): string
+    {
+        $reportable = $this->reportable;
+
+        $target = match (true) {
+            $reportable instanceof Mod => sprintf('Mod "%s"', $reportable->name),
+            $reportable instanceof Addon => sprintf('Addon "%s"', $reportable->name),
+            $reportable instanceof Comment => 'Comment by '.$reportable->user->name,
+            $reportable instanceof User => 'User '.$reportable->name,
+            $reportable instanceof ModIssue => sprintf('Issue "%s"', $reportable->title),
+            $reportable instanceof ModList => sprintf('Mod list "%s"', $reportable->title),
+            default => 'Deleted content',
+        };
+
+        return sprintf(
+            '#%d %s: %s. Reported by %s, %s',
+            $this->id,
+            $target,
+            $this->reason->label(),
+            $this->reporter->name,
+            $this->created_at?->diffForHumans(),
+        );
     }
 
     /**

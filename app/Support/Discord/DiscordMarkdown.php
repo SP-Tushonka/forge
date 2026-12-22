@@ -70,7 +70,7 @@ final class DiscordMarkdown
         return 'https://cdn.discordapp.com/emojis/'.$id.'.webp?size=48'.($animated ? '&animated=true' : '');
     }
 
-    private static function trimTrailing(string $url): string
+    private function trimTrailing(string $url): string
     {
         while (preg_match('/[.,:;!?\'"*_~|)]$/', $url) === 1
             && (! str_ends_with($url, ')') || mb_substr_count($url, ')') > mb_substr_count($url, '('))) {
@@ -83,7 +83,7 @@ final class DiscordMarkdown
     /**
      * @return array{string, string, int}
      */
-    private static function classify(string $line, bool $quoted): array
+    private function classify(string $line, bool $quoted): array
     {
         if (! $quoted && preg_match('/^&gt; (.*)$/', $line, $m) === 1) {
             return ['quote', $m[1], 0];
@@ -129,7 +129,7 @@ final class DiscordMarkdown
                 return $this->link($m[1]) ?? $m[0];
             }
 
-            $url = self::trimTrailing($m[0]);
+            $url = $this->trimTrailing($m[0]);
 
             return ($this->link($url) ?? $url).mb_substr($m[0], mb_strlen($url));
         }, $text);
@@ -211,7 +211,7 @@ final class DiscordMarkdown
                 $line = mb_substr($line, mb_strlen('&gt;&gt;&gt; '));
             }
 
-            [$type, $body, $start] = $quoteRest ? ['quote', $line, 0] : self::classify($line, $quoted);
+            [$type, $body, $start] = $quoteRest ? ['quote', $line, 0] : $this->classify($line, $quoted);
             $last = array_key_last($groups);
 
             if ($last !== null && $groups[$last]['type'] === $type && ! str_starts_with($type, 'h')) {

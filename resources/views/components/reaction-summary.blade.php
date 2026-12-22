@@ -1,6 +1,6 @@
 @blaze
 
-{{-- Read-only reaction figure for summarised surfaces such as mod cards. Reacting happens on the detail page only, so
+{{-- Read-only reaction figure for summarized surfaces such as mod cards. Reacting happens on the detail page only, so
      there is deliberately nothing interactive here: that is what lets this sit inside the card's anchor alongside the
      download and endorsement counts, rather than floating outside the card. --}}
 @props(['reactableId', 'counts' => [], 'whitelist' => null])

@@ -6,7 +6,9 @@ use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Models\ModVersionBuild;
 use App\Services\ModeratorChatService;
+use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
+use App\Traits\Livewire\WarnsResponsibleUser;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -20,7 +22,9 @@ use Livewire\Component;
  */
 new class extends Component
 {
+    use LinksModerationReport;
     use ModerationActionMenu;
+    use WarnsResponsibleUser;
 
     #[Locked]
     public int $buildId;
@@ -63,8 +67,7 @@ new class extends Component
     #[Computed]
     public function build(): ModVersionBuild
     {
-        return ModVersionBuild::query()
-            ->with(['modVersion.mod.owner:id', 'modVersion.mod.memberships.grants'])
+        return ModVersionBuild::with(['modVersion.mod.owner:id', 'modVersion.mod.memberships.grants'])
             ->findOrFail($this->buildId);
     }
 
@@ -122,17 +125,22 @@ new class extends Component
         $this->authorize('delete', $build);
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
+        $target = $this->moderationWarnTarget($build, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId);
 
-        $user = Auth::user();
-        $isModerationAction = $user && $build->modVersion->mod->staffModeration($user, null);
+        $this->withModerationReport($this->moderationReason, function () use ($build, $target): void {
+            $user = Auth::user();
+            $isModerationAction = $user && $build->modVersion->mod->staffModeration($user, null);
 
-        $event = Track::eventSync(TrackingEventType::BUILD_DELETE, $build, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            $event = Track::eventSync(TrackingEventType::BUILD_DELETE, $build, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($isModerationAction && $this->showModerationUserMessage) {
-            resolve(ModeratorChatService::class)->postActionEntry($event, $build, $this->moderationUserMessage);
-        }
+            if ($isModerationAction && $this->showModerationUserMessage) {
+                resolve(ModeratorChatService::class)->postActionEntry($event, $build, $this->moderationUserMessage);
+            }
 
-        $build->delete();
+            $build->delete();
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
+        });
 
         $this->clearPermissionCache($this->permissionCacheKey());
 
@@ -166,18 +174,23 @@ new class extends Component
         $this->authorize($disabled ? 'disable' : 'enable', $build);
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
+        $target = $disabled ? $this->moderationWarnTarget($build, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId) : null;
 
-        $build->disabled = $disabled;
-        $build->save();
+        $this->withModerationReport($this->moderationReason, function () use ($build, $disabled, $target): void {
+            $build->disabled = $disabled;
+            $build->save();
 
-        $user = Auth::user();
-        $isModerationAction = $user && $build->modVersion->mod->staffModeration($user, null);
+            $user = Auth::user();
+            $isModerationAction = $user && $build->modVersion->mod->staffModeration($user, null);
 
-        $event = Track::eventSync($disabled ? TrackingEventType::BUILD_DISABLE : TrackingEventType::BUILD_ENABLE, $build, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            $event = Track::eventSync($disabled ? TrackingEventType::BUILD_DISABLE : TrackingEventType::BUILD_ENABLE, $build, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($isModerationAction && $this->showModerationUserMessage) {
-            resolve(ModeratorChatService::class)->postActionEntry($event, $build, $this->moderationUserMessage);
-        }
+            if ($isModerationAction && $this->showModerationUserMessage) {
+                resolve(ModeratorChatService::class)->postActionEntry($event, $build, $this->moderationUserMessage);
+            }
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
+        });
 
         $this->buildDisabled = $disabled;
         $this->clearPermissionCache($this->permissionCacheKey());
@@ -204,6 +217,8 @@ new class extends Component
     {
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
+        $this->resetModerationWarning();
         $this->menuOpen = false;
     }
 };

@@ -11,7 +11,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('emojis', function (Blueprint $table): void {
-            // Set together, and only for a staff-uploaded emoji: the normalised WebP and a SHA-256 of its bytes.
+            // Set together, and only for a staff-uploaded emoji: the normalized WebP and a SHA-256 of its bytes.
             // The hash is unique so the same artwork cannot be added twice under two shortcodes, which is the rule
             // codepoints already enforces for the Twemoji rows.
             $table->string('image_path')->nullable()->after('label');

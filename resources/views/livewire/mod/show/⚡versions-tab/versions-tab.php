@@ -40,8 +40,7 @@ new #[Lazy] class extends Component
     #[Computed]
     public function mod(): Mod
     {
-        return Mod::query()
-            ->with(['latestVersion', 'latestLegacyVersion'])
+        return Mod::with(['latestVersion', 'latestLegacyVersion'])
             ->findOrFail($this->modId);
     }
 
@@ -67,7 +66,9 @@ new #[Lazy] class extends Component
         return $this->mod
             ->versions()
             ->with([
-                'builds' => fn (HasMany $query) => $query->chaperone('modVersion')->with(['latestSptVersion', 'visibleSptVersions', 'virusTotalLinks']),
+                'builds' => fn (HasMany $relation): HasMany => $relation
+                    ->chaperone('modVersion')
+                    ->with(['latestSptVersion', 'visibleSptVersions', 'virusTotalLinks']),
                 'latestDependenciesResolved.mod:id,name,slug,thumbnail,thumbnail_hash,owner_id',
                 'latestDependenciesResolved.mod.owner.role',
             ])

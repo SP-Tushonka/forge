@@ -8,8 +8,11 @@ use App\Contracts\Geolocator;
 use App\Contracts\Trackable;
 use App\Enums\TrackingEventType;
 use App\Jobs\PostModerationActionToDiscord;
+use App\Models\Report;
+use App\Models\ReportAction;
 use App\Models\TrackingEvent;
 use App\Models\User;
+use App\Support\ModerationReportLink;
 use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -181,7 +184,7 @@ final readonly class TrackService
         }
 
         // Record the event
-        return TrackingEvent::query()->create([
+        $event = TrackingEvent::query()->create([
             'event_name' => $eventType->value,
             'event_data' => $eventData,
             'is_moderation_action' => $isModerationAction,
@@ -204,5 +207,20 @@ final readonly class TrackService
             'city_name' => $locationData['city_name'] ?? null,
             'timezone' => $locationData['timezone'] ?? null,
         ]);
+
+        if ($isModerationAction) {
+            // Resolved per call: this service is a worker-lifetime singleton, a scoped holder injected into it would leak across requests.
+            $link = resolve(ModerationReportLink::class);
+
+            if ($link->report instanceof Report) {
+                ReportAction::query()->firstOrCreate(
+                    ['report_id' => $link->report->id, 'tracking_event_id' => $event->id],
+                    ['moderator_id' => Auth::id()],
+                );
+                $link->linked++;
+            }
+        }
+
+        return $event;
     }
 }

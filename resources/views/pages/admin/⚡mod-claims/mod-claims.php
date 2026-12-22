@@ -9,6 +9,7 @@ use App\Facades\Track;
 use App\Models\ModClaim;
 use App\Services\Claim\ModClaimService;
 use App\Services\ModeratorChatService;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
@@ -19,6 +20,7 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends Component
 {
+    use LinksModerationReport;
     use WithPagination;
 
     /**
@@ -46,14 +48,18 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
     #[Computed]
     public function claims(): LengthAwarePaginator
     {
-        return ModClaim::query()
-            ->with(['user', 'mod.sourceCodeLinks'])
-            ->when(! $this->showAll, fn ($query) => $query
+        return ModClaim::with(['user', 'mod.sourceCodeLinks'])
+            ->unless($this->showAll, fn ($query) => $query
                 ->where('status', ModClaimStatus::Pending)
                 ->whereNotNull('escalated_at'))
-            ->orderByDesc('escalated_at')
-            ->orderByDesc('created_at')
+            ->latest('escalated_at')->latest()
             ->paginate(25);
+    }
+
+    #[Computed]
+    public function pendingClaim(): ?ModClaim
+    {
+        return $this->pendingClaimId === null ? null : ModClaim::with('mod')->find($this->pendingClaimId);
     }
 
     public function confirm(int $claimId, string $decision): void
@@ -67,6 +73,7 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
         $this->claimReason = '';
         $this->claimUserMessage = '';
         $this->showDecisionModal = true;
+        $this->resetModerationReport();
         $this->resetErrorBag();
     }
 
@@ -77,6 +84,7 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
         $this->pendingDecision = '';
         $this->claimReason = '';
         $this->claimUserMessage = '';
+        $this->resetModerationReport();
     }
 
     /**
@@ -86,7 +94,7 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
     {
         abort_unless($this->pendingClaimId !== null && in_array($this->pendingDecision, ['approve', 'reject'], true), 422);
 
-        $claim = ModClaim::query()->with('mod')->findOrFail($this->pendingClaimId);
+        $claim = ModClaim::with('mod')->findOrFail($this->pendingClaimId);
 
         $this->authorize('moderate', $claim);
 
@@ -95,11 +103,13 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
             'claimUserMessage' => 'required|string|max:1000',
         ]);
 
-        if ($this->pendingDecision === 'approve') {
-            $this->approve($claim, $claims, $chats);
-        } else {
-            $this->reject($claim, $claims, $chats);
-        }
+        $this->withModerationReport($this->claimReason, function () use ($claim, $claims, $chats): void {
+            if ($this->pendingDecision === 'approve') {
+                $this->approve($claim, $claims, $chats);
+            } else {
+                $this->reject($claim, $claims, $chats);
+            }
+        }, 'claimReason');
 
         $this->cancel();
 

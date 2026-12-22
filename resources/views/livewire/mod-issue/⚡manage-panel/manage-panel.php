@@ -83,8 +83,8 @@ new class extends Component
             ->where('version_major', '>=', 3)
             ->distinct()
             ->orderByDesc('version_major')
-            ->pluck('version_major')
-            ->mapWithKeys(fn (int $major): array => [$major => 'SPT '.$major.'.x'])
+            ->get(['version_major'])
+            ->mapWithKeys(fn (SptVersion $sptVersion): array => [$sptVersion->version_major => 'SPT '.$sptVersion->version_major.'.x'])
             ->all();
     }
 

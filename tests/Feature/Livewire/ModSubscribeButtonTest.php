@@ -71,15 +71,11 @@ describe('ModSubscribeButton eligibility', function () use ($subscribed, $toastT
     });
 
     it('is not rendered on the mod page for its owner', function (): void {
-        $this->actingAs($this->mod->owner)
-            ->get($this->mod->detail_url)
-            ->assertDontSee('data-test="mod-subscribe-button"', false);
+        $this->actingAs($this->mod->owner)->get($this->mod->detail_url)->assertDontSeeHtml('data-test="mod-subscribe-button"');
     });
 
     it('is rendered on the mod page for other members', function (): void {
-        $this->actingAs($this->subscriber)
-            ->get($this->mod->detail_url)
-            ->assertSee('data-test="mod-subscribe-button"', false);
+        $this->actingAs($this->subscriber)->get($this->mod->detail_url)->assertSeeHtml('data-test="mod-subscribe-button"');
     });
 
     it('lets an author who already has a subscription row unsubscribe', function () use ($subscribed): void {

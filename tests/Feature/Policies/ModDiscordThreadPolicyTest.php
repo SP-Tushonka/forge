@@ -20,6 +20,7 @@ it('lets only the verified, unbanned owner request a thread', function (): void 
     $unverified = User::factory()->unverified()->create();
     $bannedOwner = User::factory()->create();
     $bannedOwner->ban();
+
     $bannedMod = Mod::factory()->recycle($bannedOwner)->create();
     $unverifiedMod = Mod::factory()->recycle($unverified)->create();
 

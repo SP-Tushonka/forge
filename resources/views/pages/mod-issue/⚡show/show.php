@@ -29,16 +29,6 @@ new #[Layout('layouts::base')] class extends Component
     use HandlesReactions;
     use RendersMarkdownPreview;
 
-    protected function ignorableSubject(): ModIssue
-    {
-        return $this->issue;
-    }
-
-    protected function ignorableUrl(): string
-    {
-        return $this->issue->url();
-    }
-
     #[Locked]
     public ModIssue $issue;
 
@@ -154,6 +144,16 @@ new #[Layout('layouts::base')] class extends Component
         resolve(ChangeModIssueStatus::class)->execute($this->issue, ModIssueStatus::New, $this->actor());
 
         $this->refreshIssue();
+    }
+
+    protected function ignorableSubject(): ModIssue
+    {
+        return $this->issue;
+    }
+
+    protected function ignorableUrl(): string
+    {
+        return $this->issue->url();
     }
 
     protected function reactionSurface(): EmojiSurface

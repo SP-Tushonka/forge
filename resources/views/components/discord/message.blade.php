@@ -8,11 +8,13 @@
     $roleIcon = \App\Support\Discord\DiscordMarkdown::safeUrl($author?->role_icon);
     $roleIcon = str_starts_with((string) $roleIcon, 'https://') ? $roleIcon : null;
     $local = $message->created_at->setTimezone($timezone);
-    $newDay = $previous === null || $previous->created_at->setTimezone($timezone)->toDateString() !== $local->toDateString();
-    $grouped = ! $newDay
-        && $previous->author_id === $message->author_id
-        && $message->reply_to_id === null
-        && $previous->created_at->diffInSeconds($message->created_at, true) <= 7 * 60;
+    $newDay =
+        $previous === null || $previous->created_at->setTimezone($timezone)->toDateString() !== $local->toDateString();
+    $grouped =
+        !$newDay &&
+        $previous->author_id === $message->author_id &&
+        $message->reply_to_id === null &&
+        $previous->created_at->diffInSeconds($message->created_at, true) <= 7 * 60;
     $reply = $message->replyTo;
 @endphp
 
@@ -20,7 +22,7 @@
     data-message-id="{{ $message->id }}"
     data-version="{{ $message->version }}"
     @if ($message->reply_to_id !== null) data-reply-to="{{ $message->reply_to_id }}" @endif
-    @class(['mt-0.5' => $grouped, 'mt-3' => ! $grouped])
+    @class(['mt-0.5' => $grouped, 'mt-3' => !$grouped])
 >
     @if ($newDay)
         <div class="my-3 flex items-center gap-2 text-xs font-semibold text-gray-500">
@@ -41,10 +43,12 @@
                     class="shrink-0 font-semibold text-gray-300"
                     @if ($reply->author?->nameStyle()) style="{{ $reply->author->nameStyle() }}" @endif
                 >{{ $reply->author?->display_name ?? __('Unknown user') }}</span>
-                <span class="truncate">{{ Str::limit(\App\Support\Discord\DiscordMarkdown::toText($reply->content, $reply->mentions ?? []), 100) }}</span>
+                <span
+                    class="truncate">{{ Str::limit(\App\Support\Discord\DiscordMarkdown::toText($reply->content, $reply->mentions ?? []), 100) }}</span>
             @else
                 {{-- During the first backfill the quoted message may only be further back in the history. --}}
-                <span class="italic">{{ $historyLoading ? __('Original message loading...') : __('Original message was deleted') }}</span>
+                <span
+                    class="italic">{{ $historyLoading ? __('Original message loading...') : __('Original message was deleted') }}</span>
             @endif
         </div>
     @endif
@@ -95,10 +99,12 @@
                         </flux:tooltip>
                     @endif
                     @if (in_array($message->author_id, $ownerIds, true))
-                        <span class="rounded bg-cyan-700 px-1.5 text-[11px] font-medium leading-4 text-cyan-50">{{ __('Mod author') }}</span>
+                        <span
+                            class="rounded bg-cyan-700 px-1.5 text-[11px] font-medium leading-4 text-cyan-50">{{ __('Mod author') }}</span>
                     @endif
                     @if ($author?->is_bot)
-                        <span class="rounded bg-indigo-600 px-1.5 text-[11px] font-medium leading-4 text-indigo-50">{{ __('Bot') }}</span>
+                        <span
+                            class="rounded bg-indigo-600 px-1.5 text-[11px] font-medium leading-4 text-indigo-50">{{ __('Bot') }}</span>
                     @endif
                     <flux:tooltip>
                         <time
@@ -145,13 +151,13 @@
                                 alt="{{ $filename }}"
                                 loading="lazy"
                                 referrerpolicy="no-referrer"
-                                @if (($attachment['width'] ?? null) && ($attachment['height'] ?? null))
-                                    width="{{ (int) $attachment['width'] }}"
-                                    height="{{ (int) $attachment['height'] }}"
-                                @endif
+                                @if (($attachment['width'] ?? null) && ($attachment['height'] ?? null)) width="{{ (int) $attachment['width'] }}"
+                                    height="{{ (int) $attachment['height'] }}" @endif
                                 class="h-auto max-h-72 w-auto max-w-full object-contain"
                             >
-                            <span class="absolute bottom-2 left-2 rounded bg-gray-950/80 px-1.5 py-0.5 text-xs text-gray-200">{{ $filename }}</span>
+                            <span
+                                class="absolute bottom-2 left-2 rounded bg-gray-950/80 px-1.5 py-0.5 text-xs text-gray-200"
+                            >{{ $filename }}</span>
                         </a>
                     @else
                         <a
@@ -165,7 +171,8 @@
                                 class="size-4 shrink-0 text-gray-400"
                             />
                             <span class="truncate text-cyan-400 hover:underline">{{ $filename }}</span>
-                            <span class="shrink-0 text-xs text-gray-500">{{ Number::fileSize((int) ($attachment['size'] ?? 0)) }}</span>
+                            <span
+                                class="shrink-0 text-xs text-gray-500">{{ Number::fileSize((int) ($attachment['size'] ?? 0)) }}</span>
                         </a>
                     @endif
                 @endforeach
@@ -175,23 +182,25 @@
                         $title = is_string($embed['title'] ?? null) ? $embed['title'] : '';
                         $titleUrl = \App\Support\Discord\DiscordMarkdown::safeUrl($embed['url'] ?? null);
                         $description = is_string($embed['description'] ?? null) ? $embed['description'] : '';
-                        $image = \App\Support\Discord\DiscordMarkdown::safeUrl($embed['image'] ?? null) ?? \App\Support\Discord\DiscordMarkdown::safeUrl($embed['thumbnail'] ?? null);
+                        $image =
+                            \App\Support\Discord\DiscordMarkdown::safeUrl($embed['image'] ?? null) ??
+                            \App\Support\Discord\DiscordMarkdown::safeUrl($embed['thumbnail'] ?? null);
                         $authorName = is_string($embed['author_name'] ?? null) ? $embed['author_name'] : '';
                         $fields = array_filter(
                             array_map(
-                                fn (mixed $field): array => [
+                                fn(mixed $field): array => [
                                     'name' => is_string($field['name'] ?? null) ? $field['name'] : '',
                                     'value' => is_string($field['value'] ?? null) ? $field['value'] : '',
                                 ],
                                 is_array($embed['fields'] ?? null) ? $embed['fields'] : [],
                             ),
-                            fn (array $field): bool => $field['name'] !== '' || $field['value'] !== '',
+                            fn(array $field): bool => $field['name'] !== '' || $field['value'] !== '',
                         );
                     @endphp
                     @continue($authorName === '' && $title === '' && $description === '' && $image === null && $fields === [])
                     <div
                         class="mt-2 max-w-md rounded border-l-4 border-gray-600 bg-gray-900 p-3"
-                        @if (is_int($embed['color'] ?? null)) style="border-left-color: {{ sprintf('#%06x', $embed['color'] & 0xFFFFFF) }}" @endif
+                        @if (is_int($embed['color'] ?? null)) style="border-left-color: {{ sprintf('#%06x', $embed['color'] & 0xffffff) }}" @endif
                     >
                         @if ($authorName !== '')
                             <p class="mb-1 text-xs font-semibold text-gray-200">{{ $authorName }}</p>
@@ -207,12 +216,13 @@
                             <p class="text-sm font-semibold text-gray-100">{{ $title }}</p>
                         @endif
                         @if ($description !== '')
-                            <div class="user-markdown-message mt-1 wrap-anywhere text-sm text-gray-300 [&_a]:text-cyan-400">
+                            <div
+                                class="user-markdown-message wrap-anywhere mt-1 text-sm text-gray-300 [&_a]:text-cyan-400">
                                 {!! \App\Support\Discord\DiscordMarkdown::toHtml($description, $message->mentions ?? []) !!}
                             </div>
                         @endif
                         @foreach ($fields as $field)
-                            <div class="mt-2 wrap-anywhere text-sm">
+                            <div class="wrap-anywhere mt-2 text-sm">
                                 @if ($field['name'] !== '')
                                     <div class="user-markdown-message font-semibold text-gray-100">
                                         {!! \App\Support\Discord\DiscordMarkdown::toHtml($field['name'], $message->mentions ?? []) !!}
@@ -242,7 +252,9 @@
                 <div class="mt-1.5 flex flex-wrap gap-1">
                     @foreach ($message->reactions as $reaction)
                         @php($emojiId = \App\Support\Discord\Snowflake::parse($reaction['emoji_id'] ?? null))
-                        <span class="inline-flex items-center gap-1 rounded-md border border-gray-700 bg-gray-800/60 px-1.5 py-0.5 text-xs text-gray-300">
+                        <span
+                            class="inline-flex items-center gap-1 rounded-md border border-gray-700 bg-gray-800/60 px-1.5 py-0.5 text-xs text-gray-300"
+                        >
                             @if ($emojiId !== null)
                                 <img
                                     src="{{ \App\Support\Discord\DiscordMarkdown::emojiUrl((string) $emojiId, (bool) ($reaction['animated'] ?? false)) }}"

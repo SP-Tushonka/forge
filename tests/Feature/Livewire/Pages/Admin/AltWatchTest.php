@@ -6,6 +6,7 @@ use App\Enums\AltMatchOutcome;
 use App\Models\AltWatch;
 use App\Models\AltWatchMatch;
 use App\Models\User;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 it('lets only admins open a watch', function (): void {
@@ -21,10 +22,12 @@ it('shows new matches apart from the accounts that already matched', function ()
     AltWatchMatch::factory()->for($watch, 'watch')->for(User::factory()->create(['name' => 'FreshAlt']))->create();
     AltWatchMatch::factory()->for($watch, 'watch')->for(User::factory()->create(['name' => 'KnownAlt']))->baseline()->create();
 
-    Livewire::actingAs(User::factory()->admin()->create())
+    $component = Livewire::actingAs(User::factory()->admin()->create())
         ->test('pages::admin.alt-watch', ['watch' => $watch])
-        ->assertSee('Came back after a ban')
-        ->assertSeeInOrder(['Matches', 'FreshAlt', 'Already matching when saved', 'KnownAlt']);
+        ->assertSee('Came back after a ban');
+
+    expect(Str::squish($component->html()))
+        ->toMatch('/Matches.*FreshAlt.*Already matching when saved.*KnownAlt/');
 });
 
 it('ends a watch and records who ended it', function (): void {

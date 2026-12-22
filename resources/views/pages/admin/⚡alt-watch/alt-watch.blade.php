@@ -80,14 +80,16 @@
                     <div>
                         <dt class="text-xs uppercase tracking-wide text-gray-500">Created</dt>
                         <dd class="mt-1 text-gray-100">
-                            {{ $watch->created_at->toDayDateTimeString() }} by {{ $watch->creator?->name ?? 'a deleted account' }}
+                            {{ $watch->created_at->toDayDateTimeString() }} by
+                            {{ $watch->creator?->name ?? 'a deleted account' }}
                         </dd>
                     </div>
                     @if ($watch->ended_at)
                         <div>
                             <dt class="text-xs uppercase tracking-wide text-gray-500">Ended</dt>
                             <dd class="mt-1 text-gray-100">
-                                {{ $watch->ended_at->toDayDateTimeString() }} by {{ $watch->ender?->name ?? 'a deleted account' }}
+                                {{ $watch->ended_at->toDayDateTimeString() }} by
+                                {{ $watch->ender?->name ?? 'a deleted account' }}
                             </dd>
                         </div>
                     @endif
@@ -107,7 +109,8 @@
                                 title="{{ $indicator->value }}"
                             >{{ $indicator->label ?? $indicator->value }}</span>
                             <span class="shrink-0 text-xs text-gray-400">
-                                {{ $indicator->type->label() }} ({{ $indicator->type->isIdentifier() ? 'identifier' : 'qualifier' }})
+                                {{ $indicator->type->label() }}
+                                ({{ $indicator->type->isIdentifier() ? 'identifier' : 'qualifier' }})
                             </span>
                         </li>
                     @endforeach
@@ -130,9 +133,7 @@
                             <div class="mt-1 text-xs text-gray-400">
                                 {{ implode(', ', $match->matchedKinds()) }}. First matched
                                 {{ $match->first_matched_at->diffForHumans() }}, last matched
-                                {{ $match->last_matched_at->diffForHumans() }}@if ($match->review_outcome). {{ $match->review_outcome->label() }} by
-                                    {{ $match->reviewer?->name ?? 'a deleted account' }}
-                                @endif
+                                {{ $match->last_matched_at->diffForHumans() }}{{ $match->review_outcome ? '. ' . $match->review_outcome->label() . ' by ' . ($match->reviewer?->name ?? 'a deleted account') : '' }}
                             </div>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
@@ -169,7 +170,8 @@
             </section>
 
             <section class="rounded-lg border border-gray-700 bg-gray-900 shadow-sm">
-                <h3 class="border-b border-gray-700 px-6 py-4 text-sm font-semibold text-gray-100">Already matching when saved</h3>
+                <h3 class="border-b border-gray-700 px-6 py-4 text-sm font-semibold text-gray-100">Already matching when
+                    saved</h3>
                 @forelse ($this->baselineMatches as $match)
                     <div
                         wire:key="baseline-{{ $match->id }}"

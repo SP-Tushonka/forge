@@ -11,7 +11,11 @@ use App\Models\AltWatchMatch;
 use App\Models\Ban;
 use App\Models\Comment;
 use App\Models\CommentVersion;
+use App\Models\Emoji;
+use App\Models\Message;
+use App\Models\Mod;
 use App\Models\ModIssueBan;
+use App\Models\Reaction;
 use App\Models\Report;
 use App\Models\ReportAction;
 use App\Models\TrackingEvent;
@@ -108,9 +112,9 @@ describe('comments', function (): void {
         $this->artisan('data:prune-personal')->assertSuccessful();
 
         $old->refresh();
-        expect($old->user_ip)->toBe('')
-            ->and($old->user_agent)->toBe('')
-            ->and($old->referrer)->toBe('')
+        expect($old->user_ip)->toBeEmpty()
+            ->and($old->user_agent)->toBeEmpty()
+            ->and($old->referrer)->toBeEmpty()
             ->and($old->updated_at->equalTo($updatedAt))->toBeTrue()
             ->and(CommentVersion::query()->where('comment_id', $old->id)->count())->toBe($versions)
             ->and($recent->fresh()->user_ip)->toBe('203.0.113.8');
@@ -254,6 +258,7 @@ describe('deleted accounts', function (): void {
                 'data' => [],
             ]);
         }
+
         $deletedRun = AltInvestigationRun::factory()->create(['user_id' => $deleted->id]);
         $remainingRun = AltInvestigationRun::factory()->create(['user_id' => $remaining->id]);
         $deleted->delete();
@@ -315,6 +320,25 @@ describe('dry run', function (): void {
             ->assertSuccessful();
 
         expect(TrackingEvent::query()->find($event->id))->not->toBeNull();
+    });
+});
+
+describe('message reactions', function (): void {
+    test('deletes reactions whose message is gone and keeps the rest', function (): void {
+        $heart = Emoji::query()->where('shortcode', 'heart')->sole();
+        $reactor = User::factory()->create();
+        [$kept, $removed] = Message::factory()->count(2)->create();
+        $onKept = $kept->reactions()->create(['user_id' => $reactor->id, 'emoji_id' => $heart->id]);
+        $onRemoved = $removed->reactions()->create(['user_id' => $reactor->id, 'emoji_id' => $heart->id]);
+        $onMod = Mod::factory()->create()->reactions()->create(['user_id' => $reactor->id, 'emoji_id' => $heart->id]);
+
+        // A deleted sender or conversation removes the message through the foreign key cascade, which no model event sees.
+        DB::table('messages')->where('id', $removed->id)->delete();
+
+        $this->artisan('data:prune-personal')->assertSuccessful();
+
+        expect(Reaction::query()->pluck('id')->all())->toEqualCanonicalizing([$onKept->id, $onMod->id])
+            ->and(Reaction::query()->find($onRemoved->id))->toBeNull();
     });
 });
 

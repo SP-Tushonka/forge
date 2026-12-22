@@ -4,25 +4,20 @@ declare(strict_types=1);
 
 use App\Models\Mod;
 use App\Models\Scopes\PublishedScope;
-use App\Services\ModStatsService;
-use App\Support\DataTransferObjects\StatsRange;
+use App\Services\StatsService;
+use App\Traits\Livewire\HasStatsRange;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\Url;
 use Livewire\Component;
 
 new #[Layout('layouts::base')] class extends Component
 {
+    use HasStatsRange;
+
     #[Locked]
     public Mod $mod;
-
-    #[Url]
-    public string $days = '30';
-
-    #[Url]
-    public string $grain = 'daily';
 
     public function mount(int $modId, string $slug): void
     {
@@ -43,25 +38,12 @@ new #[Layout('layouts::base')] class extends Component
         Gate::authorize('viewStats', $this->mod);
     }
 
-    public function updatedDays(): void
-    {
-        if ($this->days === '7') {
-            $this->grain = 'daily';
-        }
-    }
-
-    #[Computed]
-    public function range(): StatsRange
-    {
-        return StatsRange::make($this->days, $this->grain);
-    }
-
     /**
      * @return array<string, mixed>
      */
     #[Computed]
     public function report(): array
     {
-        return resolve(ModStatsService::class)->forMod($this->mod, $this->range);
+        return resolve(StatsService::class)->forMod($this->mod, $this->range);
     }
 };

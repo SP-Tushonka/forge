@@ -33,7 +33,8 @@
                     @if ($ban)
                         @if ($activeWarnings)
                             <p class="mb-4 text-lg text-gray-400">
-                                You reached {{ $activeWarnings }} active warnings, which means a {{ $banLength }} ban.
+                                You reached {{ $activeWarnings }} active warnings, which means a {{ $banLength }}
+                                ban.
                             </p>
 
                             @if ($ban->comment)

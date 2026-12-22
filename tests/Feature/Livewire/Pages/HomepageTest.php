@@ -13,6 +13,7 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Fortify\Features;
 
 afterEach(function (): void {
     Cache::clear();
@@ -26,7 +27,7 @@ describe('registration disabled banner', function (): void {
     it('shows the banner when registration is disabled', function (): void {
         config()->set('fortify.features', array_values(array_diff(
             config('fortify.features'),
-            [Laravel\Fortify\Features::registration()],
+            [Features::registration()],
         )));
 
         $this->get('/')->assertOk()
@@ -38,7 +39,7 @@ describe('registration disabled banner', function (): void {
             ->assertDontSee('Registration is temporarily disabled');
         // Runtime-enabling the feature cannot register Fortify's boot-time routes, so this state can only be
         // tested in an environment where registration is actually on (mirrors CreateNewUserTest).
-    })->skip(fn (): bool => ! Laravel\Fortify\Features::enabled(Laravel\Fortify\Features::registration()), 'Registration support is not enabled.');
+    })->skip(fn (): bool => ! Features::enabled(Features::registration()), 'Registration support is not enabled.');
 });
 
 describe('homepage featured mods', function (): void {

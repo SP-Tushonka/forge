@@ -258,6 +258,8 @@
                 <x-moderation.user-message-field model="userMessage" />
             @endif
 
+            <x-moderation.report-picker :target="$this->target" />
+
             <div class="flex justify-end gap-2">
                 <flux:button
                     variant="ghost"

@@ -3,16 +3,19 @@
 declare(strict_types=1);
 
 use App\Enums\ClaimAttemptOutcome;
+use App\Enums\ClaimVerificationMethod;
 use App\Enums\ModClaimStatus;
 use App\Enums\TrackingEventType;
 use App\Facades\Track;
 use App\Jobs\VerifyModClaimJob;
 use App\Models\Mod;
 use App\Models\ModClaim;
+use App\Models\User;
 use App\Services\Claim\ModClaimService;
 use App\Support\ClaimRepositoryUrl;
 use App\Support\DataTransferObjects\ClaimAttempt;
 use Flux\Flux;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -79,14 +82,14 @@ new class extends Component
     #[Computed]
     public function hasAutomaticSource(): bool
     {
-        $mod = Mod::query()->with('sourceCodeLinks')->find($this->modId);
+        $mod = Mod::with('sourceCodeLinks')->find($this->modId);
 
         if ($mod === null) {
             return false;
         }
 
         foreach ($mod->sourceCodeLinks as $link) {
-            if (ClaimRepositoryUrl::methodFor($link->url) !== null) {
+            if (ClaimRepositoryUrl::methodFor($link->url) instanceof ClaimVerificationMethod) {
                 return true;
             }
         }
@@ -102,7 +105,7 @@ new class extends Component
         abort_unless($this->canClaim, 403);
 
         $mod = Mod::query()->findOrFail($this->modId);
-        $attempt = $claims->initiate($mod, auth()->user());
+        $attempt = $claims->initiate($mod, $this->viewer());
 
         if ($attempt->outcome === ClaimAttemptOutcome::Started) {
             Track::event(TrackingEventType::MOD_CLAIM_INITIATED, $mod);
@@ -175,5 +178,14 @@ new class extends Component
             text: $attempt->outcome->toastText($attempt->retryAfterSeconds),
             variant: $attempt->outcome->toastVariant(),
         );
+    }
+
+    private function viewer(): User
+    {
+        $user = Auth::user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 };

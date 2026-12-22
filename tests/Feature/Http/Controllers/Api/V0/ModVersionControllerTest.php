@@ -403,7 +403,7 @@ describe('index', function (): void {
         $unfiltered->assertJsonPath('data.0.link', route('mod.version.download', [$mod->id, $mod->slug, '1.0.0']));
     });
 
-    it('reports the first visible build\'s size and VirusTotal links when the default build covers only unreleased SPT', function (): void {
+    it("reports the first visible build's size and VirusTotal links when the default build covers only unreleased SPT", function (): void {
         SptVersion::factory()->unpublished()->state(['version' => '5.0.0'])->create();
         SptVersion::factory()->state(['version' => '4.0.1'])->create();
 
@@ -693,6 +693,14 @@ describe('file tree', function (): void {
         $response = $this->getJson(sprintf('/api/v0/mod/%d/versions/%d/file-tree', $this->mod->id, $this->modVersion->id));
 
         $response->assertOk()->assertJsonPath('data.files', ['new.dll']);
+    });
+
+    it('returns a file tree larger than the database sort buffer', function (): void {
+        VerificationResult::factory()->forModVersion($this->modVersion)->passed()->oversizedFileTree()->create();
+
+        $response = $this->getJson(sprintf('/api/v0/mod/%d/versions/%d/file-tree', $this->mod->id, $this->modVersion->id));
+
+        $response->assertOk()->assertJsonPath('data.file_count', 6000);
     });
 
     it('returns the default build file tree when another build has a newer one', function (): void {

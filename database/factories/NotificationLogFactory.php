@@ -27,7 +27,7 @@ final class NotificationLogFactory extends Factory
             'notifiable_type' => Comment::class,
             'notifiable_id' => Comment::factory(),
             'user_id' => User::factory(),
-            'notification_type' => $this->faker->randomElement(NotificationType::cases()),
+            'notification_type' => fake()->randomElement(NotificationType::cases()),
             'notification_class' => NewCommentNotification::class,
         ];
     }

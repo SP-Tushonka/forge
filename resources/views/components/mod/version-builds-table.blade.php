@@ -72,7 +72,8 @@
                                             @foreach ($build->virusTotalLinks as $virusTotalLink)
                                                 <p class="truncate">
                                                     @if ($virusTotalLink->label !== '')
-                                                        <span class="text-gray-200">{{ $virusTotalLink->label }}:</span>
+                                                        <span
+                                                            class="text-gray-200">{{ $virusTotalLink->label }}:</span>
                                                     @endif
                                                     <a
                                                         href="{{ $virusTotalLink->url }}"

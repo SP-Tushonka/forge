@@ -29,7 +29,8 @@
             <div class="flex flex-col">
                 <div class="flex items-center gap-2">
                     @if ($showTable)
-                        <span class="text-3xl font-extrabold text-gray-200">{{ __('Version') }} {{ $version->version }}</span>
+                        <span class="text-3xl font-extrabold text-gray-200">{{ __('Version') }}
+                            {{ $version->version }}</span>
                     @else
                         <flux:modal.trigger name="{{ $modalName() }}">
                             <button
@@ -108,7 +109,7 @@
                         </span>
                     @endif
                     <div class="flex items-center gap-2.5">
-                        @if (! $showTable && $build?->formatted_file_size)
+                        @if (!$showTable && $build?->formatted_file_size)
                             <p class="text-sm text-gray-400">
                                 {{ $build->formatted_file_size }}
                             </p>
@@ -150,7 +151,7 @@
                 <p class="text-nowrap text-left sm:text-right">{{ __('Released') }}
                     {{ $version->created_at->dynamicFormat() }}
                 </p>
-                @if (! $showTable && $build?->virusTotalLinks->isNotEmpty())
+                @if (!$showTable && $build?->virusTotalLinks->isNotEmpty())
                     <div
                         x-data="{ isMobile: window.innerWidth < 640 }"
                         x-init="window.addEventListener('resize', () => { isMobile = window.innerWidth < 640 })"
@@ -314,7 +315,8 @@
                 :name="$buildModalName($tableBuild)"
                 :download-url="$tableBuild->downloadUrl()"
                 :version-string="$version->version"
-                :spt-version-formatted="$tableBuild->latestSptVersion?->version_formatted ?? ($tableBuild->isLegacy() ? __('Legacy') : null)"
+                :spt-version-formatted="$tableBuild->latestSptVersion?->version_formatted ??
+                    ($tableBuild->isLegacy() ? __('Legacy') : null)"
                 :spt-version-color-class="$tableBuild->latestSptVersion?->color_class ?? ($tableBuild->isLegacy() ? 'gray' : null)"
                 :version-description-html="$version->description_html"
                 :version-updated-at="$version->updated_at"

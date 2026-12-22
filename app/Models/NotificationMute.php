@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Carbon\CarbonImmutable;
+use Database\Factories\NotificationMuteFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -23,6 +25,9 @@ use Override;
  */
 final class NotificationMute extends Model
 {
+    /** @use HasFactory<NotificationMuteFactory> */
+    use HasFactory;
+
     /**
      * @return BelongsTo<User, $this>
      */

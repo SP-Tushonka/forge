@@ -8,6 +8,7 @@ use App\Rules\ProcessableAnimation;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -169,7 +170,8 @@ new class extends Component
     /**
      * Get the current user of the application.
      */
-    public function getUserProperty(): User
+    #[Computed]
+    public function user(): User
     {
         /** @var User */
         return Auth::user();

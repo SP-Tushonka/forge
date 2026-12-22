@@ -85,7 +85,7 @@ it('broadcasts on the build channel', function (): void {
 });
 
 it('broadcasts an event queued before builds existed on the version channel', function (): void {
-    $event = (new ReflectionClass(VerificationResultUpdated::class))->newInstanceWithoutConstructor();
+    $event = new ReflectionClass(VerificationResultUpdated::class)->newInstanceWithoutConstructor();
     $event->id = 1;
     $event->verifiableId = 7;
     $event->verifiableType = ModVersion::class;

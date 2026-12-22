@@ -216,7 +216,7 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Whether the selected license requires the modder to ship their own licence text
+     * Whether the selected license requires the modder to ship their own license text
      */
     #[Computed]
     public function customLicenseSelected(): bool
@@ -431,7 +431,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         $refusals = [];
 
-        foreach (User::query()->whereIn('id', $this->authorIds)->get() as $invitee) {
+        foreach (User::query()->whereKey($this->authorIds)->get() as $invitee) {
             try {
                 resolve(InviteCollaborator::class)->execute($mod, $invitee, $owner, CollaboratorPermission::maintainerPreset($mod));
             } catch (CollaboratorActionException $exception) {

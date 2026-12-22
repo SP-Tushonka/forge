@@ -42,19 +42,26 @@
                     @if ($this->modPublished)
                         @cachedCan('unpublish', $this->mod)
                         <flux:modal.trigger name="mod-action-unpublish-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="eye-slash">Unpublish Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="eye-slash"
+                            >Unpublish Mod</flux:menu.item>
                         </flux:modal.trigger>
                         @endcachedCan
                     @else
                         @cachedCan('publish', $this->mod)
                         <flux:modal.trigger name="mod-action-publish-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="eye">Publish Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="eye"
+                            >Publish Mod</flux:menu.item>
                         </flux:modal.trigger>
                     @endif
             @endif
             @cachedCan('delete', $this->mod)
             <flux:modal.trigger name="mod-action-delete-{{ $this->modId }}">
                 <flux:menu.item
+                    x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                     icon:trailing="trash"
                     variant="danger"
                 >Delete Mod</flux:menu.item>
@@ -93,32 +100,45 @@
                     @if ($this->modFeatured)
                         @cachedCan('unfeature', $this->mod)
                         <flux:modal.trigger name="mod-action-unfeature-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="arrow-trending-down">Remove Featured</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="arrow-trending-down"
+                            >Remove Featured</flux:menu.item>
                         </flux:modal.trigger>
                         @endcachedCan
                     @else
                         @cachedCan('feature', $this->mod)
                         <flux:modal.trigger name="mod-action-feature-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="sparkles">Feature Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="sparkles"
+                            >Feature Mod</flux:menu.item>
                         </flux:modal.trigger>
                         @endcachedCan
                     @endif
                     @if ($this->modDisabled)
                         @cachedCan('enable', $this->mod)
                         <flux:modal.trigger name="mod-action-enable-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="eye">Enable Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                                icon:trailing="eye"
+                            >Enable Mod</flux:menu.item>
                         </flux:modal.trigger>
                         @endcachedCan
                     @else
                         @cachedCan('disable', $this->mod)
                         <flux:modal.trigger name="mod-action-disable-{{ $this->modId }}">
-                            <flux:menu.item icon:trailing="eye-slash">Disable Mod</flux:menu.item>
+                            <flux:menu.item
+                                x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
+                                icon:trailing="eye-slash"
+                            >Disable Mod</flux:menu.item>
                         </flux:modal.trigger>
                     @endif
             @endif
             @cachedCan('delete', $this->mod)
                 <flux:modal.trigger name="mod-action-delete-{{ $this->modId }}">
                     <flux:menu.item
+                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"
                         icon:trailing="trash"
                         variant="danger"
                     >Delete Mod</flux:menu.item>
@@ -133,564 +153,217 @@
     </flux:dropdown>
 
     {{-- Modals --}}
-    <flux:modal
+    {{-- In the homepage featured section, the parent must handle the action so the listing can be updated --}}
+    <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-unfeature-{{ $this->modId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="arrow-trending-down"
+        color="amber"
+        :heading="__('Unfeature Mod')"
+        :subheading="__('Remove from featured section')"
+        :confirm-label="__('Remove Featured')"
+        :confirm="$homepageFeatured
+            ? '$wire.$parent.unfeatureMod(' .
+                $this->modId .
+                ', $wire.moderationReason, $wire.moderationReportId, $wire.moderationResolveReport); $wire.moderationReportId = null; $wire.moderationResolveReport = false'
+            : '$wire.unfeature()'"
+        :reason="$this->showModerationReason ? 'optional' : null"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="arrow-trending-down"
-                        class="h-8 w-8 text-amber-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Unfeature Mod') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Remove from featured section') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to unfeature the "{{ $this->modName }}" mod?
+        </flux:text>
+        <flux:text class="text-sm text-gray-300">
+            This will remove the mod from the homepage featured section and remove the "featured" ribbon on its
+            listing card.
+        </flux:text>
+    </x-moderation.confirm-modal>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to unfeature the "{{ $this->modName }}" mod?
-                </flux:text>
-                <flux:text class="text-sm text-gray-300">
-                    This will remove the mod from the homepage featured section and remove the "featured" ribbon on its
-                    listing card.
-                </flux:text>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-unfeature-{{ $this->modId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                {{-- In the homepage featured section, the parent must handle the action so the listing can be updated --}}
-                <flux:button
-                    x-on:click="$flux.modal('mod-action-unfeature-{{ $this->modId }}').close(); {{ $homepageFeatured ? '$wire.$parent.unfeatureMod(' . $this->modId . ', $wire.moderationReason)' : '$wire.unfeature()' }}"
-                    variant="primary"
-                    size="sm"
-                    icon="arrow-trending-down"
-                    class="bg-amber-600 text-white hover:bg-amber-700"
-                >
-                    {{ __('Remove Featured') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-
-    <flux:modal
+    <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-feature-{{ $this->modId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="sparkles"
+        color="blue"
+        :heading="__('Feature Mod')"
+        :subheading="__('Highlight this mod')"
+        :confirm-label="__('Feature')"
+        confirm="$wire.feature()"
+        :reason="$this->showModerationReason ? 'optional' : null"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="sparkles"
-                        class="h-8 w-8 text-blue-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Feature Mod') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Highlight this mod') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to feature the "{{ $this->modName }}" mod?
+        </flux:text>
+        <flux:text class="text-sm text-gray-300">
+            This will add the mod to the homepage featured section and add the "featured" ribbon on its listing
+            card.
+        </flux:text>
+    </x-moderation.confirm-modal>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to feature the "{{ $this->modName }}" mod?
-                </flux:text>
-                <flux:text class="text-sm text-gray-300">
-                    This will add the mod to the homepage featured section and add the "featured" ribbon on its listing
-                    card.
-                </flux:text>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-feature-{{ $this->modId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button
-                    x-on:click="$flux.modal('mod-action-feature-{{ $this->modId }}').close(); $wire.feature()"
-                    variant="primary"
-                    size="sm"
-                    icon="sparkles"
-                    class="bg-blue-600 text-white hover:bg-blue-700"
-                >
-                    {{ __('Feature') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-
-    <flux:modal
+    <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
+        :warn="$this->showModerationReason && $this->menuOpen"
         name="mod-action-disable-{{ $this->modId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="eye-slash"
+        color="amber"
+        :heading="__('Disable Mod')"
+        :subheading="__('Hide from visitors')"
+        :confirm-label="__('Disable')"
+        confirm="$wire.disable()"
+        :reason="$this->showModerationReason ? 'required' : null"
+        :user-message="$this->showModerationUserMessage"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="eye-slash"
-                        class="h-8 w-8 text-amber-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Disable Mod') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Hide from visitors') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to disable the "{{ $this->modName }}" mod?
+        </flux:text>
+        <flux:text class="text-sm text-gray-300">
+            This will prevent visitors on the site from seeing the mod.
+        </flux:text>
+    </x-moderation.confirm-modal>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to disable the "{{ $this->modName }}" mod?
-                </flux:text>
-                <flux:text class="text-sm text-gray-300">
-                    This will prevent visitors on the site from seeing the mod.
-                </flux:text>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-                @if ($this->showModerationUserMessage)
-                    <x-moderation.user-message-field model="moderationUserMessage" />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-disable-{{ $this->modId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button
-                    x-on:click="$flux.modal('mod-action-disable-{{ $this->modId }}').close(); $wire.disable()"
-                    x-bind:disabled="({{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()) || (
-                        {{ $this->showModerationUserMessage ? 'true' : 'false' }} && !$wire.moderationUserMessage
-                        .trim())"
-                    variant="primary"
-                    size="sm"
-                    icon="eye-slash"
-                    class="bg-amber-600 text-white hover:bg-amber-700"
-                >
-                    {{ __('Disable') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-
-    <flux:modal
+    <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-enable-{{ $this->modId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="eye"
+        color="green"
+        :heading="__('Enable Mod')"
+        :subheading="__('Make visible to visitors')"
+        :confirm-label="__('Enable')"
+        confirm="$wire.enable()"
+        :reason="$this->showModerationReason ? 'required' : null"
+        :user-message="$this->showModerationUserMessage"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="eye"
-                        class="h-8 w-8 text-green-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Enable Mod') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Make visible to visitors') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to enable the "{{ $this->modName }}" mod?
+        </flux:text>
+        <flux:text class="text-sm text-gray-300">
+            This will allow visitors on the site to see the mod.
+        </flux:text>
+    </x-moderation.confirm-modal>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to enable the "{{ $this->modName }}" mod?
-                </flux:text>
-                <flux:text class="text-sm text-gray-300">
-                    This will allow visitors on the site to see the mod.
-                </flux:text>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-                @if ($this->showModerationUserMessage)
-                    <x-moderation.user-message-field model="moderationUserMessage" />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-enable-{{ $this->modId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button
-                    x-on:click="$flux.modal('mod-action-enable-{{ $this->modId }}').close(); $wire.enable()"
-                    x-bind:disabled="({{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()) || (
-                        {{ $this->showModerationUserMessage ? 'true' : 'false' }} && !$wire.moderationUserMessage
-                        .trim())"
-                    variant="primary"
-                    size="sm"
-                    icon="eye"
-                    class="bg-green-600 text-white hover:bg-green-700"
-                >
-                    {{ __('Enable') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-
-    <flux:modal
+    <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
+        :warn="$this->showModerationReason && $this->menuOpen"
         name="mod-action-delete-{{ $this->modId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="trash"
+        color="red"
+        :heading="__('Delete Mod')"
+        :subheading="__('Permanent deletion')"
+        :confirm-label="__('Delete')"
+        :confirm="'$wire.$parent.deleteMod(' .
+            $this->modId .
+            ', \'' .
+            $routeName .
+            '\', $wire.moderationReason, $wire.moderationUserMessage, $wire.moderationReportId, $wire.moderationResolveReport, $wire.moderationWarn, $wire.moderationWarnUserId); $wire.moderationReportId = null; $wire.moderationResolveReport = false; ' .
+            App\View\Components\Moderation\WarnPicker::RESET_JS"
+        :reason="$this->showModerationReason ? 'required' : null"
+        :user-message="$this->showModerationUserMessage"
+        danger-note="This action cannot be undone"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="trash"
-                        class="h-8 w-8 text-red-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Delete Mod') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Permanent deletion') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to delete the "{{ $this->modName }}" mod?
+        </flux:text>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to delete the "{{ $this->modName }}" mod?
-                </flux:text>
-
-                <div class="rounded-lg border border-amber-700 bg-amber-950/30 p-4">
-                    <div class="flex items-start gap-3">
-                        <flux:icon
-                            name="exclamation-triangle"
-                            class="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600"
-                        />
-                        <div>
-                            <flux:text class="text-sm font-medium text-amber-200">
-                                {{ __('Attention!') }}
-                            </flux:text>
-                            <flux:text class="mt-1 text-sm text-amber-300">
-                                The mod will be permanently deleted, along with all mod versions, mod comments, and any
-                                other data tied directly to the mod. If this isn't necessary, you should simply disable
-                                the mod instead.
-                            </flux:text>
-                        </div>
-                    </div>
-                </div>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason') }}"
-                        badge="Required"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-                @if ($this->showModerationUserMessage)
-                    <x-moderation.user-message-field model="moderationUserMessage" />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-between border-t border-gray-700 pt-6">
-                <div class="flex items-center text-xs text-red-400">
-                    <flux:icon
-                        name="shield-exclamation"
-                        class="mr-2 h-4 w-4 flex-shrink-0"
-                    />
-                    <span class="leading-tight">
-                        {{ __('This action cannot be undone') }}
-                    </span>
-                </div>
-
-                <div class="flex gap-3">
-                    <flux:button
-                        x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-delete-{{ $this->modId }}').close()"
-                        variant="outline"
-                        size="sm"
-                    >
-                        {{ __('Cancel') }}
-                    </flux:button>
-                    <flux:button
-                        x-on:click="$flux.modal('mod-action-delete-{{ $this->modId }}').close(); $wire.$parent.deleteMod({{ $this->modId }}, '{{ $routeName }}', $wire.moderationReason, $wire.moderationUserMessage)"
-                        x-bind:disabled="({{ $this->showModerationReason ? 'true' : 'false' }} && !$wire.moderationReason.trim()) || (
-                            {{ $this->showModerationUserMessage ? 'true' : 'false' }} && !$wire.moderationUserMessage
-                            .trim())"
-                        variant="primary"
-                        size="sm"
-                        icon="trash"
-                        class="bg-red-600 text-white hover:bg-red-700"
-                    >
-                        {{ __('Delete') }}
-                    </flux:button>
+        <div class="rounded-lg border border-amber-700 bg-amber-950/30 p-4">
+            <div class="flex items-start gap-3">
+                <flux:icon
+                    name="exclamation-triangle"
+                    class="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600"
+                />
+                <div>
+                    <flux:text class="text-sm font-medium text-amber-200">
+                        {{ __('Attention!') }}
+                    </flux:text>
+                    <flux:text class="mt-1 text-sm text-amber-300">
+                        The mod will be permanently deleted, along with all mod versions, mod comments, and any
+                        other data tied directly to the mod. If this isn't necessary, you should simply disable
+                        the mod instead.
+                    </flux:text>
                 </div>
             </div>
         </div>
-    </flux:modal>
+    </x-moderation.confirm-modal>
 
-    <flux:modal
+    <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-publish-{{ $this->modId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="eye"
+        color="green"
+        :heading="__('Publish Mod')"
+        :subheading="__('Make visible to visitors')"
+        :confirm-label="__('Publish')"
+        confirm="$wire.publish()"
+        :reason="$this->showModerationReason ? 'optional' : null"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="eye"
-                        class="h-8 w-8 text-green-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Publish Mod') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Make visible to visitors') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
+        <flux:text class="text-sm text-gray-300">
+            Select the date and time the mod "{{ $this->modName }}" will be published. If the mod is not
+            published, it will not be discoverable by other users.
+        </flux:text>
 
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Select the date and time the mod "{{ $this->modName }}" will be published. If the mod is not
-                    published, it will not be discoverable by other users.
-                </flux:text>
-
-                <flux:field>
-                    <flux:label>{{ __('Publish Date') }}</flux:label>
-                    <flux:description>
-                        {!! __('Select the date and time the mod will be published.') !!}
-                        @if (auth()->user()?->timezone === null)
-                            <flux:callout
-                                icon="exclamation-triangle"
-                                color="orange"
-                                inline="inline"
-                                class="my-2"
-                            >
-                                <flux:callout.text>
-                                    You have not selected a timezone for your account. The published date will be
-                                    interpreted as a UTC date. You can <a
-                                        href="/user/profile"
-                                        class="text-white underline transition-colors hover:text-cyan-200"
-                                    >edit your profile</a> to set a specific timezone.
-                                </flux:callout.text>
-                            </flux:callout>
-                        @else
-                            {{ __('Your timezone is set to :timezone.', ['timezone' => auth()->user()?->timezone]) }}
-                        @endif
-                    </flux:description>
-                    <div class="flex items-center gap-2">
-                        <flux:date-picker
-                            wire:model="publishedAtDate"
-                            clearable
-                        />
-                        <flux:time-picker
-                            wire:model="publishedAtTime"
-                            clearable
-                        />
-                        @if (auth()->user()?->timezone !== null)
-                            <flux:button
-                                size="sm"
-                                variant="outline"
-                                @click="$wire.set('publishedAtDate', '{{ now()->format('Y-m-d') }}'); $wire.set('publishedAtTime', '{{ now()->format('H:i') }}')"
-                            >Now</flux:button>
-                        @endif
-                    </div>
-                </flux:field>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
+        <flux:field>
+            <flux:label>{{ __('Publish Date') }}</flux:label>
+            <flux:description>
+                {!! __('Select the date and time the mod will be published.') !!}
+                @if (auth()->user()?->timezone === null)
+                    <flux:callout
+                        icon="exclamation-triangle"
+                        color="orange"
+                        inline="inline"
+                        class="my-2"
+                    >
+                        <flux:callout.text>
+                            You have not selected a timezone for your account. The published date will be
+                            interpreted as a UTC date. You can <a
+                                href="/user/profile"
+                                class="text-white underline transition-colors hover:text-cyan-200"
+                            >edit your profile</a> to set a specific timezone.
+                        </flux:callout.text>
+                    </flux:callout>
+                @else
+                    {{ __('Your timezone is set to :timezone.', ['timezone' => auth()->user()?->timezone]) }}
+                @endif
+            </flux:description>
+            <div class="flex items-center gap-2">
+                <flux:date-picker
+                    wire:model="publishedAtDate"
+                    clearable
+                />
+                <flux:time-picker
+                    wire:model="publishedAtTime"
+                    clearable
+                />
+                @if (auth()->user()?->timezone !== null)
+                    <flux:button
+                        size="sm"
+                        variant="outline"
+                        @click="$wire.set('publishedAtDate', '{{ now()->format('Y-m-d') }}'); $wire.set('publishedAtTime', '{{ now()->format('H:i') }}')"
+                    >Now</flux:button>
                 @endif
             </div>
+        </flux:field>
+    </x-moderation.confirm-modal>
 
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-publish-{{ $this->modId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button
-                    x-on:click="$flux.modal('mod-action-publish-{{ $this->modId }}').close(); $wire.publish()"
-                    variant="primary"
-                    size="sm"
-                    icon="eye"
-                    class="bg-green-600 text-white hover:bg-green-700"
-                >
-                    {{ __('Publish') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
-
-    <flux:modal
+    <x-moderation.confirm-modal
+        :link-report="$this->showModerationReason && $this->menuOpen"
+        :report-target="$this->mod"
         name="mod-action-unpublish-{{ $this->modId }}"
-        class="md:w-[500px] lg:w-[600px]"
+        icon="eye-slash"
+        color="amber"
+        :heading="__('Unpublish Mod')"
+        :subheading="__('Hide from visitors')"
+        :confirm-label="__('Unpublish')"
+        confirm="$wire.unpublish()"
+        :reason="$this->showModerationReason ? 'optional' : null"
     >
-        <div class="space-y-0">
-            {{-- Header Section --}}
-            <div class="mb-6 border-b border-gray-700 pb-6">
-                <div class="flex items-center gap-3">
-                    <flux:icon
-                        name="eye-slash"
-                        class="h-8 w-8 text-amber-600"
-                    />
-                    <div>
-                        <flux:heading
-                            size="xl"
-                            class="text-gray-100"
-                        >
-                            {{ __('Unpublish Mod') }}
-                        </flux:heading>
-                        <flux:text class="mt-1 text-sm text-gray-400">
-                            {{ __('Hide from visitors') }}
-                        </flux:text>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Content Section --}}
-            <div class="space-y-4">
-                <flux:text class="text-sm text-gray-300">
-                    Are you sure you want to unpublish the "{{ $this->modName }}" mod?
-                </flux:text>
-                <flux:text class="text-sm text-gray-300">
-                    This will remove the published date and prevent visitors on the site from discovering the mod.
-                </flux:text>
-
-                @if ($this->showModerationReason)
-                    <flux:textarea
-                        wire:model="moderationReason"
-                        label="{{ __('Reason (optional)') }}"
-                        placeholder="{{ __('Enter reason for this action...') }}"
-                        rows="3"
-                    />
-                @endif
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
-                <flux:button
-                    x-on:click="$wire.moderationReason = ''; $wire.moderationUserMessage = ''; $flux.modal('mod-action-unpublish-{{ $this->modId }}').close()"
-                    variant="outline"
-                    size="sm"
-                >
-                    {{ __('Cancel') }}
-                </flux:button>
-                <flux:button
-                    x-on:click="$flux.modal('mod-action-unpublish-{{ $this->modId }}').close(); $wire.unpublish()"
-                    variant="primary"
-                    size="sm"
-                    icon="eye-slash"
-                    class="bg-amber-600 text-white hover:bg-amber-700"
-                >
-                    {{ __('Unpublish') }}
-                </flux:button>
-            </div>
-        </div>
-    </flux:modal>
+        <flux:text class="text-sm text-gray-300">
+            Are you sure you want to unpublish the "{{ $this->modName }}" mod?
+        </flux:text>
+        <flux:text class="text-sm text-gray-300">
+            This will remove the published date and prevent visitors on the site from discovering the mod.
+        </flux:text>
+    </x-moderation.confirm-modal>
 </div>

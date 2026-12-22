@@ -168,7 +168,8 @@ describe('mod deletion from user profile', function (): void {
 
         $userProfile = User::factory()->create(['user_role_id' => null]);
 
-        Livewire::actingAs($user)
+        Livewire::withoutLazyLoading()
+            ->actingAs($user)
             ->test('user.show.mods-tab', [
                 'userId' => $userProfile->id,
             ])
@@ -187,7 +188,8 @@ describe('mod deletion from user profile', function (): void {
 
         $userProfile = User::factory()->create(['user_role_id' => null]);
 
-        Livewire::actingAs($user)
+        Livewire::withoutLazyLoading()
+            ->actingAs($user)
             ->test('user.show.mods-tab', [
                 'userId' => $userProfile->id,
             ])
@@ -594,6 +596,7 @@ describe('mod version publishing functionality', function (): void {
         $author = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
         $mod->addCollaborator($author);
+
         $version = ModVersion::factory()->create(['mod_id' => $mod->id, 'published_at' => null]);
 
         $publishDate = Date::now()->format('Y-m-d');

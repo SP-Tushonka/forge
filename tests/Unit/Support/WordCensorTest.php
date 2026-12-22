@@ -98,7 +98,7 @@ describe('WordCensor::censor', function (): void {
             ->and($censor->censor($once))->toBe($once);
     });
 
-    it('masks with a character markdown does not read as emphasis, leaving the author\'s asterisks alone', function (): void {
+    it("masks with a character markdown does not read as emphasis, leaving the author's asterisks alone", function (): void {
         $censor = new WordCensor(['bsg']);
 
         expect(WordCensor::MASK)->not->toBe('*')

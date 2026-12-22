@@ -46,7 +46,8 @@
                 >
                     <flux:select.option value="">{{ __('All versions') }}</flux:select.option>
                     @foreach ($this->sptVersionOptions as $option)
-                        <flux:select.option value="{{ $option->version }}">{{ $option->version_formatted }}</flux:select.option>
+                        <flux:select.option value="{{ $option->version }}">{{ $option->version_formatted }}
+                        </flux:select.option>
                     @endforeach
                 </flux:select>
             </div>
@@ -102,7 +103,8 @@
                                     class="h-12 w-12 flex-shrink-0 rounded-lg object-cover"
                                 >
                             @else
-                                <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-gray-800">
+                                <div
+                                    class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-lg bg-gray-800">
                                     <flux:icon.cube-transparent class="h-6 w-6 text-gray-600" />
                                 </div>
                             @endif

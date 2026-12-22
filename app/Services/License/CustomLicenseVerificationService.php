@@ -111,7 +111,7 @@ final readonly class CustomLicenseVerificationService
 
         foreach (ClaimRepositoryUrl::candidates($url, config()->string('custom-license.file_name', 'LICENSE.md')) as $candidate) {
             if (microtime(true) >= $deadline) {
-                Log::warning('Licence check ran out of time', ['url' => $candidate]);
+                Log::warning('License check ran out of time', ['url' => $candidate]);
 
                 return null;
             }
@@ -129,7 +129,7 @@ final readonly class CustomLicenseVerificationService
     }
 
     /**
-     * True when the file carries licence text, false when the host says it is missing (404) or it is blank, and null
+     * True when the file carries license text, false when the host says it is missing (404) or it is blank, and null
      * for any other outcome, since a timeout, rate limit or server error says nothing about the repository.
      */
     private function hasContent(string $url): ?bool
@@ -142,7 +142,7 @@ final readonly class CustomLicenseVerificationService
                 ->withOptions(['stream' => true])
                 ->get($url);
         } catch (Throwable $throwable) {
-            Log::warning('Licence file fetch failed', ['url' => $url, 'error' => $throwable->getMessage()]);
+            Log::warning('License file fetch failed', ['url' => $url, 'error' => $throwable->getMessage()]);
 
             return null;
         }
@@ -153,7 +153,7 @@ final readonly class CustomLicenseVerificationService
         }
 
         if (! $response->successful()) {
-            Log::warning('Licence file host gave no answer', ['url' => $url, 'status' => $response->status()]);
+            Log::warning('License file host gave no answer', ['url' => $url, 'status' => $response->status()]);
 
             return null;
         }
@@ -161,7 +161,7 @@ final readonly class CustomLicenseVerificationService
         try {
             $body = $response->toPsrResponse()->getBody()->read(config()->integer('custom-license.max_response_bytes', 65536));
         } catch (Throwable $throwable) {
-            Log::warning('Licence file read failed', ['url' => $url, 'error' => $throwable->getMessage()]);
+            Log::warning('License file read failed', ['url' => $url, 'error' => $throwable->getMessage()]);
 
             return null;
         }

@@ -55,8 +55,7 @@ describe('user lists-tab visibility', function (): void {
         $viewer = User::factory()->create();
         $this->actingAs($viewer);
 
-        Livewire::test('user.show.lists-tab', ['userId' => $owner->id])
-            ->call('$refresh')
+        Livewire::withoutLazyLoading()->test('user.show.lists-tab', ['userId' => $owner->id])
             ->assertSee('Owner Public List')
             ->assertDontSee('Owner Private List');
     });
@@ -67,8 +66,7 @@ describe('user lists-tab visibility', function (): void {
 
         $this->actingAs($owner);
 
-        Livewire::test('user.show.lists-tab', ['userId' => $owner->id])
-            ->call('$refresh')
+        Livewire::withoutLazyLoading()->test('user.show.lists-tab', ['userId' => $owner->id])
             ->assertSee('Owner Private List');
     });
 });

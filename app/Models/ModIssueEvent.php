@@ -6,6 +6,8 @@ namespace App\Models;
 
 use App\Enums\ModIssueEventType;
 use Carbon\CarbonImmutable;
+use Database\Factories\ModIssueEventFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Override;
@@ -24,6 +26,9 @@ use Override;
  */
 final class ModIssueEvent extends Model
 {
+    /** @use HasFactory<ModIssueEventFactory> */
+    use HasFactory;
+
     /**
      * @return BelongsTo<ModIssue, $this>
      */

@@ -44,8 +44,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         $this->honeypotData = new HoneypotData();
 
-        $this->mod = Mod::query()
-            ->with(['sourceCodeLinks', 'memberships.grants'])
+        $this->mod = Mod::with(['sourceCodeLinks', 'memberships.grants'])
             ->findOrFail($modId);
 
         $this->authorize('update', $this->mod);
@@ -90,7 +89,7 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
-     * Whether the selected license requires the modder to ship their own licence text
+     * Whether the selected license requires the modder to ship their own license text
      */
     #[Computed]
     public function customLicenseSelected(): bool

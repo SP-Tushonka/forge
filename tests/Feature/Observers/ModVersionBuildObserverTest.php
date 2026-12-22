@@ -103,6 +103,7 @@ it('takes a removed build downloads off the version and mod totals', function ()
     $version = ModVersion::factory()->for($this->mod)->create(['spt_version_constraint' => '~4.0.0', 'downloads' => 15]);
     $first = $version->builds()->sole();
     $first->updateQuietly(['downloads' => 10]);
+
     $second = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~4.1.0', 'downloads' => 5]);
     $second->virusTotalLinks()->create(['url' => 'https://www.virustotal.com/gui/file/abc', 'label' => '']);
 

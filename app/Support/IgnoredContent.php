@@ -36,7 +36,7 @@ final class IgnoredContent
     {
         $sets = self::sets($viewer);
 
-        if ($viewer === null || $sets === null) {
+        if (! $viewer instanceof User || $sets === null) {
             return [];
         }
 
@@ -59,7 +59,7 @@ final class IgnoredContent
     {
         $sets = self::sets($viewer);
 
-        if ($viewer === null || $sets === null) {
+        if (! $viewer instanceof User || $sets === null) {
             return [];
         }
 
@@ -195,7 +195,7 @@ final class IgnoredContent
     private static function sets(?User $viewer): ?array
     {
         // Shared caches are filled under the public viewpoint and must never carry one viewer's ignores.
-        if ($viewer === null || PublicViewpoint::isForced()) {
+        if (! $viewer instanceof User || PublicViewpoint::isForced()) {
             return null;
         }
 

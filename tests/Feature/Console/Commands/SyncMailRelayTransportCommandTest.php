@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 
@@ -20,7 +21,7 @@ describe('mail:sync-relay-transport', function (): void {
             ->expectsOutputToContain('/etc/postfix/transport_regexp updated')
             ->assertSuccessful();
 
-        Process::assertRan(fn (Illuminate\Process\PendingProcess $process): bool => str_contains(
+        Process::assertRan(fn (PendingProcess $process): bool => str_contains(
             is_array($process->command) ? implode(' ', $process->command) : (string) $process->command,
             'systemctl reload postfix',
         ));
@@ -33,7 +34,7 @@ describe('mail:sync-relay-transport', function (): void {
             ->expectsOutputToContain('/(^|@)(gmx\.(de|net)|web\.de)$/')
             ->assertSuccessful();
 
-        Process::assertDidntRun(fn (Illuminate\Process\PendingProcess $process): bool => str_contains(
+        Process::assertDidntRun(fn (PendingProcess $process): bool => str_contains(
             is_array($process->command) ? implode(' ', $process->command) : (string) $process->command,
             'sudo',
         ));
@@ -59,7 +60,7 @@ describe('mail:sync-relay-transport', function (): void {
             ->expectsOutputToContain('too broad')
             ->assertFailed();
 
-        Process::assertDidntRun(fn (Illuminate\Process\PendingProcess $process): bool => str_contains(
+        Process::assertDidntRun(fn (PendingProcess $process): bool => str_contains(
             is_array($process->command) ? implode(' ', $process->command) : (string) $process->command,
             'install',
         ));

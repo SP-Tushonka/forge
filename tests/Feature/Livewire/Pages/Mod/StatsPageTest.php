@@ -44,7 +44,7 @@ it('sends guests to the login page', function (): void {
     $this->get($this->url)->assertRedirect(route('login'));
 });
 
-it('still shows stats for the owner\'s unpublished and disabled mods', function (): void {
+it("still shows stats for the owner's unpublished and disabled mods", function (): void {
     $unpublished = Mod::factory()->unpublished()->create(['owner_id' => $this->owner->id]);
     $disabled = Mod::factory()->disabled()->create(['owner_id' => $this->owner->id]);
 
@@ -104,7 +104,7 @@ it('shows an empty state when there are no downloads', function (): void {
 });
 
 it('hides the issues section when the mod has no issue tracker', function (): void {
-    $this->actingAs($this->owner)->get($this->url)->assertDontSee('Issues opened &amp; closed', false);
+    $this->actingAs($this->owner)->get($this->url)->assertDontSeeHtml('Issues opened &amp; closed');
 });
 
 it('shows the issues section when the tracker is on', function (): void {

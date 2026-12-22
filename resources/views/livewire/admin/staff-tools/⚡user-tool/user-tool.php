@@ -14,6 +14,7 @@ use App\Actions\Staff\UnlinkDiscordConnection;
 use App\Enums\UserImageType;
 use App\Exceptions\StaffActionException;
 use App\Models\User;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -23,6 +24,8 @@ use Livewire\Component;
 
 new class extends Component
 {
+    use LinksModerationReport;
+
     /** Free text search: name, email, user id or Discord provider id. */
     public string $search = '';
 
@@ -73,8 +76,7 @@ new class extends Component
             return new Collection;
         }
 
-        return User::query()
-            ->with(['role', 'bans', 'oAuthConnections'])
+        return User::with(['role', 'bans', 'oAuthConnections'])
             ->where(function (Builder $query) use ($term): void {
                 $query->whereLike('name', '%'.$term.'%')
                     ->orWhereLike('email', '%'.$term.'%')
@@ -103,8 +105,7 @@ new class extends Component
             return null;
         }
 
-        return User::query()
-            ->with(['role', 'bans', 'oAuthConnections'])
+        return User::with(['role', 'bans', 'oAuthConnections'])
             ->find($this->userId);
     }
 
@@ -112,11 +113,13 @@ new class extends Component
     {
         $this->userId = $userId;
         $this->search = '';
+        $this->resetModerationReport();
     }
 
     public function clearUser(): void
     {
         $this->userId = null;
+        $this->resetModerationReport();
     }
 
     public function confirm(string $action): void
@@ -129,6 +132,7 @@ new class extends Component
         $this->recoverable = true;
         $this->profileName = '';
         $this->profileAbout = '';
+        $this->resetModerationReport();
         $this->resetErrorBag();
 
         $target = $this->target;
@@ -148,6 +152,7 @@ new class extends Component
         $this->newEmail = '';
         $this->profileName = '';
         $this->profileAbout = '';
+        $this->resetModerationReport();
     }
 
     public function runAction(): void
@@ -172,7 +177,7 @@ new class extends Component
         $this->validate($rules);
 
         try {
-            match ($this->pendingAction) {
+            $this->withModerationReport($this->reason, fn () => match ($this->pendingAction) {
                 'changeEmail' => resolve(ChangeUserEmail::class)->execute($staff, $target, $this->newEmail, $this->reason, $this->userMessage),
                 'removeEmail' => resolve(RemoveUserEmail::class)->execute($staff, $target, $this->recoverable, $this->reason, $this->userMessage),
                 'sendPasswordReset' => resolve(SendUserPasswordReset::class)->execute($staff, $target, $this->reason, $this->userMessage),
@@ -184,9 +189,9 @@ new class extends Component
                 'removeCover' => resolve(RemoveUserPhoto::class)->execute($staff, $target, UserImageType::CoverPhoto, $this->reason, $this->userMessage),
                 'editProfile' => resolve(EditUserProfile::class)->execute($staff, $target, $this->profileName, $this->profileAbout, $this->reason, $this->userMessage),
                 default => throw StaffActionException::because('Unknown action.'),
-            };
-        } catch (StaffActionException $exception) {
-            $this->addError('action', $exception->getMessage());
+            }, 'reason');
+        } catch (StaffActionException $staffActionException) {
+            $this->addError('action', $staffActionException->getMessage());
 
             return;
         }

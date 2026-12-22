@@ -91,7 +91,7 @@ describe('view', function (): void {
         it('hides the addon when the parent is scheduled for the future', function (): void {
             $this->mod->update(['published_at' => now()->addWeek()]);
 
-            expect((new AddonPolicy())->view(null, $this->addon->fresh()))->toBeFalse()
+            expect(new AddonPolicy()->view(null, $this->addon->fresh()))->toBeFalse()
                 ->and($this->stranger->can('view', $this->addon->fresh()))->toBeFalse();
         });
 
@@ -578,7 +578,7 @@ describe('react', function (): void {
 });
 
 describe('own addon', function (): void {
-    it('treats every member, but not a pending invitee, as the addon\'s own team', function (string $ability, bool $staff): void {
+    it("treats every member, but not a pending invitee, as the addon's own team", function (string $ability, bool $staff): void {
         $addon = viewableAddon();
         $roles = collaboratorRoles($addon, CollaboratorPermission::PinComments);
         $this->travel(8)->days();

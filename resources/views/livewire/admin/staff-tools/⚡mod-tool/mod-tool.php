@@ -13,6 +13,7 @@ use App\Models\Mod;
 use App\Models\ModCategory;
 use App\Models\User;
 use App\Traits\Livewire\EditsMod;
+use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModeratesModVersion;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,7 @@ use Livewire\WithFileUploads;
 new class extends Component
 {
     use EditsMod;
+    use LinksModerationReport;
     use ModeratesModVersion;
     use RendersMarkdownPreview;
     use WithFileUploads;
@@ -92,8 +94,7 @@ new class extends Component
             return new Collection;
         }
 
-        return Mod::query()
-            ->with(['owner:id,name', 'license:id,name', 'category:id,title'])
+        return Mod::with(['owner:id,name', 'license:id,name', 'category:id,title'])
             ->where(function (Builder $query) use ($term): void {
                 $query->whereLike('name', '%'.$term.'%')
                     ->orWhereLike('slug', '%'.$term.'%')
@@ -121,14 +122,13 @@ new class extends Component
             return null;
         }
 
-        return Mod::query()
-            ->with([
-                'owner:id,name',
-                'license:id,name',
-                'category:id,title',
-                'sourceCodeLinks',
-                'versions.builds:id,mod_version_id,spt_version_constraint',
-            ])
+        return Mod::with([
+            'owner:id,name',
+            'license:id,name',
+            'category:id,title',
+            'sourceCodeLinks',
+            'versions.builds:id,mod_version_id,spt_version_constraint',
+        ])
             ->withCount('versions')
             ->find($this->modId);
     }
@@ -137,6 +137,7 @@ new class extends Component
     {
         $this->modId = $modId;
         $this->search = '';
+        $this->resetModerationReport();
 
         unset($this->target);
 
@@ -150,6 +151,7 @@ new class extends Component
     public function clearMod(): void
     {
         $this->modId = null;
+        $this->resetModerationReport();
 
         unset($this->target);
     }
@@ -197,16 +199,20 @@ new class extends Component
             $this->modMessages(),
         );
 
-        // Custom-licence reverification is deliberately skipped. It proves the *acting* user
+        // Custom-license reverification is deliberately skipped. It proves the *acting* user
         // controls the linked repository, which is meaningless when staff edit someone else's mod.
-        $this->applyModFields($mod, $staff->timezone ?? 'UTC');
+        $this->withModerationReport($this->reason, function () use ($mod, $staff): void {
+            $this->applyModFields($mod, $staff->timezone ?? 'UTC');
 
-        Track::eventSync(
-            TrackingEventType::MOD_EDIT,
-            $mod,
-            isModerationAction: true,
-            reason: $this->reason,
-        );
+            Track::eventSync(
+                TrackingEventType::MOD_EDIT,
+                $mod,
+                isModerationAction: true,
+                reason: $this->reason,
+            );
+        }, 'reason');
+
+        $this->resetModerationReport();
 
         unset($this->target);
 
@@ -271,10 +277,14 @@ new class extends Component
         }
 
         try {
-            resolve(TransferModOwnership::class)
-                ->execute($staff, $mod, $newOwner, $this->keepPreviousAsAuthor, $this->ownershipReason, $this->ownershipUserMessage);
-        } catch (StaffActionException $exception) {
-            $this->addError('action', $exception->getMessage());
+            $this->withModerationReport(
+                $this->ownershipReason,
+                fn () => resolve(TransferModOwnership::class)
+                    ->execute($staff, $mod, $newOwner, $this->keepPreviousAsAuthor, $this->ownershipReason, $this->ownershipUserMessage),
+                'ownershipReason',
+            );
+        } catch (StaffActionException $staffActionException) {
+            $this->addError('action', $staffActionException->getMessage());
 
             return;
         }
@@ -282,6 +292,7 @@ new class extends Component
         $this->newOwnerId = null;
         $this->ownershipReason = '';
         $this->ownershipUserMessage = '';
+        $this->resetModerationReport();
 
         unset($this->target);
 
@@ -303,16 +314,21 @@ new class extends Component
         ]);
 
         try {
-            resolve(ClearModOwnership::class)
-                ->execute($staff, $mod, $this->keepPreviousAsAuthor, $this->ownershipReason, $this->ownershipUserMessage);
-        } catch (StaffActionException $exception) {
-            $this->addError('action', $exception->getMessage());
+            $this->withModerationReport(
+                $this->ownershipReason,
+                fn () => resolve(ClearModOwnership::class)
+                    ->execute($staff, $mod, $this->keepPreviousAsAuthor, $this->ownershipReason, $this->ownershipUserMessage),
+                'ownershipReason',
+            );
+        } catch (StaffActionException $staffActionException) {
+            $this->addError('action', $staffActionException->getMessage());
 
             return;
         }
 
         $this->ownershipReason = '';
         $this->ownershipUserMessage = '';
+        $this->resetModerationReport();
 
         unset($this->target);
 

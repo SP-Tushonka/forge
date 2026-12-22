@@ -35,11 +35,7 @@ describe('mod page', function () use ($notice): void {
     it('shows the notice instead of an ignored mod', function () use ($notice): void {
         $this->viewer->ignoreMod($this->mod);
 
-        $this->actingAs($this->viewer)->get($this->mod->detail_url)
-            ->assertOk()
-            ->assertSee($notice, false)
-            ->assertSee("You're ignoring Ignored Mod.")
-            ->assertDontSee('data-test="mod-subscribe-button"', false);
+        $this->actingAs($this->viewer)->get($this->mod->detail_url)->assertOk()->assertSeeHtml($notice)->assertSee("You're ignoring Ignored Mod.")->assertDontSeeHtml('data-test="mod-subscribe-button"');
     });
 
     it('names the ignored owner', function (): void {
@@ -61,11 +57,7 @@ describe('mod page', function () use ($notice): void {
     it('renders the body and the header actions when shown anyway, keeping the ignore', function () use ($notice): void {
         $this->viewer->ignoreMod($this->mod);
 
-        $this->actingAs($this->viewer)->get($this->mod->detail_url.'?show-ignored=1')
-            ->assertOk()
-            ->assertDontSee($notice, false)
-            ->assertSee('data-test="mod-subscribe-button"', false)
-            ->assertSee('data-test="ignore-mod-button"', false);
+        $this->actingAs($this->viewer)->get($this->mod->detail_url.'?show-ignored=1')->assertOk()->assertDontSeeHtml($notice)->assertSeeHtml('data-test="mod-subscribe-button"')->assertSeeHtml('data-test="ignore-mod-button"');
 
         expect($this->viewer->ignoredMods()->exists())->toBeTrue();
     });
@@ -73,6 +65,7 @@ describe('mod page', function () use ($notice): void {
     it('stops ignoring the mod and reloads, which shows the next reason', function () use ($notice): void {
         $this->viewer->ignoreUser($this->author);
         $this->viewer->ignoreMod($this->mod);
+
         $page = fn () => Livewire::actingAs($this->viewer)
             ->test('pages::mod.show', ['modId' => $this->mod->id, 'slug' => $this->mod->slug]);
 
@@ -87,15 +80,13 @@ describe('mod page', function () use ($notice): void {
         $page()->call('stopIgnoring')->assertRedirect($this->mod->detail_url);
 
         expect($this->viewer->ignoredUsers()->exists())->toBeFalse();
-        $this->actingAs($this->viewer)->get($this->mod->detail_url)
-            ->assertDontSee($notice, false)
-            ->assertSee('data-test="mod-subscribe-button"', false);
+        $this->actingAs($this->viewer)->get($this->mod->detail_url)->assertDontSeeHtml($notice)->assertSeeHtml('data-test="mod-subscribe-button"');
     });
 
     it('does not affect other viewers', function () use ($notice): void {
         $this->viewer->ignoreMod($this->mod);
 
-        $this->actingAs(User::factory()->create())->get($this->mod->detail_url)->assertDontSee($notice, false);
+        $this->actingAs(User::factory()->create())->get($this->mod->detail_url)->assertDontSeeHtml($notice);
     });
 });
 
@@ -105,9 +96,7 @@ it('shows the notice on an addon of an ignored mod', function () use ($notice): 
     $this->viewer->ignoreMod($this->mod);
 
     $this->actingAs($this->viewer)
-        ->get(route('addon.show', ['addonId' => $addon->id, 'slug' => $addon->slug]))
-        ->assertOk()
-        ->assertSee($notice, false);
+        ->get(route('addon.show', ['addonId' => $addon->id, 'slug' => $addon->slug]))->assertOk()->assertSeeHtml($notice);
 });
 
 it('shows the notice on a list owned by an ignored user', function () use ($notice): void {
@@ -115,9 +104,7 @@ it('shows the notice on a list owned by an ignored user', function () use ($noti
     $this->viewer->ignoreUser($this->author);
 
     $this->actingAs($this->viewer)
-        ->get(route('list.show', ['listId' => $list->id, 'slug' => $list->slug]))
-        ->assertOk()
-        ->assertSee($notice, false);
+        ->get(route('list.show', ['listId' => $list->id, 'slug' => $list->slug]))->assertOk()->assertSeeHtml($notice);
 });
 
 it('shows the notice on an issue of an ignored mod', function () use ($notice): void {
@@ -125,9 +112,7 @@ it('shows the notice on an issue of an ignored mod', function () use ($notice): 
     $this->viewer->ignoreMod($this->mod);
 
     $this->actingAs($this->viewer)
-        ->get(route('mod.issue.show', ['modId' => $this->mod->id, 'slug' => $this->mod->slug, 'number' => $issue->number]))
-        ->assertOk()
-        ->assertSee($notice, false);
+        ->get(route('mod.issue.show', ['modId' => $this->mod->id, 'slug' => $this->mod->slug, 'number' => $issue->number]))->assertOk()->assertSeeHtml($notice);
 });
 
 describe('reloading the other pages', function () use ($notice): void {
@@ -141,9 +126,7 @@ describe('reloading the other pages', function () use ($notice): void {
             ->call('showIgnoredContent')
             ->assertRedirect($addon->detail_url.'?show-ignored=1');
 
-        $this->actingAs($this->viewer)->get($addon->detail_url.'?show-ignored=1')
-            ->assertOk()
-            ->assertDontSee($notice, false)
+        $this->actingAs($this->viewer)->get($addon->detail_url.'?show-ignored=1')->assertOk()->assertDontSeeHtml($notice)
             ->assertSee('Add to list');
     });
 
@@ -158,9 +141,7 @@ describe('reloading the other pages', function () use ($notice): void {
             ->call('showIgnoredContent')
             ->assertRedirect($sharedUrl.'?show-ignored=1');
 
-        $this->actingAs($this->viewer)->get($sharedUrl.'?show-ignored=1')
-            ->assertOk()
-            ->assertDontSee($notice, false);
+        $this->actingAs($this->viewer)->get($sharedUrl.'?show-ignored=1')->assertOk()->assertDontSeeHtml($notice);
     });
 
     it('reloads a public list at its own url after stopping ignoring its owner', function (): void {
@@ -184,8 +165,6 @@ describe('reloading the other pages', function () use ($notice): void {
             ->call('showIgnoredContent')
             ->assertRedirect($issue->url().'?show-ignored=1');
 
-        $this->actingAs($this->viewer)->get($issue->url().'?show-ignored=1')
-            ->assertOk()
-            ->assertDontSee($notice, false);
+        $this->actingAs($this->viewer)->get($issue->url().'?show-ignored=1')->assertOk()->assertDontSeeHtml($notice);
     });
 });

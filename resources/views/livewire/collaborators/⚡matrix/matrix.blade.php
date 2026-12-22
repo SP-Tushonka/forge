@@ -7,6 +7,8 @@
     $staffRequired = $this->staffPanelRequired;
     // Staff outside the team can't confirm anything until the panel is filled in; the server validates it regardless.
     $staffGate = $staffRequired ? '!$wire.moderationReason.trim() || !$wire.moderationUserMessage.trim()' : 'false';
+    $resolveGate = '$wire.moderationReportId && $wire.moderationResolveReport && !$wire.moderationReason.trim()';
+    $staffGate = $this->showStaffPanel ? "{$staffGate} || ({$resolveGate})" : $staffGate;
     $excluded = array_values(
         array_unique(
             array_filter([
@@ -61,6 +63,10 @@
                     :description="__('Sent to the owner and the people affected, as a message from Moderator.')"
                     rows="3"
                 />
+            </div>
+
+            <div class="mt-4">
+                <x-moderation.report-picker :target="$subject" />
             </div>
         </section>
     @endif
@@ -421,8 +427,7 @@
                         @foreach ($this->groups as $group => $permissions)
                             <div wire:key="invite-group-{{ $group }}">
                                 <div
-                                    class="flex items-center gap-2 border-b border-gray-800 px-3 pb-2 pt-4 text-sm font-semibold text-white"
-                                >
+                                    class="flex items-center gap-2 border-b border-gray-800 px-3 pb-2 pt-4 text-sm font-semibold text-white">
                                     <flux:icon
                                         :icon="$permissions[0]->groupIcon()"
                                         variant="micro"
@@ -464,7 +469,8 @@
                                                         data-test="invite-box-{{ $permission->value }}"
                                                     />
                                                 </span>
-                                                <flux:tooltip.content>{{ __("You don't hold this permission") }}</flux:tooltip.content>
+                                                <flux:tooltip.content>{{ __("You don't hold this permission") }}
+                                                </flux:tooltip.content>
                                             </flux:tooltip>
                                         @endif
                                     </div>

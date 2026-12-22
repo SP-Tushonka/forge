@@ -3,7 +3,9 @@
 @endplaceholder
 
 {{-- Livewire puts wire:id on the first tag after a line break, so an @if marker at the root sends it to the wrong element. A hidden root adds no gap to the column's flex layout. --}}
-<div @class(['hidden' => $access === \App\Enums\DiscordPanelAccess::Hidden])>
+<div @class([
+    'hidden' => $access === \App\Enums\DiscordPanelAccess::Hidden,
+])>
     @if ($access === \App\Enums\DiscordPanelAccess::Unavailable)
         <div
             class="flex items-center gap-3 rounded-xl bg-gray-950 p-4 text-sm text-gray-400 shadow-md shadow-gray-950 drop-shadow-2xl sm:p-6"
@@ -55,7 +57,7 @@
                     >
                         <div
                             data-history-loading
-                            @if (! $historyLoading) hidden @endif
+                            @if (!$historyLoading) hidden @endif
                             class="flex items-center justify-center gap-2 py-2 text-sm text-gray-500"
                         >
                             <flux:icon.loading class="size-4" />
@@ -94,7 +96,10 @@
                 </p>
 
                 @php($joinUrl = $access === \App\Enums\DiscordPanelAccess::NotLinked ? null : config('discord-panel.invite_url'))
-                @if ($access === \App\Enums\DiscordPanelAccess::Guest || $access === \App\Enums\DiscordPanelAccess::NotLinked || $joinUrl)
+                @if (
+                    $access === \App\Enums\DiscordPanelAccess::Guest ||
+                        $access === \App\Enums\DiscordPanelAccess::NotLinked ||
+                        $joinUrl)
                     <div class="mt-4 flex flex-wrap gap-2 border-t border-gray-800 pt-4">
                         @if ($access === \App\Enums\DiscordPanelAccess::Guest)
                             <flux:button
@@ -109,7 +114,7 @@
                         @endif
                         @if ($access === \App\Enums\DiscordPanelAccess::NotLinked)
                             <flux:button
-                                href="{{ auth()->user()->password === null ? route('profile.show').'#connected-accounts' : route('discord.link', ['return' => $this->mod->detail_url]) }}"
+                                href="{{ auth()->user()->password === null ? route('profile.show') . '#connected-accounts' : route('discord.link', ['return' => $this->mod->detail_url]) }}"
                                 variant="primary"
                                 class="flex-1 bg-cyan-700 text-white hover:bg-cyan-600"
                                 data-test="discord-panel-link"

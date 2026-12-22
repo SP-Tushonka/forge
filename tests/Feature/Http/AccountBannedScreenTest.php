@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Middleware\RejectBannedUser;
 use App\Models\User;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 
 it('explains a warning ban with the latest warning message', function (): void {
@@ -12,10 +14,13 @@ it('explains a warning ban with the latest warning message', function (): void {
     $user = User::factory()->create();
     $user->ban(['comment' => 'Stop posting links.', 'metas' => ['active_warnings' => 3], 'expired_at' => now()->addMonth()]);
 
-    $this->actingAs($user)->get(route('home'))
-        ->assertStatus(403)
+    $response = $this->actingAs($user)->get(route('home'));
+
+    expect(Str::squish((string) $response->getContent()))
+        ->toContain('You reached 3 active warnings, which means a 30-day ban.');
+
+    $response->assertStatus(403)
         ->assertSee('Your account is banned')
-        ->assertSee('You reached 3 active warnings, which means a 30-day ban.')
         ->assertSee('Stop posting links.')
         ->assertSee('Warnings expire 2 years after they were issued.')
         ->assertSee('To appeal, email');
@@ -47,9 +52,7 @@ it('escapes the message', function (): void {
     $user = User::factory()->create();
     $user->ban(['comment' => '<script>alert(1)</script>']);
 
-    $this->actingAs($user)->get(route('home'))
-        ->assertStatus(403)
-        ->assertDontSee('<script>alert(1)</script>', false);
+    $this->actingAs($user)->get(route('home'))->assertStatus(403)->assertDontSeeHtml('<script>alert(1)</script>');
 });
 
 it('lets members who are not banned through', function (): void {
@@ -57,6 +60,6 @@ it('lets members who are not banned through', function (): void {
 });
 
 it('registers the ban check on web routes and Livewire requests', function (): void {
-    expect(app(PersistentMiddleware::class)->getPersistentMiddleware())->toContain(RejectBannedUser::class)
-        ->and(app('router')->gatherRouteMiddleware(Route::getRoutes()->getByName('home')))->toContain(RejectBannedUser::class);
+    expect(resolve(PersistentMiddleware::class)->getPersistentMiddleware())->toContain(RejectBannedUser::class)
+        ->and(resolve(Router::class)->gatherRouteMiddleware(Route::getRoutes()->getByName('home')))->toContain(RejectBannedUser::class);
 });

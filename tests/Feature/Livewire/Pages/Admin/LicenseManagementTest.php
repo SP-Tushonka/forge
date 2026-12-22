@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\License;
 use App\Models\Mod;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 
@@ -16,9 +17,9 @@ function licenseAdmin(): User
 /**
  * Licenses other than the one the migrations seed, which every test starts with.
  *
- * @return Illuminate\Database\Eloquent\Builder<License>
+ * @return Builder<License>
  */
-function addedLicenses(): Illuminate\Database\Eloquent\Builder
+function addedLicenses(): Builder
 {
     return License::query()->whereNot('name', License::CUSTOM_NAME);
 }
@@ -120,8 +121,8 @@ describe('LicenseManagement creation', function (): void {
     it('exposes a new license through the ordered cache', function (): void {
         License::factory()->create(['name' => 'Apache 2.0']);
 
-        expect(License::cachedOrdered()->pluck('name')->all())->toBe(['Apache 2.0', License::CUSTOM_NAME]);
-        expect(Cache::has('licenses:ordered'))->toBeTrue();
+        expect(License::cachedOrdered()->pluck('name')->all())->toBe(['Apache 2.0', License::CUSTOM_NAME])
+            ->and(Cache::has('licenses:ordered'))->toBeTrue();
 
         Livewire::actingAs(licenseAdmin())
             ->test('pages::admin.license-management')

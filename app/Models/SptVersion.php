@@ -186,8 +186,7 @@ final class SptVersion extends Model
     public function updateModCount(): void
     {
         self::query()
-            ->withoutGlobalScope(PublishedSptVersionScope::class)
-            ->where('id', $this->id)
+            ->withoutGlobalScope(PublishedSptVersionScope::class)->whereKey($this)
             ->update([
                 'mod_count' => $this->modVersions()
                     ->distinct('mod_id')

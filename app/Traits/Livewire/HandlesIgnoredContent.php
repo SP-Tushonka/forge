@@ -47,7 +47,7 @@ trait HandlesIgnoredContent
     {
         $url = $this->ignorableUrl();
 
-        $this->redirect($url.(str_contains($url, '?') ? '&' : '?').'show-ignored=1', navigate: true);
+        $this->redirect($url.(str_contains((string) $url, '?') ? '&' : '?').'show-ignored=1', navigate: true);
     }
 
     /**

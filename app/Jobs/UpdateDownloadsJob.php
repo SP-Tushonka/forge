@@ -29,8 +29,7 @@ final class UpdateDownloadsJob implements ShouldBeUnique, ShouldQueue
     public function handle(): void
     {
         // Update mod download counts
-        Mod::query()
-            ->with('versions')
+        Mod::with('versions')
             ->chunk(100, function (Collection $mods): void {
                 foreach ($mods as $mod) {
                     $mod->calculateDownloads();
@@ -38,8 +37,7 @@ final class UpdateDownloadsJob implements ShouldBeUnique, ShouldQueue
             });
 
         // Update addon download counts
-        Addon::query()
-            ->with('versions')
+        Addon::with('versions')
             ->chunk(100, function (Collection $addons): void {
                 foreach ($addons as $addon) {
                     $addon->calculateDownloads();

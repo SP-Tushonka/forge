@@ -140,6 +140,32 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
     public const string GUID_REGEX = '/^[a-z0-9-]+(\.[a-z0-9-]+)*$/';
 
     /**
+     * The mod's latest update: the newest latest_build_at among its published, enabled versions that support a
+     * released SPT version (any SPT version for staff). Correlated on mods.id, for the Updated sort and the listing's
+     * updated window.
+     *
+     * @return Builder<ModVersion>
+     */
+    public static function latestUpdateQuery(bool $showDisabled): Builder
+    {
+        return ModVersion::query()
+            ->select('mod_versions.latest_build_at')
+            ->whereColumn('mod_versions.mod_id', 'mods.id')
+            ->whereNotNull('mod_versions.published_at')
+            ->where('mod_versions.disabled', false)
+            ->whereExists(function (QueryBuilder $subquery) use ($showDisabled): void {
+                $subquery->select(DB::raw(1))
+                    ->from('mod_version_spt_version')
+                    ->join('spt_versions', 'mod_version_spt_version.spt_version_id', '=', 'spt_versions.id')
+                    ->whereColumn('mod_version_spt_version.mod_version_id', 'mod_versions.id')
+                    ->unless($showDisabled, fn (QueryBuilder $q) => $q->whereNotNull('spt_versions.publish_date')
+                        ->where('spt_versions.publish_date', '<=', now()));
+            })
+            ->latest('mod_versions.latest_build_at')
+            ->limit(1);
+    }
+
+    /**
      * The relationship between a mod and its owner (User).
      *
      * @return BelongsTo<User, $this>
@@ -252,7 +278,7 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
     }
 
     /**
-     * Unpublished by the nightly licence audit and still waiting for its owner to prove the custom license again.
+     * Unpublished by the nightly license audit and still waiting for its owner to prove the custom license again.
      */
     public function awaitingLicenseRecheck(): bool
     {
@@ -874,23 +900,7 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
 
         return match ($order) {
             ModSortOrder::Updated => $query
-                ->addSelect([
-                    'latest_version_updated_at' => ModVersion::query()
-                        ->select('mod_versions.latest_build_at')
-                        ->whereColumn('mod_versions.mod_id', 'mods.id')
-                        ->whereNotNull('mod_versions.published_at')
-                        ->where('mod_versions.disabled', false)
-                        ->whereExists(function (QueryBuilder $subquery) use ($showDisabled): void {
-                            $subquery->select(DB::raw(1))
-                                ->from('mod_version_spt_version')
-                                ->join('spt_versions', 'mod_version_spt_version.spt_version_id', '=', 'spt_versions.id')
-                                ->whereColumn('mod_version_spt_version.mod_version_id', 'mod_versions.id')
-                                ->unless($showDisabled, fn (QueryBuilder $q) => $q->whereNotNull('spt_versions.publish_date')
-                                    ->where('spt_versions.publish_date', '<=', now()));
-                        })
-                        ->latest('mod_versions.latest_build_at')
-                        ->limit(1),
-                ])
+                ->addSelect(['latest_version_updated_at' => self::latestUpdateQuery($showDisabled)])
                 ->latest('latest_version_updated_at')
                 ->latest('mods.created_at'),
             ModSortOrder::Downloaded => $query

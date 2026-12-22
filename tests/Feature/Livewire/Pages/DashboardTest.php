@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Enums\CollaboratorPermission;
+use App\Models\Addon;
+use App\Models\AddonDailyStat;
 use App\Models\Mod;
 use App\Models\ModDailyStat;
 use App\Models\User;
@@ -35,7 +37,7 @@ it('shows an empty state to users without mods', function (): void {
         ->assertSee(route('mod.create'));
 });
 
-it('lists only the user\'s own and co-authored mods', function (): void {
+it("lists only the user's own and co-authored mods", function (): void {
     Mod::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Mod']);
     $coAuthored = Mod::factory()->create(['name' => 'Beta Mod']);
     $coAuthored->addCollaborator($this->user);
@@ -51,6 +53,7 @@ it('lists only the user\'s own and co-authored mods', function (): void {
 it('omits co-authored mods where the user cannot view stats', function (): void {
     $withStats = Mod::factory()->create(['name' => 'Beta Mod']);
     $withStats->addCollaborator($this->user, [CollaboratorPermission::ViewStats]);
+
     $withoutStats = Mod::factory()->create(['name' => 'Gamma Mod']);
     $withoutStats->addCollaborator($this->user, [CollaboratorPermission::EditDetails]);
 
@@ -89,4 +92,77 @@ it('ignores unknown sort columns', function (): void {
         ->test('pages::dashboard')
         ->call('sort', 'password')
         ->assertSet('sortBy', 'downloads');
+});
+
+describe('addons', function (): void {
+    it('shows no tabs to a user with only mods', function (): void {
+        Mod::factory()->create(['owner_id' => $this->user->id]);
+
+        Livewire::actingAs($this->user)->test('pages::dashboard')->assertDontSeeHtml('wire:model.live="tab"');
+    });
+
+    it('opens on addons without tabs for a user with only addons', function (): void {
+        Addon::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Addon']);
+
+        Livewire::actingAs($this->user)->test('pages::dashboard')
+            ->assertSee('Alpha Addon')
+            ->assertSee('all your addons')
+            ->assertDontSee('You have no mods yet')
+            ->assertDontSeeHtml('wire:model.live="tab"');
+    });
+
+    it('shows both tabs, on mods by default, to a user with both', function (): void {
+        Mod::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Mod']);
+        Addon::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Addon']);
+
+        Livewire::actingAs($this->user)->test('pages::dashboard')
+            ->assertSeeHtml('wire:model.live="tab"')
+            ->assertSee('Alpha Mod')
+            ->assertDontSee('Alpha Addon')
+            ->set('tab', 'addons')
+            ->assertSee('Alpha Addon')
+            ->assertDontSee('all your mods');
+    });
+
+    it('opens addons from the URL and keeps range and sort', function (): void {
+        Mod::factory()->create(['owner_id' => $this->user->id]);
+        $few = Addon::factory()->create(['owner_id' => $this->user->id, 'name' => 'Zulu Addon']);
+        $many = Addon::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Addon']);
+        AddonDailyStat::factory()->create(['addon_id' => $few->id, 'date' => '2026-09-17', 'downloads' => 5]);
+        AddonDailyStat::factory()->create(['addon_id' => $many->id, 'date' => '2026-09-17', 'downloads' => 50]);
+
+        Livewire::withQueryParams(['tab' => 'addons', 'days' => '90', 'sortBy' => 'name'])
+            ->actingAs($this->user)
+            ->test('pages::dashboard')
+            ->assertSeeInOrder(['Zulu Addon', 'Alpha Addon'])
+            ->set('tab', 'mods')
+            ->assertSet('days', '90')
+            ->assertSet('sortBy', 'name');
+    });
+
+    it('falls back to a tab the user has', function (string $tab, bool $hasAddon): void {
+        Mod::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Mod']);
+
+        if ($hasAddon) {
+            Addon::factory()->create(['owner_id' => $this->user->id]);
+        }
+
+        Livewire::withQueryParams(['tab' => $tab])
+            ->actingAs($this->user)
+            ->test('pages::dashboard')
+            ->assertSet('tab', 'mods')
+            ->assertSee('Alpha Mod');
+    })->with([
+        'addons without having any' => ['addons', false],
+        'an unknown tab' => ['nonsense', true],
+    ]);
+
+    it('links addon rows to their stats and hides the name of a hidden parent mod', function (): void {
+        $parent = Mod::factory()->disabled()->create(['name' => 'Secret Parent']);
+        $addon = Addon::factory()->create(['owner_id' => $this->user->id, 'mod_id' => $parent->id]);
+
+        Livewire::actingAs($this->user)->test('pages::dashboard')
+            ->assertSeeHtml(route('addon.stats', ['addonId' => $addon->id, 'slug' => $addon->slug]))
+            ->assertDontSee('Secret Parent');
+    });
 });

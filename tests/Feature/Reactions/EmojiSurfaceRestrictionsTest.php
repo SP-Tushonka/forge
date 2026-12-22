@@ -63,12 +63,13 @@ describe('Emoji surface filtering', function (): void {
             ->toContain('fire')->not->toContain('tada');
     });
 
-    it('keeps a restricted emoji out of every surface list when all three are off', function (): void {
+    it('keeps a restricted emoji out of every surface list when every surface is off', function (): void {
         Emoji::query()->where('shortcode', 'fire')->update([
             'allow_comments' => false,
             'allow_comment_reactions' => false,
             'allow_mod_reactions' => false,
             'allow_mod_description' => false,
+            'allow_message_reactions' => false,
         ]);
         resolve(ReactionSummaryService::class)->forgetWhitelist();
 
@@ -158,7 +159,7 @@ describe('Emoji surface columns against a stale cache', function (): void {
         // Exactly what a whitelist payload cached before the migration rehydrates into: the pre-migration column
         // set and nothing more. Reading a surface off that threw MissingAttributeException under strict mode and
         // took every page that renders a reaction down with it.
-        $stale = Emoji::hydrate([[
+        $stale = Emoji::query()->hydrate([[
             'id' => 1,
             'shortcode' => 'heart',
             'glyph' => '❤️',

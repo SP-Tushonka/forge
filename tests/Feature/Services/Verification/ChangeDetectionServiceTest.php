@@ -96,7 +96,7 @@ it('marks as unreachable when request fails', function (): void {
 
 it('marks as unreachable when connection fails', function (): void {
     Http::fake([
-        '*' => fn () => throw new ConnectionException('Connection refused'),
+        '*' => fn (): never => throw new ConnectionException('Connection refused'),
     ]);
 
     $modVersion = ModVersion::factory()->for($this->mod)->create([

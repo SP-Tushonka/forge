@@ -58,7 +58,7 @@ final class ProcessableAnimation implements ValidationRule
             $canvasHeight = max($page['height'], $ping->getImageHeight());
             $ping->clear();
         } catch (ImagickException) {
-            // Reached only for something getimagesize recognised as an image, so the processor
+            // Reached only for something getimagesize recognized as an image, so the processor
             // failing to read it means thumbnailing would fail later. Rejecting here rather than
             // returning keeps the rule from passing images it cannot vet.
             $fail(__('This image could not be processed. Try a different file.'));

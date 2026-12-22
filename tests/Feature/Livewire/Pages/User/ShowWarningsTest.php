@@ -32,9 +32,7 @@ it('hides the card from a member with only expired warnings', function (): void 
     $member = User::factory()->create();
     UserWarning::factory()->expired()->for($member)->create();
 
-    $this->actingAs($member)->get(warningsProfileUrl($member))
-        ->assertOk()
-        ->assertDontSee('data-test="warnings-card"', false);
+    $this->actingAs($member)->get(warningsProfileUrl($member))->assertOk()->assertDontSeeHtml('data-test="warnings-card"');
 });
 
 it('hides warnings from other members', function (): void {
@@ -42,9 +40,7 @@ it('hides warnings from other members', function (): void {
     UserWarning::factory()->for($member)->create(['user_message' => 'Please stop.']);
 
     $this->actingAs(User::factory()->create())->get(warningsProfileUrl($member))
-        ->assertOk()
-        ->assertDontSee('Please stop.')
-        ->assertDontSee('data-test="warnings-card"', false);
+        ->assertOk()->assertDontSee('Please stop.')->assertDontSeeHtml('data-test="warnings-card"');
 });
 
 it('shows moderators everything, past warnings included', function (): void {

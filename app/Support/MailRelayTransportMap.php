@@ -62,12 +62,8 @@ final readonly class MailRelayTransportMap
      */
     private function guard(string $value, string $key): void
     {
-        if (preg_match('/[\r\n]/', $value) === 1) {
-            throw new InvalidArgumentException($key.' cannot span lines: each map entry is a single line.');
-        }
+        throw_if(preg_match('/[\r\n]/', $value) === 1, InvalidArgumentException::class, $key.' cannot span lines: each map entry is a single line.');
 
-        if (str_contains($value, '/')) {
-            throw new InvalidArgumentException($key.' cannot contain "/": it delimits the expression.');
-        }
+        throw_if(str_contains($value, '/'), InvalidArgumentException::class, $key.' cannot contain "/": it delimits the expression.');
     }
 }

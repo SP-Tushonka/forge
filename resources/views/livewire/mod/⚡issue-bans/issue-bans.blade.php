@@ -7,7 +7,7 @@
             <div class="min-w-0">
                 <p class="font-medium text-gray-100">{{ $ban->user->name }}</p>
                 <p class="text-xs text-gray-400">
-                    {{ $ban->expires_at ? __('Until :date', ['date' => $ban->expires_at->setTimezone($this->timezone)->toFormattedDayDateString()]) : __('Permanent') }}@if ($ban->bannedBy), {{ __('by :name', ['name' => $ban->bannedBy->name]) }}@endif
+                    {{ $ban->expires_at ? __('Until :date', ['date' => $ban->expires_at->setTimezone($this->timezone)->toFormattedDayDateString()]) : __('Permanent') }}{{ $ban->bannedBy ? ', ' . __('by :name', ['name' => $ban->bannedBy->name]) : '' }}
                 </p>
                 @if ($ban->reason)
                     <p class="mt-1 text-sm text-gray-300">{{ $ban->reason }}</p>
@@ -15,7 +15,10 @@
             </div>
             <div>
                 <flux:modal.trigger name="lift-issue-ban-{{ $ban->id }}">
-                    <flux:button size="sm">{{ __('Unban') }}</flux:button>
+                    <flux:button
+                        size="sm"
+                        x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false"
+                    >{{ __('Unban') }}</flux:button>
                 </flux:modal.trigger>
 
                 <flux:modal
@@ -32,6 +35,8 @@
                                 badge="Required"
                                 rows="3"
                             />
+
+                            <x-moderation.report-picker :target="$this->mod" />
                         @endif
 
                         <div class="flex justify-end gap-2">
@@ -41,6 +46,7 @@
                             <flux:button
                                 variant="primary"
                                 wire:click="unban({{ $ban->id }})"
+                                x-bind:disabled="$wire.moderationReportId && $wire.moderationResolveReport && !$wire.liftReason.trim()"
                                 data-test="issue-unban-{{ $ban->id }}"
                             >{{ __('Unban') }}</flux:button>
                         </div>

@@ -86,13 +86,13 @@
                                                 size="sm"
                                                 class="flex-shrink-0"
                                             >{{ __('Closed') }}</flux:badge>
-                                        @endif                                        @if ($selectedConversation?->id !== $conversation->id && $conversation->unread_count > 0)
-                                            <flux:badge
-                                                color="red"
-                                                size="sm"
-                                                class="flex-shrink-0"
-                                            >{{ $conversation->unread_count }}</flux:badge>
-                                        @endif
+                                            @endif @if ($selectedConversation?->id !== $conversation->id && $conversation->unread_count > 0)
+                                                <flux:badge
+                                                    color="red"
+                                                    size="sm"
+                                                    class="flex-shrink-0"
+                                                >{{ $conversation->unread_count }}</flux:badge>
+                                            @endif
                                     </div>
                                     @if ($conversation->lastMessage)
                                         <div class="flex-shrink-0 text-xs text-gray-400">
@@ -406,18 +406,26 @@
                                                 <div class="user-markdown-message max-w-none text-sm">
                                                     {!! $message->content_html !!}</div>
                                             </div>
-                                            <div class="mt-1 px-2 text-xs text-gray-400">
-                                                {{ $message->created_at->dynamicFormat() }}
-                                                @if ($message->is_read)
-                                                    {{-- Double check for read --}}
-                                                    <span class="ml-1 inline-flex">
-                                                        <flux:icon.check class="h-3 w-3 text-blue-500" />
-                                                        <flux:icon.check class="-ml-1 h-3 w-3 text-blue-500" />
-                                                    </span>
-                                                @else
-                                                    {{-- Single check for sent --}}
-                                                    <flux:icon.check class="ml-1 inline h-3 w-3" />
-                                                @endif
+                                            <div class="mt-1 flex items-center gap-2 px-2 text-xs text-gray-400">
+                                                <x-reaction-chips
+                                                    reactable-type="message"
+                                                    :reactable-id="$message->id"
+                                                    :counts="$this->reactionSummary->countsFor($message->id)"
+                                                    :whitelist="$this->reactionWhitelist"
+                                                />
+                                                <span data-test="message-time-{{ $message->id }}">
+                                                    {{ $message->created_at->dynamicFormat() }}
+                                                    @if ($message->is_read)
+                                                        {{-- Double check for read --}}
+                                                        <span class="ml-1 inline-flex">
+                                                            <flux:icon.check class="h-3 w-3 text-blue-500" />
+                                                            <flux:icon.check class="-ml-1 h-3 w-3 text-blue-500" />
+                                                        </span>
+                                                    @else
+                                                        {{-- Single check for sent --}}
+                                                        <flux:icon.check class="ml-1 inline h-3 w-3" />
+                                                    @endif
+                                                </span>
                                             </div>
                                         </div>
                                     </div>
@@ -436,12 +444,30 @@
                                             />
                                         </div>
                                         <div class="flex flex-col items-start">
-                                            <div class="rounded-lg bg-gray-900 px-3 py-1.5 text-gray-100 shadow-sm">
-                                                <div class="user-markdown-message max-w-none text-sm">
-                                                    {!! $message->content_html !!}</div>
-                                            </div>
-                                            <div class="mt-1 px-2 text-xs text-gray-400">
-                                                {{ $message->created_at->dynamicFormat() }}
+                                            <x-chat.reactable-bubble
+                                                :message="$message"
+                                                :mine="$this->reactionSummary->mineFor($message->id)"
+                                                :whitelist="$this->reactionWhitelist"
+                                                :can-react="$this->canReactToMessages"
+                                            >
+                                                <div
+                                                    class="rounded-lg bg-gray-900 px-3 py-1.5 text-gray-100 shadow-sm">
+                                                    <div class="user-markdown-message max-w-none text-sm">
+                                                        {!! $message->content_html !!}</div>
+                                                </div>
+                                            </x-chat.reactable-bubble>
+                                            <div class="mt-1 flex items-center gap-2 px-2 text-xs text-gray-400">
+                                                <span data-test="message-time-{{ $message->id }}">
+                                                    {{ $message->created_at->dynamicFormat() }}
+                                                </span>
+                                                <x-reaction-chips
+                                                    reactable-type="message"
+                                                    :reactable-id="$message->id"
+                                                    :counts="$this->reactionSummary->countsFor($message->id)"
+                                                    :mine="$this->reactionSummary->mineFor($message->id)"
+                                                    :whitelist="$this->reactionWhitelist"
+                                                    :can-react="$this->canReactToMessages"
+                                                />
                                             </div>
                                         </div>
                                     </div>

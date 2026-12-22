@@ -10,6 +10,7 @@ use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\User;
 use App\Services\ModeratorChatService;
+use App\Services\ReportActionService;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -18,10 +19,12 @@ use Illuminate\Support\Facades\Validator;
 /** @phpstan-ignore trait.unused */
 trait ModeratesAddon
 {
+    use IssuesModerationWarnings;
+
     /**
      * Delete the addon. Will automatically synchronize the listing.
      */
-    public function deleteAddon(Addon $addon, string $route = '', string $reason = '', string $userMessage = ''): void
+    public function deleteAddon(Addon $addon, string $route = '', string $reason = '', string $userMessage = '', ?int $reportId = null, bool $resolveReport = false, bool $warn = false, ?int $warnUserId = null): void
     {
         $this->authorize('delete', $addon);
 
@@ -31,23 +34,33 @@ trait ModeratesAddon
 
         // Captured before the delete: the co-author links may not survive it
         $chats = resolve(ModeratorChatService::class);
-        $recipients = $isModerationAction ? $chats->recipientsFor($addon) : collect();
+        $recipients = $isModerationAction ? $chats->recipientsFor($addon) : new Collection;
 
         if ($isModerationAction) {
             $this->validateAddonModeration($reason, $userMessage, $recipients);
         }
 
-        $event = Track::eventSync(
-            TrackingEventType::ADDON_DELETE,
-            $addon,
-            isModerationAction: $isModerationAction,
-            reason: $isModerationAction ? ($reason ?: null) : null
-        );
+        $target = $this->moderationWarnTarget($addon, $warn && $isModerationAction, $warnUserId);
 
-        $addon->delete();
+        $result = resolve(ReportActionService::class)->linkWhile($reportId, $resolveReport, $reason, function () use ($addon, $isModerationAction, $reason, $chats, $recipients, $userMessage, $target): void {
+            $event = Track::eventSync(
+                TrackingEventType::ADDON_DELETE,
+                $addon,
+                isModerationAction: $isModerationAction,
+                reason: $isModerationAction ? ($reason ?: null) : null
+            );
 
-        if ($recipients->isNotEmpty()) {
-            $chats->postActionEntry($event, $addon, $userMessage, $recipients);
+            $addon->delete();
+
+            if ($recipients->isNotEmpty()) {
+                $chats->postActionEntry($event, $addon, $userMessage, $recipients);
+            }
+
+            $this->issueModerationWarning($target, $reason, $userMessage);
+        });
+
+        if ($warning = $result?->warning()) {
+            Flux::toast(text: $warning, variant: 'warning');
         }
 
         Flux::toast(heading: 'Addon Deleted', text: 'The addon has been successfully deleted.', variant: 'success');
@@ -61,7 +74,7 @@ trait ModeratesAddon
     /**
      * Delete the addon version. Will automatically synchronize the listing.
      */
-    public function deleteAddonVersion(AddonVersion $version, string $reason = '', string $userMessage = ''): void
+    public function deleteAddonVersion(AddonVersion $version, string $reason = '', string $userMessage = '', ?int $reportId = null, bool $resolveReport = false, bool $warn = false, ?int $warnUserId = null): void
     {
         $this->authorize('delete', $version);
 
@@ -70,23 +83,33 @@ trait ModeratesAddon
         $isModerationAction = $user && $version->addon->staffModeration($user, null);
 
         $chats = resolve(ModeratorChatService::class);
-        $recipients = $isModerationAction ? $chats->recipientsFor($version) : collect();
+        $recipients = $isModerationAction ? $chats->recipientsFor($version) : new Collection;
 
         if ($isModerationAction) {
             $this->validateAddonModeration($reason, $userMessage, $recipients);
         }
 
-        $event = Track::eventSync(
-            TrackingEventType::ADDON_VERSION_DELETE,
-            $version,
-            isModerationAction: $isModerationAction,
-            reason: $isModerationAction ? ($reason ?: null) : null
-        );
+        $target = $this->moderationWarnTarget($version, $warn && $isModerationAction, $warnUserId);
 
-        $version->delete();
+        $result = resolve(ReportActionService::class)->linkWhile($reportId, $resolveReport, $reason, function () use ($version, $isModerationAction, $reason, $chats, $recipients, $userMessage, $target): void {
+            $event = Track::eventSync(
+                TrackingEventType::ADDON_VERSION_DELETE,
+                $version,
+                isModerationAction: $isModerationAction,
+                reason: $isModerationAction ? ($reason ?: null) : null
+            );
 
-        if ($recipients->isNotEmpty()) {
-            $chats->postActionEntry($event, $version, $userMessage, $recipients);
+            $version->delete();
+
+            if ($recipients->isNotEmpty()) {
+                $chats->postActionEntry($event, $version, $userMessage, $recipients);
+            }
+
+            $this->issueModerationWarning($target, $reason, $userMessage);
+        });
+
+        if ($warning = $result?->warning()) {
+            Flux::toast(text: $warning, variant: 'warning');
         }
 
         Flux::toast(heading: 'Version Deleted', text: 'The addon version has been successfully deleted.', variant: 'success');

@@ -32,14 +32,14 @@ final class ModPolicy
 
         // Check if mod is published and not scheduled for future
         if (! $mod->published_at || $mod->published_at->isFuture()) {
-            $isPrivilegedUser = $user && ($mod->isCollaborator($user) || $user->isModOrAdmin());
+            $isPrivilegedUser = $user instanceof User && ($mod->isCollaborator($user) || $user->isModOrAdmin());
             if (! $isPrivilegedUser) {
                 return false;
             }
         }
 
         // For non-privileged users, check if mod is publicly visible
-        $isPrivilegedUser = $user && ($mod->isCollaborator($user) || $user->isModOrAdmin());
+        $isPrivilegedUser = $user instanceof User && ($mod->isCollaborator($user) || $user->isModOrAdmin());
 
         return $isPrivilegedUser || $mod->isPubliclyVisible();
     }
@@ -276,7 +276,7 @@ final class ModPolicy
     }
 
     /**
-     * Every member sees the action menu. Each item in it is authorised on its own.
+     * Every member sees the action menu. Each item in it is authorized on its own.
      */
     public function viewActions(User $user, Mod $mod): bool
     {
@@ -293,7 +293,11 @@ final class ModPolicy
             return false;
         }
 
-        return $user->isAdmin() || $mod->collaboratorCan($user, CollaboratorPermission::ViewStats);
+        if ($user->isAdmin()) {
+            return true;
+        }
+
+        return $mod->collaboratorCan($user, CollaboratorPermission::ViewStats);
     }
 
     /**

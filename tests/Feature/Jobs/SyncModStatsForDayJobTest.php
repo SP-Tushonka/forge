@@ -2,16 +2,19 @@
 
 declare(strict_types=1);
 
-use App\Enums\ModStatsSource;
+use App\Enums\StatsSource;
 use App\Jobs\SyncModStatsForDayJob;
+use App\Models\AddonDailyStat;
+use App\Models\AddonVersion;
 use App\Models\ModDailyStat;
 use App\Models\ModVersion;
-use App\Support\ModStats\ModStatsState;
+use App\Support\Stats\StatsState;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
-use Tests\Support\ModStatsFixtures;
+use Tests\Support\StatsFixtures;
 
 beforeEach(function (): void {
     Queue::fake();
@@ -23,35 +26,35 @@ beforeEach(function (): void {
     $this->travelTo(CarbonImmutable::parse('2026-09-18 12:00:00', 'UTC'));
     $this->version = ModVersion::factory()->create();
     $this->modId = $this->version->mod_id;
-    $this->state = resolve(ModStatsState::class);
+    $this->state = resolve(StatsState::class);
     $this->runJob = fn (string $date) => app()->call([new SyncModStatsForDayJob($date), 'handle']);
 });
 
 it('syncs downloads and views for a recent day', function (): void {
-    ModStatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
-    Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 20),
+    StatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 20),
     ]))]);
 
     ($this->runJob)('2026-09-17');
 
     expect(ModDailyStat::query()->sole()->only(['mod_id', 'downloads', 'views']))
         ->toBe(['mod_id' => $this->modId, 'downloads' => 3, 'views' => 20])
-        ->and($this->state->lastSynced(ModStatsSource::Downloads))->not->toBeNull()
-        ->and($this->state->lastSynced(ModStatsSource::Views))->not->toBeNull()
+        ->and($this->state->lastSynced(StatsSource::Downloads))->not->toBeNull()
+        ->and($this->state->lastSynced(StatsSource::Views))->not->toBeNull()
         ->and($this->state->version())->toBe(2);
 });
 
 it('keeps stored views when Cloudflare fails and still syncs downloads', function (): void {
     ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => '2026-09-17', 'downloads' => 0, 'views' => 50]);
-    ModStatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
+    StatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
     Http::fake(['api.cloudflare.com/*' => Http::response([], 500)]);
 
     ($this->runJob)('2026-09-17');
 
     expect(ModDailyStat::query()->sole()->only(['downloads', 'views']))->toBe(['downloads' => 3, 'views' => 50])
-        ->and($this->state->lastSynced(ModStatsSource::Views))->toBeNull()
-        ->and($this->state->lastSynced(ModStatsSource::Downloads))->not->toBeNull();
+        ->and($this->state->lastSynced(StatsSource::Views))->toBeNull()
+        ->and($this->state->lastSynced(StatsSource::Downloads))->not->toBeNull();
 });
 
 it('does not ask Cloudflare about days older than its retention', function (): void {
@@ -63,9 +66,9 @@ it('does not ask Cloudflare about days older than its retention', function (): v
 });
 
 it('leaves the stats version alone when nothing changed', function (): void {
-    ModStatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
-    Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 20),
+    StatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 20),
     ]))]);
 
     ($this->runJob)('2026-09-17');
@@ -77,24 +80,24 @@ it('leaves the stats version alone when nothing changed', function (): void {
 
 it('warns when a settled day drifts from the stored total', function (): void {
     ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => '2026-09-10', 'downloads' => 0, 'views' => 100]);
-    Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 110),
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 110),
     ]))]);
     Log::spy();
 
     ($this->runJob)('2026-09-10');
 
     Log::shouldHaveReceived('warning')
-        ->withArgs(fn (string $message, array $context): bool => $message === 'Mod stats drifted on a settled day'
-            && $context === ['date' => '2026-09-10', 'source' => 'views', 'stored' => 100, 'fresh' => 110])
+        ->withArgs(fn (string $message, array $context): bool => $message === 'Stats drifted on a settled day'
+            && $context === ['subject' => 'mod', 'date' => '2026-09-10', 'source' => 'views', 'stored' => 100, 'fresh' => 110])
         ->once();
     expect(ModDailyStat::query()->sole()->views)->toBe(110);
 });
 
 it('does not warn about drift on days that may still change', function (): void {
     ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => '2026-09-17', 'downloads' => 0, 'views' => 100]);
-    Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 110),
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 110),
     ]))]);
     Log::spy();
 
@@ -104,9 +107,9 @@ it('does not warn about drift on days that may still change', function (): void 
 });
 
 it('ignores views for mods that no longer exist', function (): void {
-    Http::fake(['api.cloudflare.com/*' => Http::response(ModStatsFixtures::cloudflareGroups([
-        ModStatsFixtures::pageViews("/mod/{$this->modId}/slug", 3),
-        ModStatsFixtures::pageViews('/mod/999999/gone', 5),
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 3),
+        StatsFixtures::pageViews('/mod/999999/gone', 5),
     ]))]);
 
     ($this->runJob)('2026-09-17');
@@ -115,5 +118,76 @@ it('ignores views for mods that no longer exist', function (): void {
 });
 
 it('is unique per day', function (): void {
-    expect((new SyncModStatsForDayJob('2026-09-17'))->uniqueId())->toBe('2026-09-17');
+    expect(new SyncModStatsForDayJob('2026-09-17')->uniqueId())->toBe('2026-09-17');
+});
+
+describe('addons', function (): void {
+    beforeEach(function (): void {
+        $this->addonVersion = AddonVersion::factory()->create();
+        StatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
+        StatsFixtures::download($this->addonVersion, '2026-09-17 09:00:00', 'DE', 2);
+        Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+            StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 20),
+            StatsFixtures::pageViews(sprintf('/addon/%d/slug', $this->addonVersion->addon_id), 7),
+        ]))]);
+    });
+
+    it('syncs mods and addons in the same run', function (): void {
+        ($this->runJob)('2026-09-17');
+
+        expect(ModDailyStat::query()->sole()->only(['downloads', 'views']))->toBe(['downloads' => 3, 'views' => 20])
+            ->and(AddonDailyStat::query()->sole()->only(['addon_id', 'downloads', 'views']))
+            ->toBe(['addon_id' => $this->addonVersion->addon_id, 'downloads' => 2, 'views' => 7]);
+    });
+
+    it('syncs only addons when asked, leaving mod rows and the last-synced marks alone', function (): void {
+        app()->call([SyncModStatsForDayJob::forAddons('2026-09-17'), 'handle']);
+
+        expect(AddonDailyStat::query()->sole()->downloads)->toBe(2)
+            ->and(ModDailyStat::query()->count())->toBe(0)
+            ->and($this->state->lastSynced(StatsSource::Downloads))->toBeNull()
+            ->and($this->state->lastSynced(StatsSource::Views))->toBeNull();
+    });
+
+    it('keeps mod numbers when the addon sync fails', function (): void {
+        AddonDailyStat::query()->getConnection()->beforeExecuting(function (string $query): void {
+            throw_if(str_contains($query, 'insert into') && str_contains($query, 'addon_'), RuntimeException::class, 'addon write failed');
+        });
+
+        expect(fn () => ($this->runJob)('2026-09-17'))->toThrow(RuntimeException::class, 'addon write failed')
+            ->and(ModDailyStat::query()->sole()->only(['downloads', 'views']))->toBe(['downloads' => 3, 'views' => 20]);
+    });
+});
+
+it('skips views only for the subject whose Cloudflare query fails', function (string $failing, int $modViews, int $addonViews): void {
+    $addonVersion = AddonVersion::factory()->create();
+    StatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
+    StatsFixtures::download($addonVersion, '2026-09-17 09:00:00', 'DE', 2);
+    $groups = StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 20),
+        StatsFixtures::pageViews(sprintf('/addon/%d/slug', $addonVersion->addon_id), 7),
+    ]);
+    Http::fake(fn (Request $request) => (str_contains($request->body(), 'addon') ? 'addon' : 'mod') === $failing
+        ? Http::response([], 500)
+        : Http::response($groups));
+
+    ($this->runJob)('2026-09-17');
+
+    expect(ModDailyStat::query()->sole()->only(['downloads', 'views']))->toBe(['downloads' => 3, 'views' => $modViews])
+        ->and(AddonDailyStat::query()->sole()->only(['downloads', 'views']))->toBe(['downloads' => 2, 'views' => $addonViews]);
+})->with([
+    'mods fail' => ['mod', 0, 7],
+    'addons fail' => ['addon', 20, 0],
+]);
+
+it('keeps a separate unique ID for an addons-only run', function (): void {
+    expect(SyncModStatsForDayJob::forAddons('2026-09-17')->uniqueId())->toBe('addons:2026-09-17');
+});
+
+it('runs a job queued before addon stats existed as a full sync', function (): void {
+    $class = SyncModStatsForDayJob::class;
+    $job = unserialize(sprintf('O:%d:"%s":1:{s:4:"date";s:10:"2026-09-17";}', mb_strlen($class), $class));
+
+    expect($job->addonsOnly)->toBeFalse()
+        ->and($job->uniqueId())->toBe('2026-09-17');
 });

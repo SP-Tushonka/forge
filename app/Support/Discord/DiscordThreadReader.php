@@ -9,8 +9,9 @@ use App\Models\DiscordThread;
 use App\Models\Mod;
 use App\Services\DiscordPanelService;
 use App\Support\Timezone;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 
 final readonly class DiscordThreadReader
@@ -59,17 +60,17 @@ final readonly class DiscordThreadReader
         $newer = $this->messages($thread)->where('id', '>', $newestId)->orderBy('id')->limit($maxNew + 1)->get();
 
         if ($newer->count() > $maxNew) {
-            return new ReconcileResult(reset: true, newer: collect(), changed: collect(), deletedIds: []);
+            return new ReconcileResult(reset: true, newer: new Collection, changed: new Collection, deletedIds: []);
         }
 
         $stored = $versions === []
-            ? collect()
+            ? new EloquentCollection
             : $this->messages($thread)->whereIn('id', array_keys($versions))->orderBy('id')->get()->keyBy('id');
 
         return new ReconcileResult(
             reset: false,
             newer: $newer,
-            changed: $stored->filter(fn (DiscordMessage $message): bool => $versions[$message->id] === 0 || $message->version !== $versions[$message->id])->values(),
+            changed: $stored->filter(fn (DiscordMessage $message): bool => $versions[$message->id] === 0 || $message->version !== $versions[$message->id])->values()->toBase(),
             deletedIds: array_values(array_map(
                 fn (int $id): string => (string) $id,
                 array_diff(array_keys($versions), $stored->keys()->all()),
@@ -101,7 +102,7 @@ final readonly class DiscordThreadReader
      */
     public function ownerIds(Mod $mod): array
     {
-        return $mod->owner === null ? [] : $this->panel->discordIds($mod->owner)->all();
+        return $mod->owner === null ? [] : array_values($this->panel->discordIds($mod->owner)->all());
     }
 
     /**
@@ -113,7 +114,7 @@ final readonly class DiscordThreadReader
     {
         return $thread->messages()->with([
             'author',
-            'replyTo' => fn (BelongsTo $query): BelongsTo => $query->where('thread_id', $thread->id)->with('author'),
+            'replyTo' => fn (Relation $query) => $query->where('thread_id', $thread->id)->with('author'),
         ]);
     }
 }

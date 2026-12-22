@@ -19,6 +19,7 @@ use App\Notifications\ReportSubmittedNotification;
 use App\Notifications\UserBannedNotification;
 use App\Services\ModeratorChatService;
 use App\Services\ReportActionService;
+use App\Support\DataTransferObjects\ReportLinkResult;
 use Carbon\CarbonInterface;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -187,7 +188,7 @@ new #[Layout('layouts::base')] class extends Component
     #[Computed]
     public function showActionUserMessage(): bool
     {
-        $report = $this->activeReportId === 0 ? null : Report::query()->with('reportable')->find($this->activeReportId);
+        $report = $this->activeReportId === 0 ? null : Report::with('reportable')->find($this->activeReportId);
 
         return $report instanceof Report && $this->actionMessageRecipients($report)->isNotEmpty();
     }
@@ -263,12 +264,16 @@ new #[Layout('layouts::base')] class extends Component
         $trackingEvent = TrackingEvent::query()->findOrFail($this->selectedTrackingEventId);
 
         $service = resolve(ReportActionService::class);
-        $service->linkExistingAction($report, $trackingEvent);
+        $linked = $service->linkExistingAction($report, $trackingEvent);
 
         $this->showLinkActionModal = false;
         $this->reset(['activeReportId', 'selectedTrackingEventId', 'actionNote']);
 
-        Flux::toast(text: 'Action linked to report.');
+        if ($linked->wasRecentlyCreated) {
+            Flux::toast(text: 'Action linked to report.');
+        } else {
+            Flux::toast(text: sprintf(ReportLinkResult::ALREADY_LINKED, $report->id), variant: 'warning');
+        }
         $this->dispatch('$refresh');
     }
 
@@ -291,7 +296,7 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function executeAction(): void
     {
-        $report = Report::query()->with('reportable')->findOrFail($this->activeReportId);
+        $report = Report::with('reportable')->findOrFail($this->activeReportId);
         $this->authorize('update', $report);
 
         // Captured before the action, which may delete the content
@@ -322,8 +327,10 @@ new #[Layout('layouts::base')] class extends Component
         };
 
         // Posted after the action's transaction has committed
-        if ($reportAction instanceof ReportAction && $recipients->isNotEmpty()) {
-            resolve(ModeratorChatService::class)->postActionEntry($reportAction->trackingEvent, $report->reportable, $this->actionUserMessage, $recipients);
+        $subject = $report->reportable;
+
+        if ($reportAction instanceof ReportAction && $subject instanceof Model && $recipients->isNotEmpty()) {
+            resolve(ModeratorChatService::class)->postActionEntry($reportAction->trackingEvent, $subject, $this->actionUserMessage, $recipients);
         }
 
         $this->showActionModal = false;
@@ -683,7 +690,7 @@ new #[Layout('layouts::base')] class extends Component
         $subject = $report->reportable;
 
         if ($subject === null || in_array($this->selectedAction, ['ban_user', 'unban_user'], true)) {
-            return collect();
+            return new SupportCollection;
         }
 
         return resolve(ModeratorChatService::class)->recipientsFor($subject);

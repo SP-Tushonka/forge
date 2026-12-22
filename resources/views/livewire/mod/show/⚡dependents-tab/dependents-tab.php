@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
-use App\Support\ModStats\DownstreamModsQuery;
+use App\Support\Stats\DownstreamModsQuery;
 use App\Traits\Livewire\AuthorizesModTab;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -85,7 +85,7 @@ new #[Lazy] class extends Component
     public function sptVersionOptions(): EloquentCollection
     {
         return SptVersion::query()
-            ->whereIn('id', array_keys($this->dependentVersionIds['bySpt']))
+            ->whereKey(array_keys($this->dependentVersionIds['bySpt']))
             ->orderByDesc('version_major')
             ->orderByDesc('version_minor')
             ->orderByDesc('version_patch')
@@ -146,16 +146,16 @@ new #[Lazy] class extends Component
         $pageIds = $sortedIds->forPage($page, self::PER_PAGE)->values();
 
         $mods = Mod::query()
-            ->whereIn('id', $pageIds)
+            ->whereKey($pageIds)
             ->with('owner.role')
             ->get()
             ->sortBy(fn (Mod $mod): int => (int) $pageIds->search($mod->id))
             ->values();
 
-        return (new LengthAwarePaginator($mods, $sortedIds->count(), self::PER_PAGE, $page, [
+        return new LengthAwarePaginator($mods, $sortedIds->count(), self::PER_PAGE, $page, [
             'path' => Paginator::resolveCurrentPath(),
             'pageName' => 'dependentPage',
-        ]))->fragment('dependents');
+        ])->fragment('dependents');
     }
 
     /**

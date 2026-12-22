@@ -49,7 +49,7 @@ final class DiscordAuthor extends Model
         $secondary = sprintf('#%06x', $this->color_secondary & 0xFFFFFF);
         $tertiary = $this->color_tertiary === null ? '' : sprintf(', #%06x', $this->color_tertiary & 0xFFFFFF);
 
-        return "background-image: linear-gradient(90deg, {$primary}, {$secondary}{$tertiary}); -webkit-background-clip: text; background-clip: text; color: transparent";
+        return sprintf('background-image: linear-gradient(90deg, %s, %s%s); -webkit-background-clip: text; background-clip: text; color: transparent', $primary, $secondary, $tertiary);
     }
 
     /**

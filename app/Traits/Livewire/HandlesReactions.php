@@ -11,6 +11,7 @@ use App\Facades\Track;
 use App\Models\Addon;
 use App\Models\Comment;
 use App\Models\Emoji;
+use App\Models\Message;
 use App\Models\Mod;
 use App\Models\ModIssue;
 use App\Models\Reaction;
@@ -43,9 +44,7 @@ trait HandlesReactions
 
         $class = $this->resolveReactableClass($reactableType);
 
-        if ($class === null) {
-            abort(404);
-        }
+        abort_if($class === null, 404);
 
         // Filtered by surface, not merely by the whitelist: the picker already hides an emoji staff restricted here,
         // and checking the same list the picker was built from is what stops a crafted payload using one anyway.
@@ -104,7 +103,7 @@ trait HandlesReactions
     }
 
     /**
-     * Map the short key the blade sends onto a model class. Anything unrecognised resolves to null, so a crafted
+     * Map the short key the blade sends onto a model class. Anything unrecognized resolves to null, so a crafted
      * payload cannot reach an arbitrary model.
      *
      * @return class-string<Model>|null
@@ -116,18 +115,20 @@ trait HandlesReactions
             'issue' => ModIssue::class,
             'mod' => Mod::class,
             'addon' => Addon::class,
+            'message' => Message::class,
             default => null,
         };
     }
 
     /**
-     * The surface a reaction is being left on. Only the three interactive surfaces can be reached here; the summarised
+     * The surface a reaction is being left on. Only the interactive surfaces can be reached here; the summarized
      * figure on mod cards is read-only and has no toggle endpoint at all. Issues share the comment surface.
      */
     private function resolveReactableSurface(string $key): EmojiSurface
     {
         return match ($key) {
             'comment', 'issue' => EmojiSurface::CommentReactions,
+            'message' => EmojiSurface::MessageReactions,
             default => EmojiSurface::ModReactions,
         };
     }
@@ -146,19 +147,31 @@ trait HandlesReactions
         if ($existing instanceof Reaction) {
             if ($existing->emoji_id === $emoji->id) {
                 $existing->delete();
-                Track::event($this->reactionTrackingType($reactable, removed: true), $reactable);
+                $this->trackReaction($reactable, removed: true);
 
                 return;
             }
 
             $existing->update(['emoji_id' => $emoji->id]);
-            Track::event($this->reactionTrackingType($reactable, removed: false), $reactable);
+            $this->trackReaction($reactable, removed: false);
 
             return;
         }
 
         $reactable->reactions()->create(['user_id' => $user->id, 'emoji_id' => $emoji->id]);
-        Track::event($this->reactionTrackingType($reactable, removed: false), $reactable);
+        $this->trackReaction($reactable, removed: false);
+    }
+
+    /**
+     * Reactions in a private conversation are private activity, so they leave no tracking record.
+     */
+    private function trackReaction(Model $reactable, bool $removed): void
+    {
+        if ($reactable instanceof Message) {
+            return;
+        }
+
+        Track::event($this->reactionTrackingType($reactable, $removed), $reactable);
     }
 
     /**

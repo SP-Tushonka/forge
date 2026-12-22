@@ -14,8 +14,8 @@ return new class extends Migration
     private const string NAME = 'Custom License';
 
     /**
-     * Add the license modders pick when they ship their own licence text. The link column is NOT NULL with no
-     * default and there is no canonical URL for a bespoke licence, so it is stored empty.
+     * Add the license modders pick when they ship their own license text. The link column is NOT NULL with no
+     * default and there is no canonical URL for a bespoke license, so it is stored empty.
      */
     public function up(): void
     {

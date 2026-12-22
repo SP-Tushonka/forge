@@ -206,7 +206,7 @@ final class SitemapController extends Controller
     private function authorsQuery(): Builder
     {
         return User::query()
-            ->whereIn('id', $this->authorIds())
+            ->whereKey($this->authorIds())
             ->notBanned();
     }
 

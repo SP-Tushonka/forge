@@ -29,7 +29,7 @@ it('produces a different digest for a different address', function (): void {
     expect(User::emailTombstoneFor('other@example.com'))->not->toBe(KNOWN_ADDRESS_TOMBSTONE);
 });
 
-it('keeps the tombstone out of the serialised model', function (): void {
+it('keeps the tombstone out of the serialized model', function (): void {
     $user = User::factory()->create(['email_tombstone' => KNOWN_ADDRESS_TOMBSTONE]);
 
     // The profile form pushes this array into a public Livewire property, which Livewire writes verbatim into the DOM.

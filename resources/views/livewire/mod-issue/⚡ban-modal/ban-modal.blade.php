@@ -43,6 +43,10 @@
                     rows="3"
                 />
 
+                @if ($this->requiresReason)
+                    <x-moderation.report-picker :target="$this->target" />
+                @endif
+
                 <div class="flex justify-end gap-2">
                     <flux:modal.close>
                         <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
@@ -50,6 +54,7 @@
                     <flux:button
                         type="submit"
                         variant="danger"
+                        x-bind:disabled="$wire.moderationReportId && $wire.moderationResolveReport && !$wire.reason.trim()"
                         data-test="issue-ban-confirm"
                     >{{ __('Ban') }}</flux:button>
                 </div>

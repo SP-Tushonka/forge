@@ -11,7 +11,7 @@
         "ext-imagick": "*",
         "ext-intl": "*",
         "amphp/dns": "^2.4",
-        "anthropic-ai/sdk": "^0.36.0",
+        "anthropic-ai/sdk": "^1.23",
         "aws/aws-sdk-php": "^3.382.0",
         "composer/semver": "^3.4.4",
         "elgigi/commonmark-emoji": "^2.0",
@@ -22,10 +22,9 @@
         "laravel/fortify": "^1.37.2",
         "laravel/framework": "^13.11.2",
         "laravel/horizon": "^5.47.0",
-        "laravel/nightwatch": "^1.27.0",
         "laravel/octane": "^2.17.4",
         "laravel/reverb": "^1.10.2",
-        "laravel/scout": "^10.25",
+        "laravel/scout": "^11.0",
         "laravel/serializable-closure": "^2.0.13",
         "laravel/socialite": "^5.27.0",
         "league/flysystem-aws-s3-v3": "^3.34",
@@ -36,11 +35,10 @@
         "livewire/livewire": "^4.3.0",
         "mchev/banhammer": "^2.5.0",
         "meilisearch/meilisearch-php": "^1.16.1",
-        "mobiledetect/mobiledetectlib": "~4.8.10",
-        "nightowl/agent": "^2.0",
+        "mobiledetect/mobiledetectlib": "^4.11",
         "nitotm/efficient-language-detector": "^3.2",
         "nunomaduro/essentials": "^1.2",
-        "shetabit/visitor": "^4.5.5",
+        "shetabit/visitor": "^5.0",
         "socialiteproviders/discord": "^4.2",
         "spatie/laravel-discord-alerts": "^1.9.1",
         "spatie/laravel-honeypot": "^4.7.1",
@@ -50,7 +48,6 @@
     "require-dev": {
         "barryvdh/laravel-debugbar": "^4.2.8",
         "calebdw/larastan-livewire": "^2.5",
-        "driftingly/rector-laravel": "^2.4.0",
         "fakerphp/faker": "^1.24.1",
         "larastan/larastan": "^3.9.6",
         "laravel/boost": "^2.4.8",
@@ -88,7 +85,7 @@
             "./vendor/bin/rector process --dry-run --config=rector.php"
         ],
         "coverage": [
-            "./vendor/bin/pest --type-coverage --min=100"
+            "@php -d memory_limit=1G ./vendor/bin/pest --type-coverage --min=100"
         ],
         "phpstan": [
             "./vendor/bin/phpstan analyse --memory-limit=512M"
@@ -103,10 +100,9 @@
             "typos . --config ./typos.toml && echo 'DONE'"
         ],
         "test": [
-            "npm install playwright@latest",
             "npx playwright install",
-            "./vendor/bin/pest --parallel --compact --testsuite=Feature,Unit",
-            "./vendor/bin/pest --parallel --compact --testsuite=Browser"
+            "./vendor/bin/pest --no-tia --parallel --compact --testsuite=Feature,Unit",
+            "./vendor/bin/pest --no-tia --parallel --compact --testsuite=Browser"
         ],
         "test:pgsql": [
             "DB_CONNECTION=pgsql DB_DATABASE=testing DB_CHARSET=utf8 ./vendor/bin/pest --no-tia --parallel --compact --testsuite=Feature,Unit"

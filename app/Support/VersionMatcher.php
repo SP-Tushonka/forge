@@ -92,7 +92,7 @@ final class VersionMatcher
         try {
             $parser = new VersionParser;
 
-            // Comparator does not normalise its input, so raw strings would fall through to version_compare().
+            // Comparator does not normalize its input, so raw strings would fall through to version_compare().
             return Comparator::greaterThan($parser->normalize($version), $parser->normalize($than));
         } catch (Throwable) {
             return self::isCoreNewer($version, $than);

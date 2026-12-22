@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Models\AddonVersion;
 use App\Models\Mod;
+use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Support\ModVersionBuildBackfill;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -109,9 +112,9 @@ it('creates one build per version copying link, size, fingerprint, range, verifi
             'link', 'content_length', 'etag', 'last_modified_header', 'spt_version_constraint', 'verification_status',
             'last_verified_at', 'downloads', 'created_at',
         ]))
-            ->and((bool) $build['disabled'])->toBeFalse()
+            ->and($build['disabled'])->toBeFalsy()
             ->and($build['subscribers_notified_at'])->not->toBeNull()
-            ->and((bool) $build['discord_notification_sent'])->toBeTrue();
+            ->and($build['discord_notification_sent'])->toBeTruthy();
     }
 });
 
@@ -133,14 +136,14 @@ it('copies version SPT pivot rows to the build pivot', function (): void {
 it('copies VirusTotal links to the build and keeps the version rows', function (): void {
     $versionId = insertBuildsBackfillVersion(Mod::factory()->create()->id);
     DB::table('virus_total_links')->insert([
-        ['linkable_type' => 'App\Models\ModVersion', 'linkable_id' => $versionId, 'url' => 'https://www.virustotal.com/gui/file/a', 'label' => 'Client', 'created_at' => now(), 'updated_at' => now()],
-        ['linkable_type' => 'App\Models\ModVersion', 'linkable_id' => $versionId, 'url' => 'https://www.virustotal.com/gui/file/b', 'label' => '', 'created_at' => now(), 'updated_at' => now()],
+        ['linkable_type' => ModVersion::class, 'linkable_id' => $versionId, 'url' => 'https://www.virustotal.com/gui/file/a', 'label' => 'Client', 'created_at' => now(), 'updated_at' => now()],
+        ['linkable_type' => ModVersion::class, 'linkable_id' => $versionId, 'url' => 'https://www.virustotal.com/gui/file/b', 'label' => '', 'created_at' => now(), 'updated_at' => now()],
     ]);
 
     runModVersionBuildBackfill();
 
     $buildLinks = DB::table('virus_total_links')
-        ->where('linkable_type', 'App\Models\ModVersionBuild')
+        ->where('linkable_type', ModVersionBuild::class)
         ->where('linkable_id', buildsBackfillBuildId($versionId))
         ->get(['url', 'label'])
         ->map(fn (object $link): array => (array) $link)
@@ -151,7 +154,7 @@ it('copies VirusTotal links to the build and keeps the version rows', function (
         ['url' => 'https://www.virustotal.com/gui/file/b', 'label' => ''],
     ])
         ->and(DB::table('virus_total_links')
-            ->where('linkable_type', 'App\Models\ModVersion')
+            ->where('linkable_type', ModVersion::class)
             ->where('linkable_id', $versionId)
             ->count())->toBe(2);
 });
@@ -166,15 +169,15 @@ it('points verification results at their version build without touching the morp
         'created_at' => now(),
         'updated_at' => now(),
     ];
-    $versionResultId = DB::table('verification_results')->insertGetId([...$result, 'verifiable_type' => 'App\Models\ModVersion']);
-    $addonResultId = DB::table('verification_results')->insertGetId([...$result, 'verifiable_type' => 'App\Models\AddonVersion']);
+    $versionResultId = DB::table('verification_results')->insertGetId([...$result, 'verifiable_type' => ModVersion::class]);
+    $addonResultId = DB::table('verification_results')->insertGetId([...$result, 'verifiable_type' => AddonVersion::class]);
 
     runModVersionBuildBackfill();
 
     $versionResult = DB::table('verification_results')->find($versionResultId);
 
     expect((int) $versionResult->mod_version_build_id)->toBe(buildsBackfillBuildId($versionId))
-        ->and($versionResult->verifiable_type)->toBe('App\Models\ModVersion')
+        ->and($versionResult->verifiable_type)->toBe(ModVersion::class)
         ->and((int) $versionResult->verifiable_id)->toBe($versionId)
         ->and(DB::table('verification_results')->find($addonResultId)->mod_version_build_id)->toBeNull();
 });
@@ -188,7 +191,7 @@ it('attaches build-less verification results to the oldest enabled build', funct
         'mod_version_id' => $versionId, 'disabled' => false, 'created_at' => now(), 'updated_at' => now(),
     ]);
     $resultId = DB::table('verification_results')->insertGetId([
-        'verifiable_type' => 'App\Models\ModVersion', 'verifiable_id' => $versionId, 'status' => 'passed', 'trigger' => 'manual',
+        'verifiable_type' => ModVersion::class, 'verifiable_id' => $versionId, 'status' => 'passed', 'trigger' => 'manual',
         'download_url' => 'https://example.com/mod.7z', 'created_at' => now(), 'updated_at' => now(),
     ]);
 
@@ -204,11 +207,11 @@ it('is idempotent', function (): void {
     insertBuildsBackfillVersion($modId, ['version' => '0.9.0', 'spt_version_constraint' => '']);
     attachBuildsBackfillSptVersions($versionId, [$sptVersionId]);
     DB::table('virus_total_links')->insert([
-        'linkable_type' => 'App\Models\ModVersion', 'linkable_id' => $versionId, 'url' => 'https://www.virustotal.com/gui/file/a',
+        'linkable_type' => ModVersion::class, 'linkable_id' => $versionId, 'url' => 'https://www.virustotal.com/gui/file/a',
         'label' => '', 'created_at' => now(), 'updated_at' => now(),
     ]);
     DB::table('verification_results')->insert([
-        'verifiable_type' => 'App\Models\ModVersion', 'verifiable_id' => $versionId, 'status' => 'passed', 'trigger' => 'manual',
+        'verifiable_type' => ModVersion::class, 'verifiable_id' => $versionId, 'status' => 'passed', 'trigger' => 'manual',
         'download_url' => 'https://example.com/mod.7z', 'created_at' => now(), 'updated_at' => now(),
     ]);
     DB::table('mod_version_daily_downloads')->insert([

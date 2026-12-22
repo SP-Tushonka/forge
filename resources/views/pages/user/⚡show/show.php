@@ -157,7 +157,7 @@ new #[Layout('layouts::base')] class extends Component
         $activeBan = $this->user->banInForce();
 
         // Flash ban expiry date to session if available
-        if ($activeBan && $activeBan->getAttribute('expired_at')) {
+        if ($activeBan instanceof Ban && $activeBan->getAttribute('expired_at')) {
             session()->flash('ban_expires_at', $activeBan->getAttribute('expired_at'));
         }
 

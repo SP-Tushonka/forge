@@ -80,8 +80,7 @@ final class ModVersionController extends Controller
 
     private function requestedBuild(int $buildId, int $modId, string $slug, string $version): ModVersionBuild
     {
-        $build = ModVersionBuild::query()
-            ->with(['modVersion.mod' => fn (Relation $query): Relation => $query->withoutGlobalScope(PublishedScope::class)])
+        $build = ModVersionBuild::with(['modVersion.mod' => fn (Relation $query): Relation => $query->withoutGlobalScope(PublishedScope::class)])
             ->findOrFail($buildId);
 
         $modVersion = $build->modVersion;

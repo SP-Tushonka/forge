@@ -11,6 +11,7 @@ use App\Models\ModIssue;
 use App\Models\Scopes\PublishedScope;
 use App\Models\User;
 use App\Support\Timezone;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -21,6 +22,8 @@ use Livewire\Component;
 
 new class extends Component
 {
+    use LinksModerationReport;
+
     /** 'mod' or 'addon'. */
     #[Locked]
     public string $subjectType;
@@ -96,16 +99,19 @@ new class extends Component
             $this->validate(['liftReason' => 'required|string|max:1000']);
         }
 
-        resolve(LiftCommentBan::class)->execute(
+        $reason = $this->requiresReason ? mb_trim($this->liftReason) : null;
+
+        $this->withModerationReport($reason ?? '', fn () => resolve(LiftCommentBan::class)->execute(
             $this->subject->commentBans()->findOrFail($banId),
             $this->viewer(),
-            $this->requiresReason ? mb_trim($this->liftReason) : null,
-        );
+            $reason,
+        ), 'liftReason');
 
         $this->reset('liftReason');
+        $this->resetModerationReport();
         unset($this->commentBans);
 
-        Flux::modal('lift-comment-ban-'.$banId)->close();
+        $this->dispatch('modal-close', name: 'lift-comment-ban-'.$banId);
         Flux::toast(text: __('Ban lifted.'), variant: 'success');
     }
 

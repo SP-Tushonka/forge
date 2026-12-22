@@ -129,14 +129,16 @@ final class TrackingEvent extends Model
                 'moderatorMessages.conversation.user2:id,name,system_key',
             ])
             ->with([
-                'visitable' => fn (MorphTo $morphTo) => $morphTo->morphWith([ // @phpstan-ignore argument.type
-                    Mod::class => ['owner:id,name'],
-                    Addon::class => ['owner:id,name'],
-                    ModVersion::class => ['mod:id,name,slug,owner_id', 'mod.owner:id,name'],
-                    ModVersionBuild::class => ['modVersion.mod:id,name,slug,owner_id', 'modVersion.mod.owner:id,name', 'latestSptVersion'],
-                    AddonVersion::class => ['addon:id,name,slug,owner_id', 'addon.owner:id,name'],
-                    Comment::class => ['user:id,name'],
-                ]),
+                'visitable' => function (MorphTo $relation): void {
+                    $relation->morphWith([
+                        Mod::class => ['owner:id,name'],
+                        Addon::class => ['owner:id,name'],
+                        ModVersion::class => ['mod:id,name,slug,owner_id', 'mod.owner:id,name'],
+                        ModVersionBuild::class => ['modVersion.mod:id,name,slug,owner_id', 'modVersion.mod.owner:id,name', 'latestSptVersion'],
+                        AddonVersion::class => ['addon:id,name,slug,owner_id', 'addon.owner:id,name'],
+                        Comment::class => ['user:id,name'],
+                    ]);
+                },
             ]);
     }
 
@@ -256,7 +258,7 @@ final class TrackingEvent extends Model
                 $eventType = $this->getEventType();
 
                 // For events that shouldn't show URLs, return null
-                if (! $eventType || ! $eventType->shouldShowUrl()) {
+                if (! $eventType instanceof TrackingEventType || ! $eventType->shouldShowUrl()) {
                     return null;
                 }
 

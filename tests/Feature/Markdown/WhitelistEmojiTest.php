@@ -43,6 +43,7 @@ describe('whitelist shortcodes in markdown', function (): void {
         ]);
 
         $medal->update(['shortcode' => 'gold']);
+
         resolve(ReactionSummaryService::class)->forgetWhitelist();
 
         expect(renderMarkdown(':gold:'))->toContain('🥇');

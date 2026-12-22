@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Enums\EmojiSurface;
+use App\Models\Comment;
 use App\Models\Emoji;
 use App\Models\Mod;
 use App\Models\Reaction;
@@ -38,7 +40,7 @@ $host = new class extends Component
 describe('Mod reactions', function () use ($host): void {
     it('adds a reaction', function () use ($host): void {
         Livewire::actingAs($this->user)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id)
             ->assertSuccessful();
 
@@ -47,7 +49,7 @@ describe('Mod reactions', function () use ($host): void {
     });
 
     it('removes the reaction on a second call', function () use ($host): void {
-        $component = Livewire::actingAs($this->user)->test($host::class);
+        $component = Livewire::actingAs($this->user)->test($host);
 
         $component->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
         $component->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
@@ -57,7 +59,7 @@ describe('Mod reactions', function () use ($host): void {
 
     it('replaces the existing reaction when a different emoji is picked', function () use ($host): void {
         $fire = Emoji::query()->where('shortcode', 'fire')->sole();
-        $component = Livewire::actingAs($this->user)->test($host::class);
+        $component = Livewire::actingAs($this->user)->test($host);
 
         $component->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
         $component->call('toggleReaction', 'mod', $this->mod->id, $fire->id);
@@ -70,7 +72,7 @@ describe('Mod reactions', function () use ($host): void {
 
     it('removes the reaction when the already-picked emoji is clicked again', function () use ($host): void {
         $fire = Emoji::query()->where('shortcode', 'fire')->sole();
-        $component = Livewire::actingAs($this->user)->test($host::class);
+        $component = Livewire::actingAs($this->user)->test($host);
 
         $component->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
         $component->call('toggleReaction', 'mod', $this->mod->id, $fire->id);
@@ -80,7 +82,7 @@ describe('Mod reactions', function () use ($host): void {
     });
 
     it('keeps one reaction per user even under rapid switching', function () use ($host): void {
-        $component = Livewire::actingAs($this->user)->test($host::class);
+        $component = Livewire::actingAs($this->user)->test($host);
 
         foreach (['heart', 'fire', 'tada', 'joy', 'thumbsup'] as $shortcode) {
             $component->call(
@@ -98,9 +100,9 @@ describe('Mod reactions', function () use ($host): void {
         $other = User::factory()->create();
         $fire = Emoji::query()->where('shortcode', 'fire')->sole();
 
-        Livewire::actingAs($this->user)->test($host::class)
+        Livewire::actingAs($this->user)->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
-        Livewire::actingAs($other)->test($host::class)
+        Livewire::actingAs($other)->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $fire->id);
 
         expect(Reaction::query()->count())->toBe(2);
@@ -108,7 +110,7 @@ describe('Mod reactions', function () use ($host): void {
 
     it('rejects an unknown reactable type', function () use ($host): void {
         Livewire::actingAs($this->user)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'user', $this->user->id, $this->heart->id)
             ->assertStatus(404);
 
@@ -119,7 +121,7 @@ describe('Mod reactions', function () use ($host): void {
         $retired = Emoji::factory()->disabled()->create();
 
         Livewire::actingAs($this->user)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $retired->id);
 
         expect(Reaction::query()->count())->toBe(0);
@@ -129,14 +131,14 @@ describe('Mod reactions', function () use ($host): void {
         $this->mod->update(['disabled' => true]);
 
         Livewire::actingAs($this->user)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
 
         expect(Reaction::query()->count())->toBe(0);
     });
 
     it('refuses a reaction from a guest', function () use ($host): void {
-        Livewire::test($host::class)
+        Livewire::test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
 
         expect(Reaction::query()->count())->toBe(0);
@@ -147,7 +149,7 @@ describe('Mod reactions', function () use ($host): void {
         $this->mod->owner()->associate($owner)->save();
 
         Livewire::actingAs($owner)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
 
         expect(Reaction::query()->count())->toBe(0);
@@ -157,7 +159,7 @@ describe('Mod reactions', function () use ($host): void {
         $unverified = User::factory()->unverified()->create();
 
         Livewire::actingAs($unverified)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
 
         expect(Reaction::query()->count())->toBe(0);
@@ -176,7 +178,7 @@ describe('Mod reactions', function () use ($host): void {
         }
 
         Livewire::actingAs($staff)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
 
         expect(Reaction::query()->count())->toBe(1);
@@ -190,7 +192,7 @@ describe('Mod reactions', function () use ($host): void {
         }
 
         Livewire::actingAs($this->user)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
 
         expect(Reaction::query()->count())->toBe(0);
@@ -233,12 +235,12 @@ describe('Emoji surface restrictions on the write path', function () use ($host)
 
         protected function reactableClass(): string
         {
-            return App\Models\Comment::class;
+            return Comment::class;
         }
 
-        protected function reactionSurface(): App\Enums\EmojiSurface
+        protected function reactionSurface(): EmojiSurface
         {
-            return App\Enums\EmojiSurface::CommentReactions;
+            return EmojiSurface::CommentReactions;
         }
     };
 
@@ -248,7 +250,7 @@ describe('Emoji surface restrictions on the write path', function () use ($host)
 
         // The picker never offers it, so reaching this at all means a hand-built payload.
         Livewire::actingAs($this->user)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id)
             ->assertSuccessful();
 
@@ -260,20 +262,20 @@ describe('Emoji surface restrictions on the write path', function () use ($host)
         resolve(ReactionSummaryService::class)->forgetWhitelist();
 
         Livewire::actingAs($this->user)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
 
         expect(Reaction::query()->count())->toBe(1);
     });
 
     it('refuses an emoji restricted on comment reactions when reacting to a comment', function () use ($commentHost): void {
-        $comment = App\Models\Comment::factory()->create(['commentable_type' => Mod::class, 'commentable_id' => $this->mod->id]);
+        $comment = Comment::factory()->create(['commentable_type' => Mod::class, 'commentable_id' => $this->mod->id]);
 
         Emoji::query()->whereKey($this->heart->id)->update(['allow_comment_reactions' => false]);
         resolve(ReactionSummaryService::class)->forgetWhitelist();
 
         Livewire::actingAs($this->user)
-            ->test($commentHost::class)
+            ->test($commentHost)
             ->call('toggleReaction', 'comment', $comment->id, $this->heart->id);
 
         expect(Reaction::query()->count())->toBe(0);
@@ -285,7 +287,7 @@ describe('Emoji surface restrictions on the write path', function () use ($host)
         resolve(ReactionSummaryService::class)->forgetWhitelist();
 
         Livewire::actingAs($this->user)
-            ->test($host::class)
+            ->test($host)
             ->call('toggleReaction', 'mod', $this->mod->id, $this->heart->id);
 
         expect(Reaction::query()->count())->toBe(1);

@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\CollaboratorPermission;
+use Database\Factories\CollaboratorGrantFactory;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutTimestamps;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Override;
@@ -15,11 +19,12 @@ use Override;
  * @property CollaboratorPermission $permission
  * @property-read Collaborator $collaborator
  */
+#[Table(name: 'collaborator_permissions')]
+#[WithoutTimestamps]
 final class CollaboratorGrant extends Model
 {
-    public $timestamps = false;
-
-    protected $table = 'collaborator_permissions';
+    /** @use HasFactory<CollaboratorGrantFactory> */
+    use HasFactory;
 
     /**
      * @return BelongsTo<Collaborator, $this>

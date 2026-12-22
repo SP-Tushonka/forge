@@ -111,9 +111,11 @@ it('shows every action against a user and their content', function (): void {
     $ownedMod = Mod::factory()->create(['owner_id' => $user->id]);
     $coOwnedMod = Mod::factory()->create();
     $coOwnedMod->addCollaborator($user);
+
     $ownedAddon = Addon::factory()->create(['owner_id' => $user->id]);
     $coOwnedAddon = Addon::factory()->create();
     $coOwnedAddon->addCollaborator($user);
+
     $comment = Comment::factory()->create(['user_id' => $user->id, 'deleted_at' => now()]);
     $list = ModList::factory()->create(['owner_id' => $user->id]);
 
@@ -194,7 +196,7 @@ it("links a row to each recipient's chat", function (): void {
     $mod->addCollaborator($coAuthor);
     $event = historyEvent(TrackingEventType::MOD_DISABLE, $mod);
 
-    $messages = app(ModeratorChatService::class)->postActionEntry($event, $mod, 'msg');
+    $messages = resolve(ModeratorChatService::class)->postActionEntry($event, $mod, 'msg');
     expect($messages)->toHaveCount(2);
 
     $component = historyFor('mod', $mod->id);

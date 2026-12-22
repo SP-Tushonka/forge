@@ -8,14 +8,28 @@ use App\Enums\ReportNoteKind;
 use App\Enums\ReportStatus;
 use App\Enums\TrackingEventType;
 use App\Jobs\PostModerationActionToDiscord;
+use App\Models\Addon;
+use App\Models\AddonVersion;
+use App\Models\Comment;
+use App\Models\Mod;
+use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\Report;
 use App\Models\ReportAction;
 use App\Models\ReportNote;
 use App\Models\TrackingEvent;
+use App\Models\User;
+use App\Support\DataTransferObjects\ReportLinkResult;
+use App\Support\ModerationReportLink;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
@@ -118,16 +132,148 @@ final readonly class ReportActionService
     }
 
     /**
-     * Link an existing tracking event to a report.
+     * Run a moderation action with every moderation tracking event it writes linked to the picked report, then
+     * optionally resolve the report. Returns null when no report is picked.
+     */
+    public function linkWhile(?int $reportId, bool $resolve, string $closingNote, callable $action): ?ReportLinkResult
+    {
+        if ($reportId === null) {
+            $action();
+
+            return null;
+        }
+
+        // Eager-load so content the action deletes survives into closeReport.
+        $report = Report::with('reportable')->find($reportId);
+
+        if (! $report instanceof Report) {
+            throw ValidationException::withMessages(['moderationReportId' => 'The selected report no longer exists.']);
+        }
+
+        Gate::authorize('update', $report);
+
+        if ($resolve && mb_trim($closingNote) === '') {
+            throw ValidationException::withMessages(['reason' => 'A reason is required to resolve the report.']);
+        }
+
+        $link = resolve(ModerationReportLink::class);
+        $link->begin($report);
+
+        try {
+            $action();
+        } finally {
+            $linked = $link->end();
+        }
+
+        $closedMeanwhile = false;
+
+        if ($resolve && $linked > 0) {
+            $closedMeanwhile = ! $this->closeReport($report, ReportStatus::RESOLVED, $closingNote) instanceof ReportNote;
+        }
+
+        return new ReportLinkResult($linked, $closedMeanwhile);
+    }
+
+    /**
+     * Pending reports for the picker: ones about the target (or content tied to it) first, newest first within each group.
+     *
+     * @return Collection<int, Report>
+     */
+    public function pendingReportsFor(?Model $target): Collection
+    {
+        $pending = self::pendingReports();
+
+        if (! $target instanceof Model) {
+            return $pending->values();
+        }
+
+        [$related, $other] = $pending->partition(fn (Report $report): bool => $this->isRelated($report, $target));
+
+        return $related->concat($other)->values();
+    }
+
+    /**
+     * Link an existing tracking event to a report. An existing link is kept: check wasRecentlyCreated.
      */
     public function linkExistingAction(
         Report $report,
         TrackingEvent $trackingEvent
     ): ReportAction {
-        return ReportAction::query()->create([
-            'report_id' => $report->id,
-            'tracking_event_id' => $trackingEvent->id,
-            'moderator_id' => Auth::id(),
-        ]);
+        return ReportAction::query()->firstOrCreate(
+            ['report_id' => $report->id, 'tracking_event_id' => $trackingEvent->id],
+            ['moderator_id' => Auth::id()],
+        );
+    }
+
+    /**
+     * Move a tracking event's link from one report to another, noting it on both timelines.
+     *
+     * @throws ModelNotFoundException When the event is no longer linked to $from.
+     */
+    public function moveAction(TrackingEvent $trackingEvent, Report $from, Report $to): void
+    {
+        DB::transaction(function () use ($trackingEvent, $from, $to): void {
+            ReportAction::query()
+                ->where('report_id', $from->id)
+                ->where('tracking_event_id', $trackingEvent->id)
+                ->firstOrFail()
+                ->delete();
+
+            $this->linkExistingAction($to, $trackingEvent);
+
+            $subject = sprintf('action "%s" (#%d)', $trackingEvent->event_display_name, $trackingEvent->id);
+
+            $from->notes()->create([
+                'user_id' => Auth::id(),
+                'kind' => ReportNoteKind::UPDATE,
+                'body' => sprintf('Moved %s to Report #%d.', $subject, $to->id),
+            ]);
+            $to->notes()->create([
+                'user_id' => Auth::id(),
+                'kind' => ReportNoteKind::UPDATE,
+                'body' => sprintf('Moved %s here from Report #%d.', $subject, $from->id),
+            ]);
+        });
+    }
+
+    /**
+     * Static so once() keys on its own singleton: this service is transient, so a per-instance memo never hits.
+     *
+     * @return Collection<int, Report>
+     */
+    private static function pendingReports(): Collection
+    {
+        return once(fn (): Collection => Report::query()
+            ->where('status', ReportStatus::PENDING)
+            ->with([
+                'reporter',
+                'reportable' => fn (MorphTo $morph) => $morph->morphWith([Comment::class => ['user']]),
+            ])
+            ->latest()
+            ->latest('id')
+            ->get());
+    }
+
+    private function isRelated(Report $report, Model $target): bool
+    {
+        $reportable = $report->reportable;
+
+        if (! $reportable instanceof Model) {
+            return false;
+        }
+
+        if ($reportable->is($target)) {
+            return true;
+        }
+
+        return match (true) {
+            $target instanceof ModVersion => $reportable instanceof Mod && $reportable->is($target->mod),
+            $target instanceof ModVersionBuild => $reportable instanceof Mod && $reportable->is($target->modVersion->mod),
+            $target instanceof AddonVersion => $reportable instanceof Addon && $reportable->is($target->addon),
+            $target instanceof Addon => $reportable instanceof Mod && $reportable->is($target->mod),
+            $target instanceof User => (($reportable instanceof Mod || $reportable instanceof Addon) && $reportable->owner_id === $target->id)
+                || ($reportable instanceof Comment && $reportable->user_id === $target->id),
+            default => false,
+        };
     }
 }

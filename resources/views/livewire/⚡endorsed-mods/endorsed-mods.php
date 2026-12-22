@@ -6,8 +6,8 @@ use App\Models\Mod;
 use App\Support\Api\V0\PublicViewpoint;
 use App\Support\HomepageSectionCache;
 use App\Support\IgnoredContent;
-use App\Traits\Livewire\ProvidesReactionSummary;
 use App\Traits\Livewire\ModeratesMod;
+use App\Traits\Livewire\ProvidesReactionSummary;
 use App\Traits\Livewire\RendersModSections;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,8 +17,8 @@ use Livewire\Component;
 
 new class extends Component
 {
-    use ProvidesReactionSummary;
     use ModeratesMod;
+    use ProvidesReactionSummary;
     use RendersModSections;
 
     /**

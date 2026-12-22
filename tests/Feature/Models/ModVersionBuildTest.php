@@ -57,7 +57,7 @@ it('labels a legacy build Legacy', function (): void {
 
     expect($build->isLegacy())->toBeTrue()
         ->and($build->label())->toBe('Legacy')
-        ->and($build->rangeLabel())->toBe('');
+        ->and($build->rangeLabel())->toBeEmpty();
 });
 
 it('hides unreleased-only and disabled builds from players but not from staff', function (): void {
@@ -74,7 +74,7 @@ it('hides unreleased-only and disabled builds from players but not from staff', 
 
     $ids = [$releasedBuild->id, $unreleasedBuild->id, $legacyBuild->id, $disabledBuild->id];
     $visibleIds = fn (): array => ModVersionBuild::query()->visible()->whereIn('id', $ids)->orderBy('id')->pluck('id')->all();
-    $phpVisible = fn (): array => ModVersionBuild::query()->with('latestSptVersion')->whereIn('id', $ids)->orderBy('id')->get()
+    $phpVisible = fn (): array => ModVersionBuild::with('latestSptVersion')->whereKey($ids)->orderBy('id')->get()
         ->filter(fn (ModVersionBuild $build): bool => $build->isVisible())->pluck('id')->values()->all();
 
     expect($visibleIds())->toBe([$releasedBuild->id, $legacyBuild->id])
@@ -175,6 +175,15 @@ describe('verification status refresh', function (): void {
         expect($build->refresh())
             ->verification_status->toBe(VerificationStatus::Passed)
             ->last_verified_at->not->toBeNull();
+    });
+
+    it('refreshes the verification status when the file tree is larger than the database sort buffer', function (): void {
+        $build = ModVersionBuild::factory()->create();
+        VerificationResult::factory()->forBuild($build)->passed()->oversizedFileTree()->create();
+
+        $build->refreshVerificationStatus();
+
+        expect($build->refresh()->verification_status)->toBe(VerificationStatus::Passed);
     });
 
     it('clears the verification status when no completed results remain', function (): void {

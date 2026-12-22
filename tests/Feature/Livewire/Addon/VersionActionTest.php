@@ -57,6 +57,7 @@ describe('version deletion from addon detail page', function (): void {
         $author = User::factory()->create();
         $addon = Addon::factory()->create();
         $addon->addCollaborator($author);
+
         $version = AddonVersion::factory()->create(['addon_id' => $addon->id]);
 
         Livewire::actingAs($author)
@@ -206,6 +207,7 @@ describe('disable moderation', function (): void {
         $moderator = User::factory()->moderator()->create();
         $addon = Addon::factory()->create();
         $addon->addCollaborator($moderator, CollaboratorPermission::applicableTo($addon));
+
         $version = AddonVersion::factory()->recycle($addon)->create(['disabled' => false]);
 
         $component = Livewire::actingAs($moderator)

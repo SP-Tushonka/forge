@@ -9,6 +9,7 @@ use App\Models\CommentBan;
 use App\Models\Mod;
 use App\Models\Scopes\PublishedScope;
 use App\Models\User;
+use App\Traits\Livewire\LinksModerationReport;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -19,6 +20,8 @@ use Livewire\Component;
 
 new class extends Component
 {
+    use LinksModerationReport;
+
     /** 'mod' or 'addon'. */
     #[Locked]
     public string $subjectType;
@@ -80,6 +83,7 @@ new class extends Component
 
         $this->targetUserId = $target->id;
         $this->reset('reason', 'duration');
+        $this->resetModerationReport();
         unset($this->target);
 
         $this->showBanModal = true;
@@ -102,15 +106,16 @@ new class extends Component
         $actor = Auth::user();
         $reason = mb_trim($this->reason);
 
-        resolve(BanFromCommenting::class)->execute(
+        $this->withModerationReport($reason, fn () => resolve(BanFromCommenting::class)->execute(
             $this->subject,
             $target,
             $actor,
             $reason === '' ? null : $reason,
             $this->duration === 'permanent' ? null : now()->addDays((int) $this->duration),
-        );
+        ), 'reason');
 
         $this->showBanModal = false;
+        $this->resetModerationReport();
         Flux::toast(
             text: __(':name can no longer comment on :subject.', ['name' => $target->name, 'subject' => $this->subject->name]),
             variant: 'success',

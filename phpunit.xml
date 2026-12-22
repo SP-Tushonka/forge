@@ -34,11 +34,11 @@
         <env name="DISCORD_MODERATION_WEBHOOK" value=""/>
         <env name="DISCORD_PANEL_ENABLED" value="false"/>
         <env name="MAIL_MAILER" value="array"/>
-        <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SCOUT_DRIVER" value="collection"/>
+        <env name="SCOUT_QUEUE" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="VIEW_COMPILED_PATH" value="storage/framework/views/testing"/>
         <env name="HONEYPOT_ENABLED" value="false"/>

@@ -46,7 +46,7 @@ final class InviteCollaborator
 
         $invitation = DB::transaction(function () use ($subject, $invitee, $actor, $permissions): CollaboratorInvitation {
             // Concurrent invites and accepts on one subject queue behind this row lock, so the seat count can't be raced.
-            $locked = $subject->newQuery()->withoutGlobalScopes()->lockForUpdate()->findOrFail($subject->getKey());
+            $locked = $subject->newQuery()->withoutGlobalScopes()->lockForUpdate()->findOrFail($subject->id);
 
             $this->guard($locked, $invitee);
 

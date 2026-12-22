@@ -79,7 +79,7 @@ describe('addon card counts', function (): void {
             ->assertDontSee('reaction-summary-'.$addon->id, false);
     })->with(['mod addons tab' => 'mod.show.addons-tab', 'profile addons tab' => 'user.show.addons-tab']);
 
-    it('does not summarise an emoji restricted from mod reactions', function (string $tab): void {
+    it('does not summarize an emoji restricted from mod reactions', function (string $tab): void {
         $addon = cardAddons($this->mod, $this->owner)->sole();
         reactToAddon($addon, $this->heart, 2);
 

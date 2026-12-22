@@ -28,8 +28,8 @@ final class VisitorFactory extends Factory
     public function definition(): array
     {
         return [
-            'peak_count' => $this->faker->numberBetween(10, 500),
-            'peak_date' => Date::now()->subDays($this->faker->numberBetween(0, 30)),
+            'peak_count' => fake()->numberBetween(10, 500),
+            'peak_date' => Date::now()->subDays(fake()->numberBetween(0, 30)),
         ];
     }
 }

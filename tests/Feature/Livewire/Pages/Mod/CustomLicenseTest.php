@@ -124,7 +124,7 @@ describe('creating a mod', function (): void {
         expect(Mod::query()->where('name', 'Normal License Mod')->exists())->toBeTrue();
     });
 
-    it('creates the mod when every link carries a non-empty licence file', function (): void {
+    it('creates the mod when every link carries a non-empty license file', function (): void {
         Http::fake([
             'raw.githubusercontent.com/*' => Http::response("MIT License\n\nCopyright...", 200),
             'gitlab.com/*' => Http::response('All rights reserved.', 200),
@@ -148,7 +148,7 @@ describe('creating a mod', function (): void {
     it('falls back to the master branch when main is missing', function (): void {
         Http::fake([
             'raw.githubusercontent.com/owner/repo/main/*' => Http::response('', 404),
-            'raw.githubusercontent.com/owner/repo/master/*' => Http::response('Licence text.', 200),
+            'raw.githubusercontent.com/owner/repo/master/*' => Http::response('License text.', 200),
         ]);
 
         customLicenseForm($this->customLicense->id, $this->category->id, ['https://github.com/owner/repo'])
@@ -162,7 +162,7 @@ describe('creating a mod', function (): void {
 
     it('rejects the mod when one link is missing the file', function (): void {
         Http::fake([
-            'raw.githubusercontent.com/*' => Http::response('Licence text.', 200),
+            'raw.githubusercontent.com/*' => Http::response('License text.', 200),
             'gitlab.com/*' => Http::response('Not found', 404),
         ]);
 
@@ -232,7 +232,7 @@ describe('creating a mod', function (): void {
 describe('editing a mod', function (): void {
     it('does not re-verify an unrelated edit to an already published mod', function (): void {
         // The owner's verification budget is small and the failure message explains nothing, so spending it on edits
-        // that changed neither the licence nor the repositories would eventually lock them out of their own mod.
+        // that changed neither the license nor the repositories would eventually lock them out of their own mod.
         Http::fake(['raw.githubusercontent.com/*' => Http::response('MIT License', 200)]);
 
         $mod = customLicenseMod($this->customLicense->id, $this->category->id);
@@ -241,7 +241,7 @@ describe('editing a mod', function (): void {
         Http::fake();
 
         customLicenseEditForm($mod)
-            ->set('teaser', 'A brand new teaser that changes nothing about the licence')
+            ->set('teaser', 'A brand new teaser that changes nothing about the license')
             ->set('publishedAtDate', now()->subDay()->toDateString())
             ->set('publishedAtTime', '12:00')
             ->call('save')
@@ -249,7 +249,7 @@ describe('editing a mod', function (): void {
 
         Http::assertNothingSent();
 
-        expect($mod->refresh()->teaser)->toBe('A brand new teaser that changes nothing about the licence');
+        expect($mod->refresh()->teaser)->toBe('A brand new teaser that changes nothing about the license');
     });
 
     it('re-verifies when the source code links change on a published mod', function (): void {
@@ -268,7 +268,7 @@ describe('editing a mod', function (): void {
         expect($errors->get('license'))->toBe(['There was an error verifying your LICENSE.md file']);
     });
 
-    it('refuses to publish and persists nothing when the licence file is gone', function (): void {
+    it('refuses to publish and persists nothing when the license file is gone', function (): void {
         Http::fake(['raw.githubusercontent.com/*' => Http::response('', 404)]);
 
         $mod = customLicenseMod($this->customLicense->id, $this->category->id);
@@ -287,7 +287,7 @@ describe('editing a mod', function (): void {
             ->and($mod->name)->toBe('Editable Mod');
     });
 
-    it('publishes when every link still carries the licence file', function (): void {
+    it('publishes when every link still carries the license file', function (): void {
         Http::fake(['raw.githubusercontent.com/*' => Http::response('MIT License', 200)]);
 
         $mod = customLicenseMod($this->customLicense->id, $this->category->id);
@@ -339,7 +339,7 @@ describe('editing a mod', function (): void {
 
 describe('rate limiting', function (): void {
     it('rejects the mod once the per-user limit is spent', function (): void {
-        Http::fake(['raw.githubusercontent.com/*' => Http::response('Licence text.', 200)]);
+        Http::fake(['raw.githubusercontent.com/*' => Http::response('License text.', 200)]);
 
         $key = 'custom-license:'.$this->user->id;
         RateLimiter::increment($key, 3600, config()->integer('custom-license.max_attempts'));
@@ -353,7 +353,7 @@ describe('rate limiting', function (): void {
     });
 
     it('charges an attempt for a custom license, successful or not', function (): void {
-        Http::fake(['raw.githubusercontent.com/*' => Http::response('Licence text.', 200)]);
+        Http::fake(['raw.githubusercontent.com/*' => Http::response('License text.', 200)]);
 
         customLicenseForm($this->customLicense->id, $this->category->id, ['https://github.com/owner/repo'])
             ->call('save')

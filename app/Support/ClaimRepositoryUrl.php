@@ -39,10 +39,10 @@ final class ClaimRepositoryUrl
         /** @var list<string> $branches */
         $branches = config('claim.branches', ['main', 'master']);
 
-        return array_values(array_map(
+        return array_map(
             static fn (string $branch): string => self::rawUrl($method, $owner, $repo, $branch, $file),
             $branches,
-        ));
+        );
     }
 
     /**
@@ -55,7 +55,7 @@ final class ClaimRepositoryUrl
 
     /**
      * Grab the github or gitlab license *grabby hands*
-     * 
+     *
      * @param  string|null  $fileName  Defaults to the claim file.
      */
     public static function defaultBranchFileUrl(string $url, ?string $fileName = null): ?string
@@ -97,7 +97,7 @@ final class ClaimRepositoryUrl
     {
         $parts = parse_url(mb_trim($url));
 
-        if ($parts === false || $parts === null) {
+        if ($parts === false) {
             return null;
         }
 
@@ -113,7 +113,7 @@ final class ClaimRepositoryUrl
         $host = mb_strtolower(mb_rtrim($parts['host'] ?? '', '.'));
         $method = self::methodForHost($host);
 
-        if ($method === null) {
+        if (! $method instanceof ClaimVerificationMethod) {
             return null;
         }
 
@@ -157,9 +157,7 @@ final class ClaimRepositoryUrl
      */
     private static function isSafeSegment(string $segment): bool
     {
-        return $segment !== ''
-            && $segment !== '.'
-            && $segment !== '..'
+        return ! in_array($segment, ['', '.', '..'], true)
             && preg_match('/^[A-Za-z0-9._-]+$/', $segment) === 1;
     }
 

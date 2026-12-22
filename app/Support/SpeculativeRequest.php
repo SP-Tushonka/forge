@@ -7,7 +7,7 @@ namespace App\Support;
 use Illuminate\Http\Request;
 
 /**
- * Recognises requests a browser issued speculatively — Cloudflare's Speed Brain, a `<link rel="prefetch">`, or any
+ * Recognizes requests a browser issued speculatively — Cloudflare's Speed Brain, a `<link rel="prefetch">`, or any
  * other speculation rules prefetch — rather than because a visitor acted.
  */
 final class SpeculativeRequest
@@ -33,8 +33,11 @@ final class SpeculativeRequest
     {
         foreach (self::SPECULATION_HEADERS as $header => $tokens) {
             $value = $request->header($header);
+            if (! is_string($value)) {
+                continue;
+            }
 
-            if (! is_string($value) || $value === '') {
+            if ($value === '') {
                 continue;
             }
 

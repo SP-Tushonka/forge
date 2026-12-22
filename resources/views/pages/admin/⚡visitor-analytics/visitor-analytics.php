@@ -155,8 +155,7 @@ new #[Layout('layouts::base')] #[Title('Event Analytics - The Forge')] class ext
 
         $validEventNames = collect(TrackingEventType::cases())->map(fn (TrackingEventType $case): string => $case->value)->all();
 
-        $query = TrackingEvent::query()
-            ->with(['user', 'visitable'])
+        $query = TrackingEvent::with(['user', 'visitable'])
             ->whereIn('event_name', $validEventNames)
             ->selectRaw(sprintf('/*+ MAX_EXECUTION_TIME(%d) */ tracking_events.id', self::LIST_QUERY_TIMEOUT_MS))
             ->addSelect([

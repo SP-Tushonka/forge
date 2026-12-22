@@ -52,7 +52,7 @@ describe('Creation', function (): void {
             ->assertSee('Too many comment attempts')
             ->assertNoJavaScriptErrors();
 
-        expect(Comment::query()->get()->pluck('body')->all())->toBe([$commentText]);
+        expect(Comment::all()->pluck('body')->all())->toBe([$commentText]);
     });
 
     it('allows administrators to bypass rate limiting', function (): void {

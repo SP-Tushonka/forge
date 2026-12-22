@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Models\ModVersion;
+use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -17,8 +19,8 @@ return new class extends Migration
             ->join('mod_versions', 'mod_versions.id', '=', 'tracking_events.visitable_id')
             ->join('users', 'users.id', '=', 'tracking_events.visitor_id')
             ->where('tracking_events.event_name', 'mod_download')
-            ->where('tracking_events.visitable_type', 'App\\Models\\ModVersion')
-            ->where('tracking_events.visitor_type', 'App\\Models\\User')
+            ->where('tracking_events.visitable_type', ModVersion::class)
+            ->where('tracking_events.visitor_type', User::class)
             ->whereNotNull('tracking_events.created_at')
             ->select([
                 'tracking_events.visitor_id as user_id',

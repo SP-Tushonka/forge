@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Enums\TrackingEventType;
+use App\Models\Message;
 use App\Models\User;
 use App\Support\NotificationsToken;
 use Carbon\CarbonImmutable;
@@ -50,6 +51,12 @@ final class PrunePersonalData extends Command
                 ->whereNotExists($this->userRow('notifications.notifiable_id'))),
             'alt_investigation_runs (deleted accounts)' => $this->deleteInChunks(fn (): Builder => DB::table('alt_investigation_runs')
                 ->whereNotExists($this->userRow('alt_investigation_runs.user_id'))),
+            // Messages go through the foreign key cascade, which leaves their reactions behind: the morph has no key.
+            'reactions (deleted messages)' => $this->deleteInChunks(fn (): Builder => DB::table('reactions')
+                ->where('reactable_type', Message::class)
+                ->whereNotExists(fn (Builder $query): Builder => $query->select(DB::raw(1))
+                    ->from('messages')
+                    ->whereColumn('messages.id', 'reactions.reactable_id'))),
             'bans (lifted or expired)' => $this->clearEndedBanIdentifiers(),
         ];
 
@@ -193,7 +200,7 @@ final class PrunePersonalData extends Command
             $deleted = $rows->isEmpty() ? 0 : $query()->whereIn($key, $rows->pluck($key))->delete();
             $total += $deleted;
 
-            if ($deleted > 0 && $afterDelete !== null) {
+            if ($deleted > 0 && $afterDelete instanceof Closure) {
                 $afterDelete($rows);
             }
         } while ($deleted > 0);

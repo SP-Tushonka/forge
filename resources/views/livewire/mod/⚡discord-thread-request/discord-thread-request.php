@@ -8,6 +8,7 @@ use App\Enums\ModDiscordThreadStatus;
 use App\Models\DiscordThread;
 use App\Models\Mod;
 use App\Models\ModDiscordThread;
+use App\Models\User;
 use App\Services\DiscordPanelService;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -44,11 +45,11 @@ new class extends Component
     {
         $panel = resolve(DiscordPanelService::class);
 
-        if ($panel->discordIds(Auth::user())->isEmpty()) {
+        if ($panel->discordIds($this->viewer())->isEmpty()) {
             return 'not-linked';
         }
 
-        return $panel->isViewer(Auth::user()) ? 'viewer' : 'not-viewer';
+        return $panel->isViewer($this->viewer()) ? 'viewer' : 'not-viewer';
     }
 
     /**
@@ -57,8 +58,7 @@ new class extends Component
     #[Computed]
     public function requests(): Collection
     {
-        return ModDiscordThread::query()
-            ->with('thread')
+        return ModDiscordThread::with('thread')
             ->where('mod_id', $this->modId)
             ->latest('id')
             ->get();
@@ -114,7 +114,7 @@ new class extends Component
     #[Computed]
     public function ownDiscordIds(): array
     {
-        return resolve(DiscordPanelService::class)->discordIds(Auth::user())->all();
+        return array_values(resolve(DiscordPanelService::class)->discordIds($this->viewer())->all());
     }
 
     public function openModal(): void
@@ -129,7 +129,7 @@ new class extends Component
     public function submit(RequestModDiscordThread $request, DiscordPanelService $panel): void
     {
         $mod = $this->authorizeRequest();
-        $user = Auth::user();
+        $user = $this->viewer();
         $this->resetErrorBag();
 
         if (! $panel->isViewer($user)) {
@@ -187,5 +187,14 @@ new class extends Component
     private function forgetCached(): void
     {
         unset($this->requests, $this->pending, $this->approved, $this->ended, $this->threads);
+    }
+
+    private function viewer(): User
+    {
+        $user = Auth::user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 };

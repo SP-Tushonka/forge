@@ -15,8 +15,10 @@ return new class extends Migration
             ->orWhere('hidden_by_deletion', true)
             ->selectRaw('distinct coalesce(root_id, id) as thread_id')
             ->pluck('thread_id')
-            ->each(fn (mixed $threadId) => Comment::refreshThreadVisibility((int) $threadId));
+            ->each(function (mixed $threadId): void {
+                if (is_numeric($threadId)) {
+                    Comment::refreshThreadVisibility((int) $threadId);
+                }
+            });
     }
-
-    public function down(): void {}
 };

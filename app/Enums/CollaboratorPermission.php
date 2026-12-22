@@ -96,7 +96,7 @@ enum CollaboratorPermission: string
         }
 
         return match ($this) {
-            self::EditDetails, self::ManageVersions, self::PinComments, self::ModerateComments, self::BanFromComments, self::ManageCollaborators => true,
+            self::EditDetails, self::ManageVersions, self::ViewStats, self::PinComments, self::ModerateComments, self::BanFromComments, self::ManageCollaborators => true,
             default => false,
         };
     }

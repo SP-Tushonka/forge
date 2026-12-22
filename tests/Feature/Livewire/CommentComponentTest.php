@@ -3058,9 +3058,8 @@ describe('Deletion', function (): void {
                 ->assertSet('showStaffModeratedModal', true);
 
             $comment->refresh();
-            expect($comment->isDeleted())->toBeFalse();
-
-            expect($moderator->isModOrAdmin())->toBeTrue();
+            expect($comment->isDeleted())->toBeFalse()
+                ->and($moderator->isModOrAdmin())->toBeTrue();
         });
 
         it('does not show the modal to staff, who may still act', function (): void {
@@ -4681,6 +4680,7 @@ describe('Disabled', function (): void {
             $author = User::factory()->create();
             $this->mod->addCollaborator($author);
             $this->mod->update(['comments_disabled' => true]);
+
             $this->comment->refresh();
 
             expect($author->can('view', $this->comment))->toBeTrue();
@@ -5200,7 +5200,7 @@ describe('update request warning', function (): void {
 
             return [$addon, $coAuthor];
         },
-        'moderator on someone else\'s mod' => fn (): array => [Mod::factory()->create(), createModerator()],
+        "moderator on someone else's mod" => fn (): array => [Mod::factory()->create(), createModerator()],
     ]);
 
     it('is still shown to other commenters', function (): void {
@@ -5311,7 +5311,7 @@ describe('comment bans', function (): void {
             ->assertDontSeeHtml('data-test="ban-from-commenting-'.$comment->id.'"');
     });
 
-    it('shows the banned notice in place of the comment box, ending in the viewer\'s timezone', function (): void {
+    it("shows the banned notice in place of the comment box, ending in the viewer's timezone", function (): void {
         $mod = createPublishedMod();
         $banned = User::factory()->create(['timezone' => 'Pacific/Auckland']);
         CommentBan::factory()->for($mod, 'bannable')->create([

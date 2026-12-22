@@ -192,6 +192,7 @@ describe('modOwnerSoftDelete Policy Method', function (): void {
         $modAuthor = User::factory()->create();
         $mod = Mod::factory()->create();
         $mod->addCollaborator($modAuthor, [CollaboratorPermission::ModerateComments]);
+
         $comment = Comment::factory()->for($mod, 'commentable')->create([
             'user_id' => $this->moderator->id,
         ]);
@@ -209,6 +210,7 @@ describe('modOwnerSoftDelete Policy Method', function (): void {
     it('returns true for moderators who are also members with ModerateComments', function (): void {
         $mod = Mod::factory()->create();
         $mod->addCollaborator($this->moderator, [CollaboratorPermission::ModerateComments]);
+
         $comment = Comment::factory()->for($mod, 'commentable')->create();
 
         expect($this->policy->modOwnerSoftDelete($this->moderator, $comment))->toBeTrue();
@@ -353,6 +355,7 @@ describe('modOwnerRestore Policy Method', function (): void {
     it('returns true for moderators who are members with ModerateComments regardless of who deleted the comment', function (): void {
         $mod = Mod::factory()->create();
         $mod->addCollaborator($this->moderator, [CollaboratorPermission::ModerateComments]);
+
         $comment = Comment::factory()->for($mod, 'commentable')->create([
             'deleted_at' => now(),
             'deleted_by' => $this->user->id,
@@ -364,6 +367,7 @@ describe('modOwnerRestore Policy Method', function (): void {
     it('returns true for moderators who are members with ModerateComments when the deletion predates deleted_by', function (): void {
         $mod = Mod::factory()->create();
         $mod->addCollaborator($this->moderator, [CollaboratorPermission::ModerateComments]);
+
         $comment = Comment::factory()->for($mod, 'commentable')->create([
             'deleted_at' => now(),
             'deleted_by' => null,
@@ -542,6 +546,7 @@ describe('staff ruling lock', function (): void {
         $modAuthor = User::factory()->create();
         $mod = Mod::factory()->create();
         $mod->addCollaborator($modAuthor, [CollaboratorPermission::ModerateComments, CollaboratorPermission::PinComments]);
+
         $comment = Comment::factory()->for($mod, 'commentable')->create([
             'staff_moderated_at' => now(),
         ]);
@@ -612,6 +617,7 @@ describe('unpin Policy Method', function (): void {
         $modAuthor = User::factory()->create();
         $mod = Mod::factory()->create();
         $mod->addCollaborator($modAuthor, [CollaboratorPermission::PinComments]);
+
         $comment = Comment::factory()->for($mod, 'commentable')->create([
             'pinned_at' => now(),
             'pinned_by' => $this->moderator->id,
@@ -702,6 +708,7 @@ describe('viewStaffActions Policy Method', function (): void {
         $modAuthor = User::factory()->create();
         $mod = Mod::factory()->create();
         $mod->addCollaborator($modAuthor, CollaboratorPermission::applicableTo($mod));
+
         $comment = Comment::factory()->for($mod, 'commentable')->create();
 
         expect($this->policy->viewStaffActions($modAuthor, $comment))->toBeFalse();
@@ -813,6 +820,7 @@ describe('viewActions Policy Method', function (): void {
     it('returns true for moderators who are members', function (): void {
         $mod = Mod::factory()->create();
         $mod->addCollaborator($this->moderator, [CollaboratorPermission::ViewStats]);
+
         $comment = Comment::factory()->for($mod, 'commentable')->create();
 
         expect($this->policy->viewActions($this->moderator, $comment))->toBeTrue();
@@ -1173,6 +1181,7 @@ describe('pin authorization', function (): void {
         $author = User::factory()->create();
         $addon = Addon::factory()->create(['owner_id' => $owner->id]);
         $addon->addCollaborator($author, [CollaboratorPermission::PinComments]);
+
         $comment = Comment::factory()->for($addon, 'commentable')->create();
 
         expect($owner->can('pin', $comment))->toBeTrue()
@@ -1207,6 +1216,7 @@ describe('pin authorization', function (): void {
         $author = User::factory()->create();
         $addon = Addon::factory()->create(['owner_id' => $owner->id]);
         $addon->addCollaborator($author, [CollaboratorPermission::PinComments]);
+
         $comment = Comment::factory()->for($addon, 'commentable')->create();
 
         expect($owner->can('showOwnerPinAction', $comment))->toBeTrue()
@@ -1497,10 +1507,10 @@ describe('comment bans', function (): void {
 
         CommentBan::factory()->for($subject, 'bannable')->create(['user_id' => $this->user->id]);
 
-        expect(array_filter(rolesAllowed($roles, 'banFromCommenting', $comment->fresh())))->toBe([]);
+        expect(array_filter(rolesAllowed($roles, 'banFromCommenting', $comment->fresh())))->toBeEmpty();
     })->with('commentable team subjects');
 
-    it('never offers Ban from commenting on a team member\'s comment, or outside mods and addons', function (): void {
+    it("never offers Ban from commenting on a team member's comment, or outside mods and addons", function (): void {
         $mod = Mod::factory()->create();
         $member = User::factory()->create();
         $mod->addCollaborator($member, []);

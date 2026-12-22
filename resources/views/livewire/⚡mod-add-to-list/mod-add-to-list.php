@@ -99,7 +99,7 @@ new class extends Component
             return $mod instanceof Mod && $mod->lists_disabled;
         }
 
-        $addon = Addon::query()->with('mod:id,lists_disabled')->find($this->sourceId);
+        $addon = Addon::with('mod:id,lists_disabled')->find($this->sourceId);
 
         return $addon instanceof Addon
             && $addon->mod instanceof Mod

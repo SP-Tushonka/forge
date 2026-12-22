@@ -109,6 +109,7 @@ final class CollaboratorMembershipChangedNotification extends Notification imple
         if ($granted !== []) {
             $parts[] = __('Granted: :list', ['list' => implode(', ', $granted)]);
         }
+
         if ($revoked !== []) {
             $parts[] = __('Revoked: :list', ['list' => implode(', ', $revoked)]);
         }

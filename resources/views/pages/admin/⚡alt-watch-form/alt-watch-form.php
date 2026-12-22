@@ -76,7 +76,7 @@ new #[Layout('layouts::base')] #[Title('Alt Watch - The Forge')] class extends C
     #[Computed]
     public function watch(): ?AltWatch
     {
-        return $this->watchId === null ? null : AltWatch::query()->with('indicators')->find($this->watchId);
+        return $this->watchId === null ? null : AltWatch::with('indicators')->find($this->watchId);
     }
 
     #[Computed]
@@ -151,7 +151,7 @@ new #[Layout('layouts::base')] #[Title('Alt Watch - The Forge')] class extends C
     {
         $ids = array_slice(array_keys($this->preview->matches ?? []), 0, 50);
 
-        return User::query()->whereIn('id', $ids)->orderBy('name')->get();
+        return User::query()->whereKey($ids)->orderBy('name')->get();
     }
 
     /**
@@ -214,9 +214,7 @@ new #[Layout('layouts::base')] #[Title('Alt Watch - The Forge')] class extends C
         $actor = auth()->user();
         abort_unless($actor instanceof User && $actor->isAdmin(), 403);
 
-        if ($this->watchId !== null && ! $this->watch instanceof AltWatch) {
-            abort(404);
-        }
+        abort_if($this->watchId !== null && ! $this->watch instanceof AltWatch, 404);
 
         abort_if($this->watch?->ended_at !== null, 404);
 

@@ -22,7 +22,7 @@ function browserModeratorChat(User $user, User $actor): Conversation
         'reason' => 'Internal note',
     ]);
 
-    return app(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.')->sole()->conversation;
+    return resolve(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.')->sole()->conversation;
 }
 
 it('Mark as viewed clears the Waiting badge and the shield count', function (): void {

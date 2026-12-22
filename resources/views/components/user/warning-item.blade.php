@@ -1,7 +1,7 @@
 @props(['warning', 'detailed' => false, 'expired' => false])
 
 @php
-    $activeWarnings = $detailed ? ($warning->ban?->metas['active_warnings'] ?? null) : null;
+    $activeWarnings = $detailed ? $warning->ban?->metas['active_warnings'] ?? null : null;
     $banDuration = $activeWarnings ? \App\Models\UserWarning::banDurationFor((int) $activeWarnings) : null;
 @endphp
 
@@ -17,7 +17,8 @@
             <flux:badge
                 size="sm"
                 color="red"
-            >{{ __('Triggered :length ban', ['length' => \App\Models\UserWarning::banLength($banDuration)]) }}</flux:badge>
+            >{{ __('Triggered :length ban', ['length' => \App\Models\UserWarning::banLength($banDuration)]) }}
+            </flux:badge>
         @endif
     </div>
     <div class="break-words">{{ $warning->user_message }}</div>

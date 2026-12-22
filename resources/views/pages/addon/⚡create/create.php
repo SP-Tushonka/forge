@@ -328,7 +328,7 @@ new #[Layout('layouts::base')] class extends Component
     {
         $refusals = [];
 
-        foreach (User::query()->whereIn('id', $this->authorIds)->get() as $invitee) {
+        foreach (User::query()->whereKey($this->authorIds)->get() as $invitee) {
             try {
                 resolve(InviteCollaborator::class)->execute($addon, $invitee, $owner, CollaboratorPermission::maintainerPreset($addon));
             } catch (CollaboratorActionException $exception) {

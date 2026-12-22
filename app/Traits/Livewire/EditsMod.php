@@ -150,6 +150,7 @@ trait EditsMod
         foreach (VersionChange::cases() as $change) {
             $this->commentVersionColors[$change->value] = $mod->getCommentVersionTagColor($change)->value;
         }
+
         $this->disableProfileBindingNotice = (bool) $mod->profile_binding_notice_disabled;
         $this->cheatNotice = (bool) $mod->cheat_notice;
         $this->addonsDisabled = (bool) $mod->addons_disabled;
@@ -251,11 +252,11 @@ trait EditsMod
     }
 
     /**
-     * Whether the licence has to be proven again on this save.
+     * Whether the license has to be proven again on this save.
      */
     protected function requiresLicenseReverification(Mod $mod, ?CarbonImmutable $publishedAt): bool
     {
-        if ($publishedAt === null || ! $this->customLicenseSelected) {
+        if (! $publishedAt instanceof CarbonImmutable || ! $this->customLicenseSelected) {
             return false;
         }
 

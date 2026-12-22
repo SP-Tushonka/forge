@@ -32,7 +32,7 @@ function staffPageChat(User $user, User $actor): Conversation
         'reason' => 'Internal note',
     ]);
 
-    return app(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.')->sole()->conversation;
+    return resolve(ModeratorChatService::class)->postActionEntry($event, $mod, 'Please fix the readme.')->sole()->conversation;
 }
 
 it('regular users are forbidden', function (): void {
@@ -61,10 +61,7 @@ it('staff see open chats, and waiting chats are marked', function (): void {
         ->assertSee('Open')
         ->assertSee('Closed')
         ->assertSee('Waiting Wanda')
-        ->assertSee('Answered Arnold')
-        ->assertDontSee('Closed Clara')
-        ->assertSee('data-test="waiting-'.$waiting->hash_id.'"', false)
-        ->assertDontSee('data-test="waiting-'.$answered->hash_id.'"', false);
+        ->assertSee('Answered Arnold')->assertDontSee('Closed Clara')->assertSeeHtml('data-test="waiting-'.$waiting->hash_id.'"')->assertDontSeeHtml('data-test="waiting-'.$answered->hash_id.'"');
 });
 
 it('the closed filter lists only closed chats', function (): void {
@@ -96,7 +93,7 @@ it('staff messages are labelled with their author', function (): void {
     $viewer = User::factory()->moderator()->create();
     $author = User::factory()->moderator()->create(['name' => 'Alex Author']);
     $chat = staffPageChat(User::factory()->create(), $author);
-    app(ModeratorChatService::class)->postStaffReply($chat, $author, 'We are looking into it.');
+    resolve(ModeratorChatService::class)->postStaffReply($chat, $author, 'We are looking into it.');
 
     Livewire::actingAs($viewer)
         ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
@@ -135,6 +132,7 @@ it('sending is refused in a closed chat', function (): void {
     $staff = User::factory()->moderator()->create();
     $chat = staffPageChat(User::factory()->create(), User::factory()->moderator()->create());
     $chat->update(['last_message_at' => now()->subDays(7)]);
+
     $before = $chat->messages()->count();
 
     Livewire::actingAs($staff)
@@ -175,7 +173,7 @@ it('the join warning shows only to staff new to a chat that others are in', func
     $me = User::factory()->moderator()->create();
     $user = User::factory()->create();
 
-    $noStaff = app(ModeratorChatService::class)->openChatFor($user);
+    $noStaff = resolve(ModeratorChatService::class)->openChatFor($user);
     $noStaff->messages()->create(['user_id' => $user->id, 'content' => 'Hello?']);
 
     $onlyMe = staffPageChat(User::factory()->create(), $me);
@@ -357,7 +355,7 @@ it('marking viewed sends nothing to the user', function (): void {
 it('the subscribe button toggles the subscription', function (): void {
     $staff = User::factory()->moderator()->create();
     $chat = staffPageChat(User::factory()->create(), User::factory()->moderator()->create());
-    $service = app(ModeratorChatService::class);
+    $service = resolve(ModeratorChatService::class);
 
     $component = Livewire::actingAs($staff)
         ->test('pages::admin.moderator-chat', ['conversationHash' => $chat->hash_id])
@@ -383,7 +381,7 @@ it('a closed chat has no subscribe button and refuses the toggle', function (): 
         ->assertDontSeeHtml('data-test="subscribe-button"')
         ->call('toggleSubscription');
 
-    expect(app(ModeratorChatService::class)->isSubscribed($chat, $staff))->toBeFalse();
+    expect(resolve(ModeratorChatService::class)->isSubscribed($chat, $staff))->toBeFalse();
 });
 
 it('the subscribe button warns staff whose moderation emails are off', function (): void {

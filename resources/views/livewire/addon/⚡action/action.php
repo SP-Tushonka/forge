@@ -8,7 +8,9 @@ use App\Facades\Track;
 use App\Models\Addon;
 use App\Models\User;
 use App\Services\ModeratorChatService;
+use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
+use App\Traits\Livewire\WarnsResponsibleUser;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
@@ -21,7 +23,9 @@ use Livewire\Component;
  */
 new class extends Component
 {
+    use LinksModerationReport;
     use ModerationActionMenu;
+    use WarnsResponsibleUser;
 
     /**
      * The addon ID.
@@ -145,21 +149,33 @@ new class extends Component
         $addon = $this->addon;
 
         $this->authorize('disable', $addon);
+
+        if ($this->refuseRepeatDisable($addon->disabled)) {
+            $this->addonDisabled = true;
+
+            return;
+        }
+
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
+        $target = $this->moderationWarnTarget($addon, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId);
 
-        $addon->disabled = true;
-        $addon->save();
+        $this->withModerationReport($this->moderationReason, function () use ($addon, $target): void {
+            $addon->disabled = true;
+            $addon->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $addon->staffModeration($user, null);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $addon->staffModeration($user, null);
 
-        $event = Track::eventSync(TrackingEventType::ADDON_DISABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            $event = Track::eventSync(TrackingEventType::ADDON_DISABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($isModerationAction && $this->showModerationUserMessage) {
-            resolve(ModeratorChatService::class)->postActionEntry($event, $addon, $this->moderationUserMessage);
-        }
+            if ($isModerationAction && $this->showModerationUserMessage) {
+                resolve(ModeratorChatService::class)->postActionEntry($event, $addon, $this->moderationUserMessage);
+            }
+
+            $this->issueModerationWarning($target, $this->moderationReason, $this->moderationUserMessage);
+        });
 
         $this->addonDisabled = true;
         $this->clearPermissionCache(sprintf('addon.%d.permissions.%s', $this->addonId, (string) Auth::id()));
@@ -171,6 +187,8 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
+        $this->resetModerationWarning();
         $this->menuOpen = false;
     }
 
@@ -185,18 +203,20 @@ new class extends Component
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
 
-        $addon->disabled = false;
-        $addon->save();
+        $this->withModerationReport($this->moderationReason, function () use ($addon): void {
+            $addon->disabled = false;
+            $addon->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $addon->staffModeration($user, null);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $addon->staffModeration($user, null);
 
-        $event = Track::eventSync(TrackingEventType::ADDON_ENABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            $event = Track::eventSync(TrackingEventType::ADDON_ENABLE, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
 
-        if ($isModerationAction && $this->showModerationUserMessage) {
-            resolve(ModeratorChatService::class)->postActionEntry($event, $addon, $this->moderationUserMessage);
-        }
+            if ($isModerationAction && $this->showModerationUserMessage) {
+                resolve(ModeratorChatService::class)->postActionEntry($event, $addon, $this->moderationUserMessage);
+            }
+        });
 
         $this->addonDisabled = false;
         $this->clearPermissionCache(sprintf('addon.%d.permissions.%s', $this->addonId, (string) Auth::id()));
@@ -208,6 +228,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -222,14 +243,16 @@ new class extends Component
 
         $this->authorize('publish', $addon);
 
-        $addon->published_at = $publishedDate;
-        $addon->save();
+        $this->withModerationReport($this->moderationReason, function () use ($addon, $publishedDate): void {
+            $addon->published_at = $publishedDate;
+            $addon->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $addon->staffModeration($user, CollaboratorPermission::EditDetails);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $addon->staffModeration($user, CollaboratorPermission::EditDetails);
 
-        Track::eventSync(TrackingEventType::ADDON_PUBLISH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            Track::eventSync(TrackingEventType::ADDON_PUBLISH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        });
 
         $this->addonPublished = true;
         $this->clearPermissionCache(sprintf('addon.%d.permissions.%s', $this->addonId, (string) Auth::id()));
@@ -241,6 +264,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -253,14 +277,16 @@ new class extends Component
 
         $this->authorize('unpublish', $addon);
 
-        $addon->published_at = null;
-        $addon->save();
+        $this->withModerationReport($this->moderationReason, function () use ($addon): void {
+            $addon->published_at = null;
+            $addon->save();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $addon->staffModeration($user, CollaboratorPermission::EditDetails);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $addon->staffModeration($user, CollaboratorPermission::EditDetails);
 
-        Track::eventSync(TrackingEventType::ADDON_UNPUBLISH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            Track::eventSync(TrackingEventType::ADDON_UNPUBLISH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        });
 
         $this->addonPublished = false;
         $this->clearPermissionCache(sprintf('addon.%d.permissions.%s', $this->addonId, (string) Auth::id()));
@@ -272,6 +298,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -285,18 +312,20 @@ new class extends Component
         $this->authorize('attach', $addon);
         $this->validateAttachModerationReason();
 
-        $addon->detached_at = null;
-        $addon->detached_by_user_id = null;
-        $addon->save();
+        $this->withModerationReport($this->moderationReason, function () use ($addon): void {
+            $addon->detached_at = null;
+            $addon->detached_by_user_id = null;
+            $addon->save();
 
-        // Update search index to reflect the attachment
-        $addon->refresh()->searchable();
+            // Update search index to reflect the attachment
+            $addon->refresh()->searchable();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $this->moderatesParentMod($user);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $this->moderatesParentMod($user);
 
-        Track::eventSync(TrackingEventType::ADDON_ATTACH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            Track::eventSync(TrackingEventType::ADDON_ATTACH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        });
 
         $this->addonDetached = false;
         $this->clearPermissionCache(sprintf('addon.%d.permissions.%s', $this->addonId, (string) Auth::id()));
@@ -305,6 +334,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -318,18 +348,20 @@ new class extends Component
         $this->authorize('detach', $addon);
         $this->validateAttachModerationReason();
 
-        $addon->detached_at = now();
-        $addon->detached_by_user_id = (int) auth()->id();
-        $addon->save();
+        $this->withModerationReport($this->moderationReason, function () use ($addon): void {
+            $addon->detached_at = now();
+            $addon->detached_by_user_id = (int) auth()->id();
+            $addon->save();
 
-        // Update search index to reflect the detachment
-        $addon->refresh()->searchable();
+            // Update search index to reflect the detachment
+            $addon->refresh()->searchable();
 
-        // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
-        $user = Auth::user();
-        $isModerationAction = $user && $this->moderatesParentMod($user);
+            // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
+            $user = Auth::user();
+            $isModerationAction = $user && $this->moderatesParentMod($user);
 
-        Track::eventSync(TrackingEventType::ADDON_DETACH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+            Track::eventSync(TrackingEventType::ADDON_DETACH, $addon, isModerationAction: $isModerationAction, reason: $isModerationAction ? ($this->moderationReason ?: null) : null);
+        });
 
         $this->addonDetached = true;
         $this->clearPermissionCache(sprintf('addon.%d.permissions.%s', $this->addonId, (string) auth()->id()));
@@ -338,6 +370,7 @@ new class extends Component
 
         $this->moderationReason = '';
         $this->moderationUserMessage = '';
+        $this->resetModerationReport();
         $this->menuOpen = false;
     }
 
@@ -349,7 +382,7 @@ new class extends Component
     }
 
     /**
-     * Attaching and detaching are authorised on the parent mod, so moderation is judged there too.
+     * Attaching and detaching are authorized on the parent mod, so moderation is judged there too.
      */
     private function moderatesParentMod(User $user): bool
     {

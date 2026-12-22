@@ -100,7 +100,7 @@
                 @endforelse
             </div>
 
-            @if ($user->password !== null && ! $user->oauthConnections->contains('provider', 'discord'))
+            @if ($user->password !== null && !$user->oauthConnections->contains('provider', 'discord'))
                 <div class="mt-4">
                     <flux:button :href="route('discord.link')">
                         <x-discord.icon class="size-5" />
@@ -193,7 +193,8 @@
                         <div class="space-y-3 rounded-xl border border-white/10 bg-white/5 p-4">
                             <div>
                                 <flux:text size="xs">{{ __('Discord account') }}</flux:text>
-                                <flux:heading size="sm">{{ $pendingDiscordName }} ({{ $pendingDiscordEmail }})</flux:heading>
+                                <flux:heading size="sm">{{ $pendingDiscordName }} ({{ $pendingDiscordEmail }})
+                                </flux:heading>
                             </div>
                             <div>
                                 <flux:text size="xs">{{ __('Forge account') }}</flux:text>

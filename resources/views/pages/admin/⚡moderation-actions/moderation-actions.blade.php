@@ -103,9 +103,13 @@
 
                     {{-- Date From Filter --}}
                     <div>
+                        <flux:label
+                            for="dateFrom"
+                            class="text-xs"
+                        >Date From</flux:label>
                         <flux:date-picker
                             wire:model.live="dateFrom"
-                            label="Date From"
+                            id="dateFrom"
                             size="sm"
                             clearable
                         />
@@ -113,21 +117,31 @@
 
                     {{-- Date To Filter --}}
                     <div>
+                        <flux:label
+                            for="dateTo"
+                            class="text-xs"
+                        >Date To</flux:label>
                         <flux:date-picker
                             wire:model.live="dateTo"
-                            label="Date To"
+                            id="dateTo"
                             size="sm"
                             clearable
                         />
                     </div>
 
                     {{-- Report Linked Filter --}}
-                    <div class="flex items-end pb-1">
-                        <flux:checkbox
-                            wire:model.live="reportLinkedOnly"
-                            id="reportLinkedOnly"
-                            label="Linked to reports"
-                        />
+                    <div>
+                        <flux:label
+                            for="reportLinkedOnly"
+                            class="text-xs"
+                        >Reports</flux:label>
+                        <div class="flex h-8 items-center">
+                            <flux:checkbox
+                                wire:model.live="reportLinkedOnly"
+                                id="reportLinkedOnly"
+                                label="Linked only"
+                            />
+                        </div>
                     </div>
                 </div>
             </div>
@@ -181,33 +195,36 @@
                             @forelse($this->actions as $action)
                                 <x-moderation.action-row :action="$action">
                                     <x-slot:actions>
-                                        @if ($action->reports->isNotEmpty())
-                                            <flux:dropdown position="bottom end">
-                                                <flux:button
-                                                    icon="ellipsis-horizontal"
-                                                    variant="ghost"
-                                                    size="sm"
-                                                />
-                                                <flux:menu>
-                                                    @foreach ($action->reports as $report)
-                                                        <flux:menu.item
-                                                            icon="link-slash"
-                                                            wire:click="detachFromReport({{ $action->id }}, {{ $report->id }})"
-                                                            wire:confirm="Are you sure you want to detach this action from Report #{{ $report->id }}?"
-                                                        >
-                                                            Detach from Report #{{ $report->id }}
-                                                        </flux:menu.item>
-                                                    @endforeach
-                                                </flux:menu>
-                                            </flux:dropdown>
-                                        @else
-                                            <span class="inline-flex items-center justify-center p-2 text-gray-600">
-                                                <flux:icon
-                                                    name="minus"
-                                                    class="h-5 w-5"
-                                                />
-                                            </span>
-                                        @endif
+                                        <flux:dropdown position="bottom end">
+                                            <flux:button
+                                                icon="ellipsis-horizontal"
+                                                variant="ghost"
+                                                size="sm"
+                                            />
+                                            <flux:menu>
+                                                <flux:menu.item
+                                                    icon="link"
+                                                    wire:click="openLinkModal({{ $action->id }})"
+                                                >
+                                                    Link to report...
+                                                </flux:menu.item>
+                                                @foreach ($action->reports as $report)
+                                                    <flux:menu.item
+                                                        icon="arrows-right-left"
+                                                        wire:click="openLinkModal({{ $action->id }}, {{ $report->id }})"
+                                                    >
+                                                        Move from Report #{{ $report->id }}...
+                                                    </flux:menu.item>
+                                                    <flux:menu.item
+                                                        icon="link-slash"
+                                                        wire:click="detachFromReport({{ $action->id }}, {{ $report->id }})"
+                                                        wire:confirm="Are you sure you want to detach this action from Report #{{ $report->id }}?"
+                                                    >
+                                                        Detach from Report #{{ $report->id }}
+                                                    </flux:menu.item>
+                                                @endforeach
+                                            </flux:menu>
+                                        </flux:dropdown>
                                     </x-slot:actions>
                                 </x-moderation.action-row>
                             @empty
@@ -234,4 +251,95 @@
             </div>
         </div>
     </div>
+
+    <flux:modal
+        wire:model="showLinkModal"
+        x-on:close="$wire.linkingActionId = null; $wire.movingFromReportId = null"
+        class="md:w-[500px] lg:w-[600px]"
+    >
+        @if ($linkingActionId)
+            @php
+                $linking = $this->linkingAction;
+                $target = $linking?->visitable;
+                $targetName = match (true) {
+                    $target instanceof \App\Models\ModVersion, $target instanceof \App\Models\AddonVersion => 'v' .
+                        $target->version,
+                    $target instanceof \App\Models\ModVersionBuild => 'v' .
+                        $target->modVersion?->version .
+                        ' (' .
+                        $target->label() .
+                        ')',
+                    $target instanceof \App\Models\Comment => '"' .
+                        \Illuminate\Support\Str::limit(strip_tags($target->body), 50) .
+                        '"',
+                    $target === null => null,
+                    default => $target->name ?? class_basename($target),
+                };
+                $ipAction = in_array(
+                    $linking?->event_name,
+                    [\App\Enums\TrackingEventType::IP_BAN->value, \App\Enums\TrackingEventType::IP_UNBAN->value],
+                    true,
+                );
+            @endphp
+            <div class="space-y-0">
+                <div class="mb-6 border-b border-gray-700 pb-6">
+                    <flux:heading
+                        size="xl"
+                        class="text-gray-100"
+                    >
+                        {{ $movingFromReportId ? 'Move action to another report' : 'Link action to a report' }}
+                    </flux:heading>
+                    @if ($linking)
+                        <flux:text class="mt-1 text-sm text-gray-400">
+                            {{ $linking->event_display_name }}
+                            @if (!$ipAction)
+                                on {{ $targetName ?? 'removed content' }}
+                            @endif
+                            by {{ $linking->user?->name ?? 'System' }},
+                            {{ $linking->created_at->format('M j, Y g:i A') }}
+                        </flux:text>
+                    @endif
+                </div>
+
+                <div class="space-y-4">
+                    @if ($movingFromReportId)
+                        <flux:text class="text-sm text-gray-400">
+                            Moving this action away from Report #{{ $movingFromReportId }}.
+                        </flux:text>
+                    @endif
+
+                    <x-moderation.report-picker
+                        :target="$linking?->visitable"
+                        :exclude="$movingFromReportId"
+                    />
+
+                    <flux:textarea
+                        wire:model="linkReason"
+                        label="{{ __('Reason (optional)') }}"
+                        placeholder="{{ __('Enter reason for this action...') }}"
+                        rows="3"
+                    />
+                </div>
+
+                <div class="mt-6 flex items-center justify-end gap-3 border-t border-gray-700 pt-6">
+                    <flux:button
+                        wire:click="$set('showLinkModal', false)"
+                        variant="outline"
+                        size="sm"
+                    >
+                        {{ __('Cancel') }}
+                    </flux:button>
+                    <flux:button
+                        wire:click="saveLink"
+                        x-bind:disabled="!$wire.moderationReportId || ($wire.moderationResolveReport && !$wire.linkReason.trim())"
+                        variant="primary"
+                        size="sm"
+                        icon="link"
+                    >
+                        {{ $movingFromReportId ? __('Move') : __('Link') }}
+                    </flux:button>
+                </div>
+            </div>
+        @endif
+    </flux:modal>
 </div>

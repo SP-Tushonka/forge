@@ -42,7 +42,7 @@ final class StaffModeratorChatReplyNotification extends Notification implements 
 
     public function toMail(User $notifiable): NotificationMailMessage
     {
-        $name = $this->conversation->moderatorChatUser()?->name ?? 'A user';
+        $name = $this->conversation->moderatorChatUser()->name ?? 'A user';
         $subject = sprintf('%s replied in their Moderator chat', $name);
 
         $mailMessage = (new NotificationMailMessage)

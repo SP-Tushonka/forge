@@ -67,13 +67,13 @@ describe('query-scoped surfaces', function (): void {
     it('never serves the shared browse total to a viewer with ignores', function (): void {
         $member = User::factory()->create();
 
-        Livewire::actingAs($member)->test('pages::mod.index')->assertViewHas('mods', fn ($mods) => $mods->total() === 3);
+        Livewire::actingAs($member)->test('pages::mod.index')->assertViewHas('mods', fn ($mods): bool => $mods->total() === 3);
 
         ignoreCoverageMod(['name' => 'Late Mod']);
 
         // The member still gets the cached 3, proving the cache is warm for these filters.
-        Livewire::actingAs($member)->test('pages::mod.index')->assertViewHas('mods', fn ($mods) => $mods->total() === 3);
-        Livewire::actingAs($this->viewer)->test('pages::mod.index')->assertViewHas('mods', fn ($mods) => $mods->total() === 2);
+        Livewire::actingAs($member)->test('pages::mod.index')->assertViewHas('mods', fn ($mods): bool => $mods->total() === 3);
+        Livewire::actingAs($this->viewer)->test('pages::mod.index')->assertViewHas('mods', fn ($mods): bool => $mods->total() === 2);
     });
 
     it('leaves the RSS feed unfiltered', function (): void {
@@ -195,10 +195,10 @@ describe('cached and post-filtered surfaces', function (): void {
         Mod::query()->update(['featured' => true]);
 
         Livewire::actingAs($this->viewer)->test('pages::homepage')
-            ->assertViewHas('newest', fn ($mods) => $mods->pluck('id')->doesntContain($this->ignoredMod->id)
+            ->assertViewHas('newest', fn ($mods): bool => $mods->pluck('id')->doesntContain($this->ignoredMod->id)
                 && $mods->pluck('id')->doesntContain($this->authoredMod->id)
                 && $mods->pluck('id')->contains($this->control->id))
-            ->assertViewHas('featured', fn ($mods) => $mods->pluck('id')->doesntContain($this->ignoredMod->id)
+            ->assertViewHas('featured', fn ($mods): bool => $mods->pluck('id')->doesntContain($this->ignoredMod->id)
                 && $mods->pluck('id')->contains($this->control->id));
 
         Livewire::actingAs(User::factory()->create())->test('pages::homepage')
@@ -217,7 +217,7 @@ describe('cached and post-filtered surfaces', function (): void {
         Comment::factory()->recycle($this->control)->withVersion()->create();
 
         Livewire::actingAs($this->viewer)->test('pages::homepage')
-            ->assertViewHas('recentComments', fn ($comments) => $comments->pluck('commentable_id')->doesntContain($this->ignoredMod->id)
+            ->assertViewHas('recentComments', fn ($comments): bool => $comments->pluck('commentable_id')->doesntContain($this->ignoredMod->id)
                 && $comments->pluck('commentable_id')->contains($this->control->id));
     });
 
@@ -227,7 +227,7 @@ describe('cached and post-filtered surfaces', function (): void {
         }
 
         Livewire::actingAs($this->viewer)->test('endorsed-mods')
-            ->assertViewHas('mods', fn ($mods) => $mods->pluck('id')->doesntContain($this->ignoredMod->id)
+            ->assertViewHas('mods', fn ($mods): bool => $mods->pluck('id')->doesntContain($this->ignoredMod->id)
                 && $mods->pluck('id')->doesntContain($this->authoredMod->id)
                 && $mods->pluck('id')->contains($this->control->id));
 
@@ -271,12 +271,12 @@ describe('cached and post-filtered surfaces', function (): void {
         $owner->ignoreMod($this->ignoredMod);
 
         Livewire::actingAs($this->viewer)->test('pages::list.show', ['listId' => $list->id, 'slug' => $list->slug])
-            ->assertViewHas('grouped', fn ($groups) => $groups->pluck('mod.id')->doesntContain($this->ignoredMod->id)
+            ->assertViewHas('grouped', fn ($groups): bool => $groups->pluck('mod.id')->doesntContain($this->ignoredMod->id)
                 && $groups->pluck('mod.id')->doesntContain($orphanParent->id)
                 && $groups->pluck('mod.id')->contains($this->control->id));
 
         Livewire::actingAs($owner)->test('pages::list.show', ['listId' => $list->id, 'slug' => $list->slug])
-            ->assertViewHas('grouped', fn ($groups) => $groups->firstWhere('mod.id', $this->ignoredMod->id)['ignored'] === true
+            ->assertViewHas('grouped', fn ($groups): bool => $groups->firstWhere('mod.id', $this->ignoredMod->id)['ignored'] === true
                 && $groups->pluck('mod.id')->contains($orphanParent->id));
     });
 

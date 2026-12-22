@@ -6,6 +6,7 @@ namespace App\Traits;
 
 use App\Enums\CollaboratorPermission;
 use App\Models\Collaborator;
+use App\Models\CollaboratorGrant;
 use App\Models\CollaboratorInvitation;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -133,11 +134,10 @@ trait HasCollaborators
             ->filter(fn (Collaborator $membership): bool => $membership->holds(CollaboratorPermission::ManageVersions))
             ->pluck('user_id');
 
-        [$maintainers, $collaborators] = $this->collaborators
-            ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
-            ->partition(fn (User $user): bool => $maintainerIds->contains($user->id));
+        $isMaintainer = fn (User $user): bool => $maintainerIds->contains($user->id);
+        $sorted = $this->collaborators->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE);
 
-        return [$maintainers->values(), $collaborators->values()];
+        return [$sorted->filter($isMaintainer)->values(), $sorted->reject($isMaintainer)->values()];
     }
 
     /**
@@ -159,7 +159,7 @@ trait HasCollaborators
 
             $membership->grants()->whereNotIn('permission', array_map(fn (CollaboratorPermission $permission): string => $permission->value, $permissions))->delete();
 
-            $held = $membership->grants()->pluck('permission')->map(fn (CollaboratorPermission $permission): string => $permission->value)->all();
+            $held = $membership->grants()->get()->map(fn (CollaboratorGrant $grant): string => $grant->permission->value)->all();
             foreach ($permissions as $permission) {
                 if (! in_array($permission->value, $held, true)) {
                     $membership->grants()->create(['permission' => $permission]);

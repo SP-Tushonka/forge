@@ -16,7 +16,7 @@ it('names the most significant part that differs between two versions', function
     'build metadata only' => ['3.0.3+spt3.11', '3.0.3+spt4.0', VersionChange::Patch],
     'pre-release label only' => ['0.9.0-beta.2', '0.9.0', VersionChange::Patch],
     'newer than the latest' => ['1.3.0', '1.2.9', VersionChange::Minor],
-    'unparseable' => ['banana', '1.2.3', VersionChange::Major],
+    'unparsable' => ['banana', '1.2.3', VersionChange::Major],
 ]);
 
 it('colours major changes red and smaller changes amber by default', function (): void {

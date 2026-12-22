@@ -58,7 +58,7 @@ it('finds a mod by name, slug, guid, id and owner name', function (): void {
     }
 
     // Collected rather than asserted per term so a failure names every search that missed.
-    expect($missed)->toBe([]);
+    expect($missed)->toBeEmpty();
 });
 
 it('finds disabled and unpublished mods', function (): void {
@@ -317,6 +317,7 @@ describe('ownership panel', function (): void {
         $owner = User::factory()->create();
         $banned = User::factory()->create();
         $banned->ban();
+
         $mod = Mod::factory()->recycle($owner)->create();
 
         Livewire::actingAs($staff)

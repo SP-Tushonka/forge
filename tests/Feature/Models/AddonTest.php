@@ -135,6 +135,7 @@ describe('detachment authorization', function (): void {
         $addonOwner = User::factory()->create();
         $mod = Mod::factory()->for($modOwner, 'owner')->create();
         $mod->addCollaborator($modAuthor);
+
         $addon = Addon::factory()->for($mod)->for($addonOwner, 'owner')->create();
 
         $this->actingAs($modAuthor);
@@ -455,6 +456,7 @@ describe('attachment authorization', function (): void {
         $modAuthor = User::factory()->create(['email_verified_at' => now()]);
         $mod = Mod::factory()->for($modOwner, 'owner')->create();
         $mod->addCollaborator($modAuthor);
+
         $addon = Addon::factory()->for($mod)->detached()->create();
 
         $this->actingAs($modAuthor);

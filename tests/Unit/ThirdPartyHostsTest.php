@@ -22,7 +22,7 @@ it('references no third-party font, avatar, thumbnail or script host', function 
         ->values()
         ->all();
 
-    expect($offenders)->toBe([]);
+    expect($offenders)->toBeEmpty();
 });
 
 it('renders the maintenance page without loading anything from another origin', function (): void {

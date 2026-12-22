@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Logging\DeduplicatingHandler;
+use Illuminate\Support\Facades\File;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\LogRecord;
@@ -19,7 +20,7 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     if (is_dir($this->markers)) {
-        array_map(unlink(...), (array) glob($this->markers.'/*'));
+        array_map(File::delete(...), (array) glob($this->markers.'/*'));
         rmdir($this->markers);
     }
 });
@@ -46,19 +47,19 @@ it('writes each distinct message once', function (): void {
 
 it('suppresses a repeat raised by a separate process within the window', function (): void {
     // A second handler instance has an empty in-process cache, so only the marker file can stop it.
-    (new DeduplicatingHandler($this->inner, $this->markers, 3600))->handle(deprecationRecord('repeated'));
-    (new DeduplicatingHandler($this->inner, $this->markers, 3600))->handle(deprecationRecord('repeated'));
+    new DeduplicatingHandler($this->inner, $this->markers, 3600)->handle(deprecationRecord('repeated'));
+    new DeduplicatingHandler($this->inner, $this->markers, 3600)->handle(deprecationRecord('repeated'));
 
     expect($this->inner->getRecords())->toHaveCount(1);
 });
 
 it('writes again once the window has expired', function (): void {
-    (new DeduplicatingHandler($this->inner, $this->markers, 3600))->handle(deprecationRecord('repeated'));
+    new DeduplicatingHandler($this->inner, $this->markers, 3600)->handle(deprecationRecord('repeated'));
 
     // Age the marker past the window rather than sleeping through it.
-    touch((string) glob($this->markers.'/*')[0], time() - 7200);
+    touch(glob($this->markers.'/*')[0], time() - 7200);
 
-    (new DeduplicatingHandler($this->inner, $this->markers, 3600))->handle(deprecationRecord('repeated'));
+    new DeduplicatingHandler($this->inner, $this->markers, 3600)->handle(deprecationRecord('repeated'));
 
     expect($this->inner->getRecords())->toHaveCount(2);
 });
@@ -71,7 +72,7 @@ it('still writes when the marker directory cannot be created', function (): void
     $handler->handle(deprecationRecord('first'));
     $handler->handle(deprecationRecord('second'));
 
-    unlink($blocker);
+    File::delete($blocker);
 
     expect($this->inner->getRecords())->toHaveCount(2);
 });

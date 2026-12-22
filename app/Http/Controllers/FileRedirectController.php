@@ -16,9 +16,7 @@ final class FileRedirectController extends Controller
     {
         $mod = Mod::query()->where('hub_content_id', $hubId)->first();
 
-        if ($mod === null) {
-            $mod = Mod::query()->where('hub_id', $hubId)->firstOrFail();
-        }
+        $mod ??= Mod::query()->where('hub_id', $hubId)->firstOrFail();
 
         return to_route('mod.show', [
             'modId' => $mod->id,

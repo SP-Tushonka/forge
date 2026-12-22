@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Jobs\CleanupVerificationArtifactsJob;
 use App\Jobs\RunVerificationJob;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 
 it('force-removes containers running longer than twice the container timeout', function (): void {
@@ -70,7 +71,7 @@ it('deletes orphaned temp files older than twice the job runtime and keeps fresh
         expect(file_exists($oldFile))->toBeFalse()
             ->and(file_exists($freshFile))->toBeTrue();
     } finally {
-        @unlink($oldFile);
-        @unlink($freshFile);
+        File::delete($oldFile);
+        File::delete($freshFile);
     }
 });

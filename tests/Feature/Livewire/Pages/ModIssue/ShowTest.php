@@ -69,6 +69,7 @@ it('lets the reporter close and reopen their own issue', function (): void {
     $page = Livewire::actingAs($this->reporter)->test('pages::mod-issue.show', $this->params);
 
     $page->call('close');
+
     expect($this->issue->fresh()?->status)->toBe(ModIssueStatus::Closed);
 
     $page->call('reopen');
