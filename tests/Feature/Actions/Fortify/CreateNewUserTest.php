@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Fortify\CreateNewUser;
 use App\Models\DisposableEmailBlocklist;
 use App\Models\User;
+use App\Rules\NotBannedEmail;
 use App\Support\ArchivedAccountLookupLimiter;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -114,6 +115,58 @@ describe('registration', function (): void {
         // The savepoint rollback discards both the losing insert and the simulated winner inserted on the same
         // connection, so no row persists. A production winner runs on its own connection and is unaffected.
         expect(User::query()->where('email', 'race@example.com')->count())->toBe(0);
+    });
+});
+
+describe('banned addresses', function (): void {
+    $register = fn (string $email): User => new CreateNewUser()->create([
+        'name' => 'Returning User',
+        'email' => $email,
+        'password' => 'password',
+        'password_confirmation' => 'password',
+        'timezone' => 'America/New_York',
+        'terms' => '1',
+    ]);
+
+    it('refuses the address of a banned account that was deleted', function (string $email) use ($register): void {
+        $user = User::factory()->create(['email' => 'Banned@example.com']);
+        $user->ban();
+        $user->delete();
+
+        expect(fn (): User => $register($email))->toThrow(ValidationException::class, NotBannedEmail::MESSAGE)
+            ->and(User::query()->where('name', 'Returning User')->exists())->toBeFalse();
+    })->with(['Banned@example.com', 'bANNED@EXAMPLE.COM']);
+
+    it('accepts the address again once the ban is lifted', function () use ($register): void {
+        $user = User::factory()->create(['email' => 'banned@example.com']);
+        $user->ban();
+        $user->unban();
+        $user->delete();
+
+        expect($register('banned@example.com')->exists)->toBeTrue();
+    });
+
+    it('accepts the address again once the ban expires', function () use ($register): void {
+        $user = User::factory()->create(['email' => 'banned@example.com']);
+        $user->ban(['expired_at' => now()->addDay()]);
+        $user->delete();
+
+        expect(fn (): User => $register('banned@example.com'))->toThrow(ValidationException::class, NotBannedEmail::MESSAGE);
+
+        $this->travel(2)->days();
+
+        expect($register('banned@example.com')->exists)->toBeTrue();
+    });
+
+    it('only says the address is taken while the banned account exists', function () use ($register): void {
+        User::factory()->create(['email' => 'banned@example.com'])->ban();
+
+        try {
+            $register('banned@example.com');
+            $this->fail('Expected a ValidationException for the taken address.');
+        } catch (ValidationException $validationException) {
+            expect($validationException->errors()['email'])->toBe(['The email has already been taken.']);
+        }
     });
 });
 

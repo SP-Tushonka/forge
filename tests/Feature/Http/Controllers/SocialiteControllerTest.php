@@ -6,6 +6,7 @@ use App\Jobs\DownloadUserAvatar;
 use App\Models\Mod;
 use App\Models\OAuthConnection;
 use App\Models\User;
+use App\Rules\NotBannedEmail;
 use App\Services\DiscordLinkService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
@@ -197,6 +198,34 @@ describe('OAuth callback authentication', function (): void {
         $this->get('/login/discord/callback');
 
         $this->assertAuthenticatedAs($bound);
+    });
+});
+
+describe('OAuth callback with a banned address', function (): void {
+    it('refuses a new account for the address of a banned account that was deleted', function (): void {
+        $user = User::factory()->create(['email' => 'banned@example.com']);
+        $user->ban();
+        $user->delete();
+
+        mockDiscordUser('Banned@example.com');
+
+        $this->get('/login/discord/callback')->assertRedirect(route('login'));
+
+        expect(session('errors')->first())->toBe(NotBannedEmail::MESSAGE)
+            ->and(User::query()->where('email', 'banned@example.com')->exists())->toBeFalse();
+        $this->assertGuest();
+    })->skip(fn (): bool => ! Features::enabled(Features::registration()), 'Registration support is not enabled.');
+
+    it('still shows the ban screen to a banned account that exists', function (): void {
+        $user = User::factory()->create(['email' => 'banned@example.com']);
+        $user->ban();
+
+        mockDiscordUser('banned@example.com');
+
+        $this->get('/login/discord/callback');
+
+        $this->assertAuthenticatedAs($user);
+        $this->get(route('home'))->assertStatus(403)->assertSee('Your account is banned');
     });
 });
 

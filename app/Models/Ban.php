@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Database\Factories\BanFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Mchev\Banhammer\Models\Ban as BaseBan;
 use Override;
@@ -31,6 +32,21 @@ final class Ban extends BaseBan
 {
     /** @use HasFactory<BanFactory> */
     use HasFactory;
+
+    /**
+     * Whether a ban in force holds this address, even if the banned account is gone.
+     */
+    public static function coversEmail(string $email): bool
+    {
+        $email = mb_strtolower(mb_trim($email));
+
+        return self::query()
+            ->where(fn (Builder $query) => $query->notExpired())
+            ->whereNotNull('subject_emails')
+            ->pluck('subject_emails')
+            ->flatten()
+            ->contains(fn (mixed $held): bool => is_string($held) && mb_strtolower($held) === $email);
+    }
 
     /**
      * @return array<string, string>
