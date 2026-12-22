@@ -133,10 +133,7 @@
                             <div class="mt-1 text-xs text-gray-400">
                                 {{ implode(', ', $match->matchedKinds()) }}. First matched
                                 {{ $match->first_matched_at->diffForHumans() }}, last matched
-                                {{ $match->last_matched_at->diffForHumans() }}@if ($match->review_outcome)
-                                    . {{ $match->review_outcome->label() }} by
-                                    {{ $match->reviewer?->name ?? 'a deleted account' }}
-                                @endif
+                                {{ $match->last_matched_at->diffForHumans() }}{{ $match->review_outcome ? '. ' . $match->review_outcome->label() . ' by ' . ($match->reviewer?->name ?? 'a deleted account') : '' }}
                             </div>
                         </div>
                         <div class="flex shrink-0 items-center gap-2">
@@ -167,30 +164,30 @@
                             @endif
                         </div>
                     </div>
-                    @empty
-                        <p class="px-6 py-6 text-sm text-gray-400">No account has matched since the watch was saved.</p>
-                    @endforelse
-                </section>
+                @empty
+                    <p class="px-6 py-6 text-sm text-gray-400">No account has matched since the watch was saved.</p>
+                @endforelse
+            </section>
 
-                <section class="rounded-lg border border-gray-700 bg-gray-900 shadow-sm">
-                    <h3 class="border-b border-gray-700 px-6 py-4 text-sm font-semibold text-gray-100">Already matching when
-                        saved</h3>
-                    @forelse ($this->baselineMatches as $match)
-                        <div
-                            wire:key="baseline-{{ $match->id }}"
-                            class="flex items-center justify-between gap-4 border-b border-gray-800 px-6 py-3 text-sm last:border-b-0"
-                        >
-                            <a
-                                href="{{ $match->user->profile_url }}"
-                                target="_blank"
-                                class="text-gray-100 underline hover:text-gray-300"
-                            >{{ $match->user->name }}</a>
-                            <span class="text-xs text-gray-400">{{ implode(', ', $match->matchedKinds()) }}</span>
-                        </div>
-                    @empty
-                        <p class="px-6 py-6 text-sm text-gray-400">No account matched when the watch was saved.</p>
-                    @endforelse
-                </section>
-            </div>
+            <section class="rounded-lg border border-gray-700 bg-gray-900 shadow-sm">
+                <h3 class="border-b border-gray-700 px-6 py-4 text-sm font-semibold text-gray-100">Already matching when
+                    saved</h3>
+                @forelse ($this->baselineMatches as $match)
+                    <div
+                        wire:key="baseline-{{ $match->id }}"
+                        class="flex items-center justify-between gap-4 border-b border-gray-800 px-6 py-3 text-sm last:border-b-0"
+                    >
+                        <a
+                            href="{{ $match->user->profile_url }}"
+                            target="_blank"
+                            class="text-gray-100 underline hover:text-gray-300"
+                        >{{ $match->user->name }}</a>
+                        <span class="text-xs text-gray-400">{{ implode(', ', $match->matchedKinds()) }}</span>
+                    </div>
+                @empty
+                    <p class="px-6 py-6 text-sm text-gray-400">No account matched when the watch was saved.</p>
+                @endforelse
+            </section>
         </div>
     </div>
+</div>

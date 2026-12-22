@@ -11,6 +11,7 @@ use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
+use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Models\UserWarning;
 use Illuminate\Support\Facades\Notification;
@@ -228,6 +229,45 @@ it('warns on an addon version disable', function (): void {
 
     expect(UserWarning::query()->where('user_id', $owner->id)->count())->toBe(1);
 });
+
+it('does not warn again when another moderator already disabled the item', function (string $component, Closure $setUp): void {
+    [$item, $owner, $props] = $setUp();
+
+    $menu = Livewire::actingAs(User::factory()->admin()->create())
+        ->test($component, $props)
+        ->set('moderationReason', 'Malware')
+        ->set('moderationUserMessage', 'Your content was disabled')
+        ->set('moderationWarn', true)
+        ->set('moderationWarnUserId', $owner->id);
+    $item->updateQuietly(['disabled' => true]);
+
+    $menu->call('disable')
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? null) === 'This was already disabled, so nothing was changed.');
+
+    expect(UserWarning::query()->count())->toBe(0)
+        ->and(TrackingEvent::query()->where('is_moderation_action', true)->count())->toBe(0);
+})->with([
+    'mod' => ['mod.action', function (): array {
+        $mod = Mod::factory()->create(['disabled' => false]);
+
+        return [$mod, $mod->owner, ['modId' => $mod->id, 'modName' => $mod->name, 'modFeatured' => false, 'modDisabled' => false, 'modPublished' => true]];
+    }],
+    'addon' => ['addon.action', function (): array {
+        $addon = Addon::factory()->create(['disabled' => false]);
+
+        return [$addon, $addon->owner, ['addonId' => $addon->id, 'addonName' => $addon->name, 'addonDisabled' => false, 'addonPublished' => true, 'addonDetached' => false]];
+    }],
+    'mod version' => ['mod.version-action', function (): array {
+        $version = ModVersion::factory()->create(['disabled' => false]);
+
+        return [$version, $version->mod->owner, ['versionId' => $version->id, 'modId' => $version->mod->id, 'versionNumber' => $version->version, 'versionDisabled' => false, 'versionPublished' => true]];
+    }],
+    'addon version' => ['addon.version-action', function (): array {
+        $version = AddonVersion::factory()->create(['disabled' => false]);
+
+        return [$version, $version->addon->owner, ['versionId' => $version->id, 'addonId' => $version->addon->id, 'versionNumber' => $version->version, 'versionDisabled' => false, 'versionPublished' => true]];
+    }],
+]);
 
 it('warns on a build remove', function (): void {
     [$build, $owner] = warnableBuild(false);

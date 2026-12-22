@@ -149,6 +149,13 @@ new class extends Component
         $addon = $this->addon;
 
         $this->authorize('disable', $addon);
+
+        if ($this->refuseRepeatDisable($addon->disabled)) {
+            $this->addonDisabled = true;
+
+            return;
+        }
+
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
         $target = $this->moderationWarnTarget($addon, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId);

@@ -817,6 +817,15 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     }
 
     /**
+     * Accounts created through Discord have no password, and Laravel ignores the remember-me cookie when this is null.
+     */
+    #[Override]
+    public function getAuthPassword(): string
+    {
+        return (string) $this->password;
+    }
+
+    /**
      * Where mail notifications for this user are delivered
      */
     public function routeNotificationForMail(): ?string

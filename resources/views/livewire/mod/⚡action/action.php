@@ -205,6 +205,13 @@ new class extends Component
         $mod = $this->mod;
 
         $this->authorize('disable', $mod);
+
+        if ($this->refuseRepeatDisable($mod->disabled)) {
+            $this->modDisabled = true;
+
+            return;
+        }
+
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
         $target = $this->moderationWarnTarget($mod, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId);

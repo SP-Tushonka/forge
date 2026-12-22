@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Traits\Livewire;
 
+use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
 
 /** @phpstan-ignore trait.unused */
@@ -20,6 +21,20 @@ trait ModerationActionMenu
     public function loadMenu(): void
     {
         $this->menuOpen = true;
+    }
+
+    /**
+     * Another moderator may have disabled the item since this menu loaded. Disabling it again could issue a second
+     * warning, and with it a ban.
+     */
+    protected function refuseRepeatDisable(bool $alreadyDisabled): bool
+    {
+        if ($alreadyDisabled) {
+            Flux::toast(text: 'This was already disabled, so nothing was changed.', variant: 'warning');
+            $this->reset('menuOpen', 'moderationReason', 'moderationUserMessage');
+        }
+
+        return $alreadyDisabled;
     }
 
     /**
