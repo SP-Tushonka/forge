@@ -140,11 +140,14 @@ final class ModVersionBuild extends Model implements Trackable
     }
 
     /**
+     * Newest first by id, because sorting on created_at has no matching index and MySQL runs out of sort memory on rows
+     * with a large file tree.
+     *
      * @return HasMany<VerificationResult, $this>
      */
     public function verificationResults(): HasMany
     {
-        return $this->hasMany(VerificationResult::class, 'mod_version_build_id')->latest();
+        return $this->hasMany(VerificationResult::class, 'mod_version_build_id')->latest('id');
     }
 
     /**

@@ -695,6 +695,14 @@ describe('file tree', function (): void {
         $response->assertOk()->assertJsonPath('data.files', ['new.dll']);
     });
 
+    it('returns a file tree larger than the database sort buffer', function (): void {
+        VerificationResult::factory()->forModVersion($this->modVersion)->passed()->oversizedFileTree()->create();
+
+        $response = $this->getJson(sprintf('/api/v0/mod/%d/versions/%d/file-tree', $this->mod->id, $this->modVersion->id));
+
+        $response->assertOk()->assertJsonPath('data.file_count', 6000);
+    });
+
     it('returns the default build file tree when another build has a newer one', function (): void {
         VerificationResult::factory()->forBuild($this->modVersion->builds()->first())->passed()->create([
             'file_tree' => ['default.dll'],

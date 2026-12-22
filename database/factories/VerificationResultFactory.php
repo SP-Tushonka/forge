@@ -101,6 +101,19 @@ final class VerificationResultFactory extends Factory
     }
 
     /**
+     * Record a file tree larger than MySQL's default 256 KB sort buffer.
+     */
+    public function oversizedFileTree(): static
+    {
+        return $this->state([
+            'file_tree' => array_map(
+                fn (int $number): string => sprintf('user/mods/example/assets/textures/texture_%05d.png', $number),
+                range(1, 6000),
+            ),
+        ]);
+    }
+
+    /**
      * Attach a set of checks and a check-suite version to the result.
      *
      * @param  list<array{name: string, status: string, report_only: bool, message: string|null, data: array<string, mixed>}>|null  $checks

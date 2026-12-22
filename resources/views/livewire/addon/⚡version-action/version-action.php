@@ -173,6 +173,13 @@ new class extends Component
         $version = $this->version;
 
         $this->authorize('disable', $version);
+
+        if ($this->refuseRepeatDisable($version->disabled)) {
+            $this->versionDisabled = true;
+
+            return;
+        }
+
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
         $target = $this->moderationWarnTarget($version, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId);

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 
 describe('login page', function (): void {
     it('can be rendered', function (): void {
@@ -54,6 +55,25 @@ describe('authentication', function (): void {
         $this->assertGuest();
         $response->assertSessionHasErrors('password');
     });
+
+    it('signs a member without a password back in through the remember-me cookie', function (): void {
+        $user = User::factory()->create(['password' => null, 'remember_token' => 'remember-token-value']);
+        $guard = Auth::guard('web');
+
+        $this->withCookie($guard->getRecallerName(), $user->id.'|remember-token-value|'.$guard->hashPasswordForCookie(null))
+            ->get(route('dashboard'))
+            ->assertOk();
+
+        $this->assertAuthenticatedAs($user);
+    });
+
+    it('does not authenticate a member without a password through the login form', function (string $password): void {
+        $user = User::factory()->create(['password' => null]);
+
+        $this->post('/login', ['email' => $user->email, 'password' => $password])->assertSessionHasErrors();
+
+        $this->assertGuest();
+    })->with(['empty' => '', 'blank' => ' ', 'any password' => 'password']);
 });
 
 describe('social authentication', function (): void {
