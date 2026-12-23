@@ -6,20 +6,19 @@ use App\Actions\Staff\BanUser;
 use App\Actions\Staff\UnbanUser;
 use App\Models\User;
 use App\Traits\Livewire\LinksModerationReport;
+use App\Traits\Livewire\PicksBanDuration;
 use Flux\Flux;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 
-new class extends Component
+new #[On('ban-changed')] class extends Component
 {
     use LinksModerationReport;
+    use PicksBanDuration;
 
     /** The user being viewed/acted upon */
     public User $user;
-
-    /** The selected ban duration */
-    #[Validate('required|string|in:1_hour,24_hours,7_days,30_days,permanent')]
-    public string $duration = '';
 
     /** Reason for the ban or unban */
     #[Validate('required|string|max:255')]
@@ -48,21 +47,24 @@ new class extends Component
     {
         $this->authorize('ban', $this->user);
 
-        $this->validate();
+        /** @var array<string, mixed> $rules */
+        $rules = $this->getRules();
+        $this->validate([...$rules, ...$this->banDurationRules()]);
 
         /** @var User $staff */
         $staff = auth()->user();
 
         $this->withModerationReport(
             $this->reason,
-            fn () => resolve(BanUser::class)->execute($staff, $this->user, $this->duration, $this->reason ?: null),
+            fn () => resolve(BanUser::class)->execute($staff, $this->user, $this->chosenBanDuration(), $this->reason ?: null),
             'reason',
         );
 
         Flux::toast(heading: 'User Banned', text: 'The user has been successfully banned.', variant: 'success');
 
         $this->showBanModal = false;
-        $this->reset(['duration', 'reason']);
+        $this->reset('reason');
+        $this->resetBanDuration();
         $this->resetModerationReport();
     }
 
@@ -90,21 +92,5 @@ new class extends Component
         $this->showUnbanModal = false;
         $this->reset('reason');
         $this->resetModerationReport();
-    }
-
-    /**
-     * Get the available ban duration options for the modal.
-     *
-     * @return array<string, string> Array of duration keys and display labels
-     */
-    public function getDurationOptions(): array
-    {
-        return [
-            '1_hour' => '1 Hour',
-            '24_hours' => '24 Hours',
-            '7_days' => '7 Days',
-            '30_days' => '30 Days',
-            'permanent' => 'Permanent',
-        ];
     }
 };

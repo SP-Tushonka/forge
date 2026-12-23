@@ -12,9 +12,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
-new #[Layout('layouts::base')] class extends Component
+new #[Layout('layouts::base')] #[On('ban-changed')] class extends Component
 {
     /**
      * The user being viewed.

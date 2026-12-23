@@ -96,7 +96,7 @@ it('allows admin to ban user with duration', function (): void {
 
     Livewire::actingAs($admin)
         ->test('user.ban-action', ['user' => $user])
-        ->set('duration', '24_hours')
+        ->set('banDuration', '24_hours')
         ->set('reason', 'Testing ban functionality')
         ->call('ban');
 
@@ -118,7 +118,7 @@ it('allows admin to ban user permanently', function (): void {
 
     Livewire::actingAs($admin)
         ->test('user.ban-action', ['user' => $user])
-        ->set('duration', 'permanent')
+        ->set('banDuration', 'permanent')
         ->set('reason', 'Rule violation')
         ->call('ban');
 
@@ -153,7 +153,7 @@ it('records the ban and unban in the moderation log', function (): void {
 
     Livewire::actingAs($admin)
         ->test('user.ban-action', ['user' => $user])
-        ->set('duration', '24_hours')
+        ->set('banDuration', '24_hours')
         ->set('reason', 'Harassing a mod author')
         ->call('ban');
 
@@ -182,25 +182,7 @@ it('requires duration selection for ban', function (): void {
         ->test('user.ban-action', ['user' => $user])
         ->set('reason', 'Rule violation')
         ->call('ban')
-        ->assertHasErrors(['duration']);
-});
-
-it('provides correct duration options', function (): void {
-    $admin = User::factory()->create();
-    $user = User::factory()->create();
-
-    $component = Livewire::actingAs($admin)
-        ->test('user.ban-action', ['user' => $user]);
-
-    $expectedOptions = [
-        '1_hour' => '1 Hour',
-        '24_hours' => '24 Hours',
-        '7_days' => '7 Days',
-        '30_days' => '30 Days',
-        'permanent' => 'Permanent',
-    ];
-
-    expect($component->instance()->getDurationOptions())->toBe($expectedOptions);
+        ->assertHasErrors(['banDuration']);
 });
 
 it('shows ban button for senior moderator viewing regular user', function (): void {
@@ -247,7 +229,7 @@ it('allows senior moderator to ban and unban user', function (): void {
 
     Livewire::actingAs($seniorMod)
         ->test('user.ban-action', ['user' => $user])
-        ->set('duration', '24_hours')
+        ->set('banDuration', '24_hours')
         ->set('reason', 'Rule violation')
         ->call('ban');
 
@@ -267,7 +249,7 @@ it('allows senior moderator to ban moderator', function (): void {
 
     Livewire::actingAs($seniorMod)
         ->test('user.ban-action', ['user' => $moderator])
-        ->set('duration', '7_days')
+        ->set('banDuration', '7_days')
         ->set('reason', 'Rule violation')
         ->call('ban');
 
@@ -280,7 +262,7 @@ it('requires a reason to ban', function (): void {
 
     Livewire::actingAs($admin)
         ->test('user.ban-action', ['user' => $user])
-        ->set('duration', '24_hours')
+        ->set('banDuration', '24_hours')
         ->set('reason', '   ')
         ->call('ban')
         ->assertHasErrors(['reason' => 'required']);
@@ -311,4 +293,22 @@ it('requires a reason to unban and records it', function (): void {
 
     expect($user->fresh()->isBanned())->toBeFalse()
         ->and($unban->reason)->toBe('Appeal accepted');
+});
+
+it('offers changing the ban only while the member is banned', function (): void {
+    $admin = User::factory()->admin()->create();
+    $user = User::factory()->create();
+
+    Livewire::actingAs($admin)->test('user.ban-action', ['user' => $user])->assertDontSee('Change Ban');
+
+    $user->ban();
+
+    $menu = Livewire::actingAs($admin)
+        ->test('user.ban-action', ['user' => $user->fresh()])
+        ->assertSeeInOrder(['Change Ban', 'Unban User'])
+        ->assertSeeHtml(sprintf("\$dispatch('change-ban', { userId: %d })", $user->id));
+
+    $user->unban();
+
+    $menu->dispatch('ban-changed')->assertDontSee('Change Ban');
 });

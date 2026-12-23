@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\Staff\BanUser;
 use App\Enums\ReportNoteKind;
 use App\Enums\ReportStatus;
 use App\Enums\TrackingEventType;
@@ -20,7 +21,7 @@ use App\Notifications\UserBannedNotification;
 use App\Services\ModeratorChatService;
 use App\Services\ReportActionService;
 use App\Support\DataTransferObjects\ReportLinkResult;
-use Carbon\CarbonInterface;
+use App\Traits\Livewire\PicksBanDuration;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -40,6 +41,7 @@ use Livewire\WithPagination;
 new #[Layout('layouts::base')] class extends Component
 {
     use AuthorizesRequests;
+    use PicksBanDuration;
     use WithPagination;
 
     /** Filter to show only unresolved reports */
@@ -67,10 +69,6 @@ new #[Layout('layouts::base')] class extends Component
 
     /** Whether the action modal is visible */
     public bool $showActionModal = false;
-
-    /** Ban duration for user bans */
-    #[Validate('required_if:selectedAction,ban_user|string|in:1_hour,24_hours,7_days,30_days,permanent')]
-    public string $banDuration = '24_hours';
 
     /** Whether to resolve the report after taking action */
     public bool $resolveAfterAction = false;
@@ -231,6 +229,7 @@ new #[Layout('layouts::base')] class extends Component
         $this->selectedAction = $action;
         $this->actionNote = '';
         $this->actionUserMessage = '';
+        $this->resetBanDuration();
         $this->banDuration = '24_hours';
         $this->resolveAfterAction = false;
         $this->showActionModal = true;
@@ -309,6 +308,10 @@ new #[Layout('layouts::base')] class extends Component
             $rules['actionUserMessage'] = 'required|string|max:1000';
         }
 
+        if ($this->selectedAction === 'ban_user') {
+            $rules = [...$rules, ...$this->banDurationRules()];
+        }
+
         $this->validate($rules);
 
         $reportAction = match ($this->selectedAction) {
@@ -334,7 +337,8 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         $this->showActionModal = false;
-        $this->reset(['activeReportId', 'actionNote', 'actionUserMessage', 'selectedAction', 'banDuration', 'resolveAfterAction']);
+        $this->reset(['activeReportId', 'actionNote', 'actionUserMessage', 'selectedAction', 'resolveAfterAction']);
+        $this->resetBanDuration();
 
         Flux::toast(text: 'Action taken and linked to report.');
         $this->dispatch('$refresh');
@@ -440,17 +444,10 @@ new #[Layout('layouts::base')] class extends Component
             eventType: TrackingEventType::USER_BAN,
             trackable: $user,
             actionCallback: function () use ($user): void {
-                $attributes = [
-                    'created_by_type' => User::class,
-                    'created_by_id' => auth()->id(),
-                    'comment' => $this->actionNote ?: null,
-                ];
+                /** @var User $staff */
+                $staff = auth()->user();
 
-                if ($this->banDuration !== 'permanent') {
-                    $attributes['expired_at'] = $this->getExpirationDate();
-                }
-
-                $ban = $user->ban($attributes);
+                $ban = resolve(BanUser::class)->createBan($staff, $user, $this->chosenBanDuration(), $this->actionNote);
                 $user->notify(new UserBannedNotification($ban));
 
                 // Also track from the banned user's perspective
@@ -728,20 +725,6 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         throw new RuntimeException('Cannot determine user to ban from report.');
-    }
-
-    /**
-     * Get the expiration date based on the selected duration.
-     */
-    private function getExpirationDate(): CarbonInterface
-    {
-        return match ($this->banDuration) {
-            '1_hour' => now()->addHour(),
-            '24_hours' => now()->addDay(),
-            '7_days' => now()->addWeek(),
-            '30_days' => now()->addMonth(),
-            default => now()->addHour(),
-        };
     }
 
     /**

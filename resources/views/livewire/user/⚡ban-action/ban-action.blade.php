@@ -1,6 +1,12 @@
 <div>
     @if ($user->isBanned())
         <flux:menu.item
+            x-on:click="$dispatch('change-ban', { userId: {{ $user->id }} })"
+            icon="pencil-square"
+        >
+            {{ __('Change Ban') }}
+        </flux:menu.item>
+        <flux:menu.item
             x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; $wire.showUnbanModal = true"
             icon="shield-check"
         >
@@ -63,20 +69,7 @@
                         </div>
                     </div>
 
-                    <div>
-                        <flux:radio.group
-                            wire:model.live="duration"
-                            label="{{ __('Ban Duration') }}"
-                            class="text-left"
-                        >
-                            @foreach ($this->getDurationOptions() as $value => $label)
-                                <flux:radio
-                                    value="{{ $value }}"
-                                    label="{{ $label }}"
-                                />
-                            @endforeach
-                        </flux:radio.group>
-                    </div>
+                    <x-moderation.ban-duration />
 
                     <div>
                         <flux:textarea

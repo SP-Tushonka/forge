@@ -6,6 +6,7 @@ use App\Models\Ban;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Notifications\UserBannedNotification;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -103,6 +104,39 @@ describe('Mail Message Content', function (): void {
     });
 });
 
+describe('Changed Ban', function (): void {
+    it('says the suspension changed', function (): void {
+        $user = User::factory()->create();
+        $ban = $user->ban(['comment' => 'Reduced after appeal', 'expired_at' => now()->addDays(3)]);
+
+        $notification = UserBannedNotification::forChange($ban);
+        $mailMessage = $notification->toMail($user);
+
+        expect($mailMessage->subject)->toBe('Your suspension has changed')
+            ->and($mailMessage->greeting)->toBe('Your suspension has changed')
+            ->and($mailMessage->introLines[0])->toBe(sprintf('The suspension of your %s account has changed. It now has the following details:', config('app.name')))
+            ->and($mailMessage->introLines[1])->toBe('**Duration:** Until '.now()->addDays(3)->format('F j, Y \a\t g:i A T'))
+            ->and($mailMessage->introLines[2])->toBe('**Reason:** Reduced after appeal')
+            ->and($notification->toArray($user)['changed'])->toBeTrue();
+    });
+
+    it('is titled as a change in the notification centre', function (bool $changed, string $title): void {
+        $record = new DatabaseNotification(['data' => ['reason' => 'Spam', 'is_permanent' => false, 'changed' => $changed]]);
+
+        expect(UserBannedNotification::presentDatabaseNotification($record)->headline[0]->text)->toBe($title);
+    })->with([[true, 'Suspension changed'], [false, 'Account suspension']]);
+
+    it('still sends a suspension that was queued before the flag existed', function (): void {
+        $user = User::factory()->create();
+
+        // Like unserialize(), this skips the constructor.
+        $queued = new ReflectionClass(UserBannedNotification::class)->newInstanceWithoutConstructor();
+        $queued->ban = $user->ban(['comment' => 'Spam']);
+
+        expect($queued->toMail($user)->subject)->toBe('Your account has been suspended');
+    });
+});
+
 describe('Database Notification Data', function (): void {
     it('creates correct database notification data for temporary ban', function (): void {
         $user = User::factory()->create();
@@ -155,7 +189,7 @@ describe('BanAction Integration', function (): void {
 
         Livewire::actingAs($admin)
             ->test('user.ban-action', ['user' => $user])
-            ->set('duration', '24_hours')
+            ->set('banDuration', '24_hours')
             ->set('reason', 'Testing ban notification')
             ->call('ban');
 
@@ -178,7 +212,7 @@ describe('BanAction Integration', function (): void {
 
         Livewire::actingAs($admin)
             ->test('user.ban-action', ['user' => $user])
-            ->set('duration', 'permanent')
+            ->set('banDuration', 'permanent')
             ->set('reason', 'Rule violation')
             ->call('ban');
 
@@ -203,7 +237,7 @@ describe('BanAction Integration', function (): void {
 
         Livewire::actingAs($admin)
             ->test('user.ban-action', ['user' => $user])
-            ->set('duration', '7_days')
+            ->set('banDuration', '7_days')
             ->set('reason', 'Rule violation')
             ->call('ban');
 
