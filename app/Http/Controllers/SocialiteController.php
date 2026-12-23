@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\BannedEmailException;
 use App\Exceptions\DiscordLinkRefusedException;
 use App\Exceptions\RegistrationsClosedException;
 use App\Models\User;
@@ -101,8 +102,8 @@ final class SocialiteController extends Controller
 
         try {
             $user = $this->socialiteService->findOrCreateUser($provider, $providerUser);
-        } catch (RegistrationsClosedException $registrationsClosedException) {
-            return to_route('login')->withErrors($registrationsClosedException->getMessage());
+        } catch (RegistrationsClosedException|BannedEmailException $exception) {
+            return to_route('login')->withErrors($exception->getMessage());
         }
 
         if (! $user instanceof User) {
