@@ -16,6 +16,10 @@ final class RejectBannedUser
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->routeIs('logout')) {
+            return $next($request);
+        }
+
         $user = $request->user();
 
         throw_if($user !== null && $user->isBanned(), AccountBannedException::class, $user);

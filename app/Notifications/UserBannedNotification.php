@@ -22,6 +22,9 @@ final class UserBannedNotification extends Notification implements Presentable, 
     use Queueable;
     use ThrottlesOutboundEmail;
 
+    /** Not a constructor argument, because notices queued before it existed need the default. */
+    public bool $changed = false;
+
     /**
      * Create a new notification instance.
      */
@@ -29,9 +32,17 @@ final class UserBannedNotification extends Notification implements Presentable, 
         public Ban $ban
     ) {}
 
+    public static function forChange(Ban $ban): self
+    {
+        $notification = new self($ban);
+        $notification->changed = true;
+
+        return $notification;
+    }
+
     public static function presentDatabaseNotification(DatabaseNotification $record): NotificationPresentation
     {
-        /** @var array{reason?: ?string, is_permanent?: bool} $data */
+        /** @var array{reason?: ?string, is_permanent?: bool, changed?: bool} $data */
         $data = $record->data;
 
         $isPermanent = (bool) ($data['is_permanent'] ?? false);
@@ -42,7 +53,7 @@ final class UserBannedNotification extends Notification implements Presentable, 
             iconName: 'no-symbol',
             iconColorRole: NotificationColorRole::Red,
             headline: [
-                HeadlineSegment::strong(__('Account suspension')),
+                HeadlineSegment::strong(($data['changed'] ?? false) ? __('Suspension changed') : __('Account suspension')),
                 HeadlineSegment::muted(' - '),
                 HeadlineSegment::accent($duration),
             ],
@@ -80,12 +91,15 @@ final class UserBannedNotification extends Notification implements Presentable, 
         /** @var string|null $comment */
         $comment = $this->ban->getAttribute('comment');
 
-        $subject = 'Your account has been suspended';
+        $subject = $this->changed ? 'Your suspension has changed' : 'Your account has been suspended';
+        $intro = $this->changed
+            ? 'The suspension of your %s account has changed. It now has the following details:'
+            : 'Your %s account has been suspended with the following details:';
 
         $message = (new NotificationMailMessage)
             ->subject($subject)
             ->greeting($subject)
-            ->line(sprintf('Your %s account has been suspended with the following details:', $appName));
+            ->line(sprintf($intro, $appName));
 
         if ($isPermanent) {
             $message->line('**Duration:** Permanent');
@@ -126,6 +140,7 @@ final class UserBannedNotification extends Notification implements Presentable, 
             'reason' => $this->ban->getAttribute('comment'),
             'expired_at' => $expiredAt?->toIso8601String(),
             'is_permanent' => $expiredAt === null,
+            'changed' => $this->changed,
             'created_at' => $createdAt?->toIso8601String(),
         ];
     }

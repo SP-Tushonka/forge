@@ -104,3 +104,18 @@ it('links an IP ban to the user whose panel it came from', function (): void {
     Livewire::test('pages::admin.moderation-history', ['type' => 'user', 'id' => $user->id])
         ->assertSee('Banned IP address');
 });
+
+it('offers changing a ban only for banned members and shows the new end', function (): void {
+    $user = User::factory()->create();
+
+    $page = Livewire::test('pages::admin.user-management')->assertDontSee('Change Ban');
+
+    $ban = $user->ban(['expired_at' => now()->addDays(7)]);
+    $page->dispatch('ban-changed')
+        ->assertSee('Change Ban')
+        ->assertSeeHtml(sprintf("\$dispatch('change-ban', { userId: %d })", $user->id))
+        ->assertSee(now()->addDays(7)->format('M j, Y g:i A'));
+
+    $ban->update(['expired_at' => now()->addDays(14)]);
+    $page->dispatch('ban-changed')->assertSee(now()->addDays(14)->format('M j, Y g:i A'));
+});

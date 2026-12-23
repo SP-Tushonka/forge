@@ -28,7 +28,7 @@ it('bans through BanUser and links only the USER_BAN entry', function (): void {
 
     Livewire::actingAs($this->staff)
         ->test('user.ban-action', ['user' => $this->target])
-        ->set('duration', 'permanent')
+        ->set('banDuration', 'permanent')
         ->set('reason', 'Repeated abuse')
         ->set('moderationReportId', $this->report->id)
         ->set('moderationResolveReport', true)
@@ -49,7 +49,7 @@ it('bans through BanUser and links only the USER_BAN entry', function (): void {
 it('requires a reason to resolve the report from the ban modal', function (): void {
     Livewire::actingAs($this->staff)
         ->test('user.ban-action', ['user' => $this->target])
-        ->set('duration', 'permanent')
+        ->set('banDuration', 'permanent')
         ->set('moderationReportId', $this->report->id)
         ->set('moderationResolveReport', true)
         ->call('ban')

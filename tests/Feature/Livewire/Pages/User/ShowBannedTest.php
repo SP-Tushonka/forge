@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Models\UserRole;
+use Livewire\Livewire;
 
 describe('banned user redirects', function (): void {
     it('redirects guests to banned page when viewing banned user profile', function (): void {
@@ -197,5 +198,31 @@ describe('non-banned user access', function (): void {
             'slug' => $user->slug,
         ]));
         $response->assertSuccessful();
+    });
+});
+
+describe('changing a ban from the profile', function (): void {
+    it('shows the new end without a reload', function (): void {
+        $member = User::factory()->create();
+        $ban = $member->ban(['expired_at' => now()->addDays(7)]);
+
+        $page = Livewire::actingAs(User::factory()->admin()->create())
+            ->test('pages::user.show', ['userId' => $member->id, 'slug' => $member->slug])
+            ->assertSeeLivewire('user.change-ban')
+            ->assertSee(now()->addDays(7)->format('M j, Y \a\t g:i A'));
+
+        $ban->update(['expired_at' => now()->addDays(14)]);
+
+        $page->dispatch('ban-changed')->assertSee(now()->addDays(14)->format('M j, Y \a\t g:i A'));
+    });
+
+    it('is not offered to moderators who cannot ban the member', function (): void {
+        $member = User::factory()->create();
+        $member->ban();
+
+        Livewire::actingAs(User::factory()->moderator()->create())
+            ->test('pages::user.show', ['userId' => $member->id, 'slug' => $member->slug])
+            ->assertDontSeeLivewire('user.change-ban')
+            ->assertDontSee('Change Ban');
     });
 });

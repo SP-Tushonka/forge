@@ -11,19 +11,32 @@ use App\Models\User;
 use App\Notifications\UserBannedNotification;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Gate;
+use InvalidArgumentException;
 
 final class BanUser
 {
+    public const array DURATIONS = [
+        '1_hour' => '1 Hour',
+        '24_hours' => '24 Hours',
+        '7_days' => '7 Days',
+        '14_days' => '14 Days',
+        '30_days' => '30 Days',
+        'permanent' => 'Permanent',
+    ];
+
     public static function expiryFor(string $duration): ?CarbonInterface
     {
-        return match ($duration) {
-            'permanent' => null,
-            '1_hour' => now()->addHour(),
-            '24_hours' => now()->addDay(),
-            '7_days' => now()->addWeek(),
-            '30_days' => now()->addMonth(),
-            default => now()->addHour(),
-        };
+        if ($duration === 'permanent') {
+            return null;
+        }
+
+        if (preg_match('/^(\d+)_(hour|day)s?$/D', $duration, $matches) !== 1) {
+            throw new InvalidArgumentException(sprintf('Unknown ban duration "%s".', $duration));
+        }
+
+        $amount = (int) $matches[1];
+
+        return $matches[2] === 'hour' ? now()->addHours($amount) : now()->addDays($amount);
     }
 
     public function execute(User $staff, User $target, string $duration, ?string $reason): void

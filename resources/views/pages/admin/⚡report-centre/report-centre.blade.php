@@ -1042,34 +1042,7 @@
                         @endif
 
                         @if ($selectedAction === 'ban_user')
-                            <div>
-                                <flux:radio.group
-                                    wire:model.live="banDuration"
-                                    label="{{ __('Ban Duration') }}"
-                                    class="text-left"
-                                >
-                                    <flux:radio
-                                        value="1_hour"
-                                        label="{{ __('1 Hour') }}"
-                                    />
-                                    <flux:radio
-                                        value="24_hours"
-                                        label="{{ __('24 Hours') }}"
-                                    />
-                                    <flux:radio
-                                        value="7_days"
-                                        label="{{ __('7 Days') }}"
-                                    />
-                                    <flux:radio
-                                        value="30_days"
-                                        label="{{ __('30 Days') }}"
-                                    />
-                                    <flux:radio
-                                        value="permanent"
-                                        label="{{ __('Permanent') }}"
-                                    />
-                                </flux:radio.group>
-                            </div>
+                            <x-moderation.ban-duration />
                         @endif
 
                         <div>

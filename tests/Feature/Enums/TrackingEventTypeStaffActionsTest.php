@@ -19,7 +19,13 @@ dataset('staff action event types', [
     TrackingEventType::USER_MOD_UNBLOCK,
     TrackingEventType::USER_ADDON_BLOCK,
     TrackingEventType::USER_ADDON_UNBLOCK,
+    TrackingEventType::USER_BAN_CHANGE,
 ]);
+
+it('keeps ban changes in the permanent ban trail and announces them to staff', function (): void {
+    expect(TrackingEventType::banAuditTrail())->toContain(TrackingEventType::USER_BAN_CHANGE)
+        ->and(TrackingEventType::USER_BAN_CHANGE->postsToStaffDiscord())->toBeTrue();
+});
 
 it('titles the warning chat entry and leaves it out of the permanent ban trail', function (): void {
     expect(TrackingEventType::USER_WARN->moderatorChatTitle())->toBe('Warning')
