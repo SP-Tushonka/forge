@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Exceptions\Api\V0\Handler as ApiV0ExceptionHandler;
 use App\Exceptions\Api\V0\InvalidQueryException;
 use App\Http\Middleware\ForcePublicViewpoint;
+use App\Http\Middleware\IssueFilesPass;
 use App\Http\Middleware\RecordApiUsage;
 use App\Http\Middleware\RejectBannedUser;
 use App\Http\Middleware\RejectMalformedUtf8;
@@ -65,6 +66,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // CF-Connecting-IP header before forwarding, so the app reads the true client without trusting arbitrary
         // X-Forwarded-For values sent on direct-to-origin requests.
         $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+
+        // The files pass goes first, outside EncryptCookies, because Cloudflare has to read its value.
+        $middleware->web(prepend: [IssueFilesPass::class]);
 
         // Protect against spam and track the signed-in user's device on the web middleware group.
         $middleware->web(append: [

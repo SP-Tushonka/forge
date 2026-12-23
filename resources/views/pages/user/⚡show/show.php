@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Ban;
+use App\Models\PublishingBlock;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\UserWarning;
@@ -100,6 +101,26 @@ new #[Layout('layouts::base')] class extends Component
     }
 
     /**
+     * Blocks the viewer may see; owners get them without the reason or who placed them.
+     *
+     * @return Collection<int, PublishingBlock>|null
+     */
+    public function visiblePublishingBlocks(): ?Collection
+    {
+        $viewer = auth()->user();
+
+        if (! $viewer?->can('viewPublishingBlocks', $this->user)) {
+            return null;
+        }
+
+        $blocks = $viewer->isModOrAdmin()
+            ? $this->user->publishingBlocks()->with('blockedBy')->oldest('id')->get()
+            : $this->user->publishingBlocks()->oldest('id')->get(['id', 'user_id', 'kind', 'created_at']);
+
+        return $blocks->isEmpty() ? null : $blocks;
+    }
+
+    /**
      * Resolve the robots meta directive for this profile. Profiles with no publicly visible mods or addons are marked
      * noindex so the large pool of content-less accounts stays out of the search index, matching the authors sitemap.
      * The public viewpoint (null viewer) is used so the verdict is the same for a guest crawler and the owner.
@@ -127,7 +148,8 @@ new #[Layout('layouts::base')] class extends Component
             'activeBan' => $this->getActiveBan(),
             'robots' => $this->getRobots(),
             'warnings' => $this->visibleWarnings(),
-            'warningsDetailed' => (bool) auth()->user()?->isModOrAdmin(),
+            'publishingBlocks' => $this->visiblePublishingBlocks(),
+            'viewerIsModOrAdmin' => (bool) auth()->user()?->isModOrAdmin(),
             'showModerationMenu' => Gate::any(['warn', 'ban'], $this->user) || Gate::allows('viewAny', Report::class),
         ];
     }

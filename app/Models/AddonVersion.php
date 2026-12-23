@@ -229,7 +229,8 @@ final class AddonVersion extends Model
 
         $this->refresh();
 
-        $this->addon->calculateDownloads();
+        // A download can be allowed while the relation's scope still hides the unpublished addon.
+        $this->addon()->withoutGlobalScope(PublishedScope::class)->firstOrFail()->calculateDownloads();
 
         return $this->downloads;
     }

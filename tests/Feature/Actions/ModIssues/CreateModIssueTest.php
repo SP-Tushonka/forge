@@ -8,6 +8,7 @@ use App\Enums\IssueNotificationLevel;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
 use App\Models\ModIssue;
+use App\Models\PublishingBlock;
 use App\Models\User;
 use App\Notifications\NewModIssueNotification;
 use Illuminate\Support\Facades\Notification;
@@ -107,6 +108,26 @@ it('notifies and subscribes only the owner and TriageIssues holders on a new iss
 
     Notification::assertSentTo([$this->mod->owner, $lua], NewModIssueNotification::class);
     Notification::assertNotSentTo($mira, NewModIssueNotification::class);
+});
+
+it('leaves a blocked owner out of the triagers', function (): void {
+    PublishingBlock::factory()->for($this->mod->owner)->create();
+
+    $issue = openIssue($this);
+
+    expect($issue->isUserSubscribed($this->mod->owner))->toBeFalse();
+    Notification::assertNotSentTo($this->mod->owner, NewModIssueNotification::class);
+    Notification::assertSentTo($this->author, NewModIssueNotification::class);
+});
+
+it('leaves a blocked teammate out of the triagers', function (): void {
+    PublishingBlock::factory()->for($this->author)->create();
+
+    $issue = openIssue($this);
+
+    expect($issue->isUserSubscribed($this->author))->toBeFalse();
+    Notification::assertNotSentTo($this->author, NewModIssueNotification::class);
+    Notification::assertSentTo($this->mod->owner, NewModIssueNotification::class);
 });
 
 it('refuses a type the mod does not accept', function (): void {

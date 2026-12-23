@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Fortify;
 
 use App\Models\User;
+use App\Rules\NotBannedEmail;
 use App\Rules\NotDisposableEmail;
 use App\Rules\NotReservedUserName;
 use App\Services\AccountRecoveryService;
@@ -34,7 +35,7 @@ final readonly class CreateNewUser implements CreatesNewUsers
     {
         Validator::make($input, [
             'name' => ['required', 'string', 'max:36', 'unique:users', new NotReservedUserName],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users', new NotDisposableEmail],
+            'email' => ['bail', 'required', 'string', 'email', 'max:255', 'unique:users', new NotDisposableEmail, new NotBannedEmail],
             'password' => $this->passwordRules(),
             'timezone' => ['required', 'string', 'in:'.implode(',', DateTimeZone::listIdentifiers())],
             'terms' => ['accepted', 'required'],

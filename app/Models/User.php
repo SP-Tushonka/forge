@@ -8,6 +8,7 @@ use App\Contracts\Commentable;
 use App\Contracts\Reportable;
 use App\Contracts\Trackable;
 use App\Enums\IssueNotificationLevel;
+use App\Enums\PublishingBlockKind;
 use App\Models\Scopes\ExcludeSystemUsersScope;
 use App\Notifications\ResetPassword;
 use App\Notifications\VerifyEmail;
@@ -108,6 +109,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property-read Collection<int, IgnoredUser> $ignoredUsers
  * @property-read Collection<int, OAuthConnection> $oAuthConnections
  * @property-read Collection<int, UserDevice> $devices
+ * @property-read Collection<int, PublishingBlock> $publishingBlocks
  *
  * @implements Commentable<self>
  */
@@ -630,11 +632,12 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     }
 
     /**
-     * Update the user's last seen timestamp.
+     * Update the user's last seen timestamp. Saved quietly because Scout re-indexes the user on every save, and the
+     * timestamp isn't in the search data.
      */
     public function updateLastSeen(): void
     {
-        $this->update(['last_seen_at' => now()]);
+        $this->updateQuietly(['last_seen_at' => now()]);
     }
 
     /**
@@ -774,6 +777,25 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     public function warnings(): HasMany
     {
         return $this->hasMany(UserWarning::class);
+    }
+
+    /**
+     * @return HasMany<PublishingBlock, $this>
+     */
+    public function publishingBlocks(): HasMany
+    {
+        return $this->hasMany(PublishingBlock::class);
+    }
+
+    /**
+     * Whether a block of this kind restricts the user. It never restricts anyone holding a moderator or staff role.
+     */
+    public function isBlockedFromPublishing(PublishingBlockKind $kind): bool
+    {
+        $this->loadMissing('publishingBlocks');
+
+        // The block before the role, so that only blocked members cost a role query.
+        return $this->publishingBlocks->contains('kind', $kind) && ! $this->isModOrAdmin();
     }
 
     /**

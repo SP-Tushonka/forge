@@ -11,6 +11,7 @@ use App\Models\ModList;
 use App\Models\ModListItem;
 use App\Models\ModUserDownload;
 use App\Models\ModVersion;
+use App\Models\PublishingBlock;
 use App\Models\SptVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -333,4 +334,34 @@ describe('collaborators', function (): void {
             ->get(route('mod.show', [$mod->id, $mod->slug]))
             ->assertDontSee(route('mod.version.create', ['mod' => $mod->id]));
     });
+});
+
+it('greys out the create button and says why', function (bool $blocked, string $message): void {
+    $mod = createVisibleModForShow(['addons_disabled' => false]);
+
+    if ($blocked) {
+        $user = User::factory()->withMfa()->create();
+        PublishingBlock::factory()->addons()->create(['user_id' => $user->id]);
+    } else {
+        $user = User::factory()->create();
+    }
+
+    $this->actingAs($user)->get(route('mod.show', [$mod->id, $mod->slug]))
+        ->assertOk()
+        ->assertSeeInOrder(['Create Addon', $message])
+        ->assertDontSee(route('addon.guidelines', ['mod' => $mod->id]));
+})->with([
+    'blocked' => [true, "You're blocked from addons. Your Moderator chat has the details."],
+    'no MFA' => [false, 'Your account must have MFA enabled to create a new addon.'],
+]);
+
+it('keeps the addon button for a member blocked only from mods', function (): void {
+    $mod = createVisibleModForShow(['addons_disabled' => false]);
+    $user = User::factory()->withMfa()->create();
+    PublishingBlock::factory()->create(['user_id' => $user->id]);
+
+    $this->actingAs($user)->get(route('mod.show', [$mod->id, $mod->slug]))
+        ->assertOk()
+        ->assertSeeHtml('data-test="create-addon"')
+        ->assertDontSee("You're blocked from");
 });

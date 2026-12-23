@@ -65,7 +65,7 @@
         />
     </x-slot>
 
-    <p><strong>Effective Date:</strong> August 26, 2025<br><strong>Last Updated:</strong> December 2, 2026</p>
+    <p><strong>Effective Date:</strong> August 26, 2025<br><strong>Last Updated:</strong> December 23, 2026</p>
 
     <h2 id="community-vision">1. Our Community Vision</h2>
 
@@ -384,6 +384,11 @@
         are serving a temporary ban, for example for an earlier violation found later; if it reaches the next step, the
         new ban starts then.</p>
 
+    <p>Staff may also block you from mods, from addons, or from both. A block unpublishes the ones you own. Until staff
+        lift it, you can't create, edit, publish or otherwise manage any, including ones you help with, but you can
+        still delete your own. You can still comment and use the rest of the site. You'll get a message from Moderator
+        explaining why.</p>
+
     <h4 id="factors-considered">Factors Considered:</h4>
     <ul>
         <li>Severity of the violation</li>
@@ -538,5 +543,5 @@
             >Content Guidelines</a>, and <a href="{{ route('static.dmca') }}">DMCA Copyright Notice</a> to govern your
             use of The Forge.</em></p>
 
-    <p><em>Last updated: December 2, 2026</em></p>
+    <p><em>Last updated: December 23, 2026</em></p>
 </x-layouts::static-toc>

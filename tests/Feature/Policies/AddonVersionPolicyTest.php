@@ -247,6 +247,16 @@ describe('download', function (): void {
 
         expect($this->policy->download(null, $version))->toBeTrue();
     });
+
+    it('returns false for guests when the version is unpublished or scheduled', function (): void {
+        $addon = Addon::factory()->create();
+
+        foreach ([null, now()->addDay()] as $publishedAt) {
+            $version = AddonVersion::factory()->for($addon)->create(['published_at' => $publishedAt]);
+
+            expect($this->policy->download(null, $version))->toBeFalse();
+        }
+    });
 });
 
 describe('disable', function (): void {

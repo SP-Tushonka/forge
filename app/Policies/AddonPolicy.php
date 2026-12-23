@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Enums\CollaboratorPermission;
+use App\Enums\PublishingBlockKind;
 use App\Models\Addon;
 use App\Models\Mod;
 use App\Models\Scopes\PublishedScope;
@@ -57,6 +58,10 @@ final class AddonPolicy
      */
     public function create(User $user, Mod $mod): Response
     {
+        if ($user->isBlockedFromPublishing(PublishingBlockKind::Addon)) {
+            return Response::deny(PublishingBlockKind::Addon->blockedMemberMessage());
+        }
+
         // Must have MFA enabled
         if (! $user->hasMfaEnabled()) {
             return Response::deny(__('Your account must have MFA enabled to create a new addon.'));
@@ -180,6 +185,10 @@ final class AddonPolicy
 
         if (! $addon->collaboratorCan($user, CollaboratorPermission::EditDetails)) {
             return Response::deny(__('You are not authorized to publish this addon.'));
+        }
+
+        if ($addon->publishingRefused()) {
+            return Response::deny($addon->publishingRefusedMessage());
         }
 
         if (! $addon->mod?->isPublished()) {

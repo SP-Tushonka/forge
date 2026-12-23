@@ -123,7 +123,7 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         $timezone = auth()->user()->timezone ?? 'UTC';
-        $publishedAtCarbon = $this->publishedAtValue($timezone);
+        $publishedAtCarbon = $this->publishedAtValue($this->mod, $timezone);
 
         if ($this->requiresLicenseReverification($this->mod, $publishedAtCarbon)) {
             $currentUser = auth()->user();

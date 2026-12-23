@@ -107,6 +107,21 @@
                                             @can('warn', $user)
                                                 <livewire:user.warn-action :user="$user" />
                                             @endcan
+                                            @foreach (\App\Enums\PublishingBlockKind::cases() as $kind)
+                                                @php
+                                                    $ability = $user->publishingBlocks->contains('kind', $kind)
+                                                        ? 'unblockFromPublishing'
+                                                        : 'blockFromPublishing';
+                                                @endphp
+
+                                                @can($ability, $user)
+                                                    <livewire:user.publishing-block-action
+                                                        :user="$user"
+                                                        :kind="$kind"
+                                                        wire:key="publishing-block-{{ $kind->value }}"
+                                                    />
+                                                @endcan
+                                            @endforeach
                                             @can('ban', $user)
                                                 <livewire:user.ban-action :user="$user" />
                                             @endcan
@@ -197,7 +212,16 @@
                     <div class="lg:hidden">
                         <x-user.warnings-card
                             :warnings="$warnings"
-                            :detailed="$warningsDetailed"
+                            :detailed="$viewerIsModOrAdmin"
+                        />
+                    </div>
+                @endif
+
+                @if ($publishingBlocks)
+                    <div class="lg:hidden">
+                        <x-user.publishing-blocks-card
+                            :blocks="$publishingBlocks"
+                            :detailed="$viewerIsModOrAdmin"
                         />
                     </div>
                 @endif
@@ -385,7 +409,16 @@
                     <div class="hidden w-full lg:block">
                         <x-user.warnings-card
                             :warnings="$warnings"
-                            :detailed="$warningsDetailed"
+                            :detailed="$viewerIsModOrAdmin"
+                        />
+                    </div>
+                @endif
+
+                @if ($publishingBlocks)
+                    <div class="hidden w-full lg:block">
+                        <x-user.publishing-blocks-card
+                            :blocks="$publishingBlocks"
+                            :detailed="$viewerIsModOrAdmin"
                         />
                     </div>
                 @endif

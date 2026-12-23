@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Exceptions\BannedEmailException;
 use App\Exceptions\EmailAlreadyRegisteredException;
 use App\Exceptions\RegistrationsClosedException;
 use App\Jobs\DownloadUserAvatar;
+use App\Models\Ban;
 use App\Models\OAuthConnection;
 use App\Models\Scopes\ExcludeSystemUsersScope;
 use App\Models\User;
@@ -24,6 +26,7 @@ final readonly class SocialiteService
      * Find an existing user by OAuth connection or create a new one.
      *
      * @throws RegistrationsClosedException when the user is unknown and registration is disabled
+     * @throws BannedEmailException when the user is unknown and a ban in force holds the address
      */
     public function findOrCreateUser(string $provider, ProviderUser $providerUser): ?User
     {
@@ -80,7 +83,10 @@ final readonly class SocialiteService
             return null;
         }
 
-        throw_if(! Features::enabled(Features::registration()) && ! User::whereEmail($email)->exists(), RegistrationsClosedException::class);
+        $isNew = ! User::whereEmail($email)->exists();
+
+        throw_if($isNew && ! Features::enabled(Features::registration()), RegistrationsClosedException::class);
+        throw_if($isNew && Ban::coversEmail($email), BannedEmailException::class);
 
         return $this->createNewConnection($provider, $email, $providerUser, $mfaStatus);
     }

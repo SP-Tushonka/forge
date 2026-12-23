@@ -73,8 +73,15 @@ final class VerifyModClaimJob implements ShouldBeUnique, ShouldQueue
                 continue;
             }
 
-            if ($claims->award($claim, $method, $url)) {
+            $outcome = $claims->award($claim, $method, $url);
+
+            if ($outcome === ClaimAttemptOutcome::Verified) {
                 return new ClaimAttempt(ClaimAttemptOutcome::Verified, claim: $claim->refresh());
+            }
+
+            // The claim stays pending, so it can still be awarded once the block is lifted.
+            if ($outcome === ClaimAttemptOutcome::ClaimantBlocked) {
+                return new ClaimAttempt($outcome, claim: $claim);
             }
 
             // yet again, someone got there first

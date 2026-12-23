@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
 use App\Models\Addon;
+use App\Models\AddonVersion;
 use App\Models\License;
 use App\Models\Mod;
 use App\Models\ModVersion;
@@ -12,6 +13,8 @@ use App\Models\SptVersion;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Queue;
+use Laravel\Scout\Jobs\MakeSearchable;
 use Livewire\Livewire;
 
 beforeEach(function (): void {
@@ -628,3 +631,23 @@ describe('parent mod team', function (): void {
             ->assertDontSeeLivewire('addon.action');
     });
 });
+
+it('indexes a detached addon only when it is searchable', function (bool $published): void {
+    $owner = User::factory()->create();
+    $mod = Mod::factory()->create(['owner_id' => $owner->id]);
+    $addon = Addon::factory()->for($mod)->create(['owner_id' => $owner->id, 'published_at' => $published ? now()->subDay() : null]);
+    AddonVersion::factory()->for($addon)->create(['published_at' => now()->subDay()]);
+    Queue::fake();
+    config()->set('scout.queue', true);
+
+    Livewire::actingAs($owner)
+        ->test('addon.action', getAddonActionProps($addon))
+        ->call('detach')
+        ->assertHasNoErrors();
+
+    $indexesAddon = fn (MakeSearchable $job): bool => $job->models->first() instanceof Addon;
+
+    $published
+        ? Queue::assertPushed(MakeSearchable::class, $indexesAddon)
+        : Queue::assertNotPushed(MakeSearchable::class, $indexesAddon);
+})->with(['published' => true, 'unpublished' => false]);

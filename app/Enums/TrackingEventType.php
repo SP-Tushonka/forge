@@ -185,6 +185,14 @@ enum TrackingEventType: string
 
     case USER_WARN = 'user_warn';
 
+    case USER_MOD_BLOCK = 'user_mod_block';
+
+    case USER_MOD_UNBLOCK = 'user_mod_unblock';
+
+    case USER_ADDON_BLOCK = 'user_addon_block';
+
+    case USER_ADDON_UNBLOCK = 'user_addon_unblock';
+
     case MOD_FEATURE = 'mod_feature';
 
     case MOD_UNFEATURE = 'mod_unfeature';
@@ -391,6 +399,10 @@ enum TrackingEventType: string
             self::USER_PHOTO_REMOVE => 'Removed profile image',
             self::USER_PROFILE_EDIT => 'Edited user profile',
             self::USER_WARN => 'Warned user',
+            self::USER_MOD_BLOCK => 'Blocked user from mods',
+            self::USER_MOD_UNBLOCK => 'Unblocked user from mods',
+            self::USER_ADDON_BLOCK => 'Blocked user from addons',
+            self::USER_ADDON_UNBLOCK => 'Unblocked user from addons',
             self::COLLABORATOR_INVITE => 'Invited collaborator',
             self::COLLABORATOR_ACCEPT => 'Accepted collaborator invite',
             self::COLLABORATOR_DECLINE => 'Declined collaborator invite',
@@ -508,6 +520,10 @@ enum TrackingEventType: string
             self::USER_PHOTO_REMOVE => 'A staff member removed a profile image from this account',
             self::USER_PROFILE_EDIT => "A staff member edited this account's profile",
             self::USER_WARN => 'Moderator issued a warning to a user',
+            self::USER_MOD_BLOCK => 'A staff member blocked this account from mods',
+            self::USER_MOD_UNBLOCK => "A staff member lifted this account's block from mods",
+            self::USER_ADDON_BLOCK => 'A staff member blocked this account from addons',
+            self::USER_ADDON_UNBLOCK => "A staff member lifted this account's block from addons",
             self::COLLABORATOR_INVITE => 'User invited someone to the team of a mod or addon',
             self::COLLABORATOR_ACCEPT => 'User accepted an invitation to join the team of a mod or addon',
             self::COLLABORATOR_DECLINE => 'User declined an invitation to join the team of a mod or addon',
@@ -533,7 +549,8 @@ enum TrackingEventType: string
             self::USER_BAN, self::USER_UNBAN, self::USER_BANNED, self::USER_UNBANNED, self::ALT_INVESTIGATION,
             self::USER_EMAIL_CHANGE, self::USER_EMAIL_REMOVE, self::USER_PASSWORD_RESET_SENT,
             self::USER_PASSWORD_INVALIDATE, self::USER_MFA_REMOVE, self::USER_DISCORD_UNLINK,
-            self::USER_ACCOUNT_LOCK, self::USER_PHOTO_REMOVE, self::USER_PROFILE_EDIT, self::USER_WARN => User::class,
+            self::USER_ACCOUNT_LOCK, self::USER_PHOTO_REMOVE, self::USER_PROFILE_EDIT, self::USER_WARN,
+            self::USER_MOD_BLOCK, self::USER_MOD_UNBLOCK, self::USER_ADDON_BLOCK, self::USER_ADDON_UNBLOCK => User::class,
             self::MOD_LIST_DISABLE, self::MOD_LIST_ENABLE, self::MOD_LIST_DELETE => ModList::class,
             self::ISSUE_CREATE, self::ISSUE_EDIT, self::ISSUE_DELETE, self::ISSUE_RESTORE, self::ISSUE_REPORT, self::ISSUE_REACT, self::ISSUE_UNREACT => ModIssue::class,
             self::ISSUE_BAN, self::ISSUE_UNBAN => Mod::class,
@@ -654,6 +671,10 @@ enum TrackingEventType: string
             self::USER_PHOTO_REMOVE => 'photo',
             self::USER_PROFILE_EDIT => 'pencil-square',
             self::USER_WARN => 'exclamation-triangle',
+            self::USER_MOD_BLOCK => 'lock-closed',
+            self::USER_MOD_UNBLOCK => 'lock-open',
+            self::USER_ADDON_BLOCK => 'lock-closed',
+            self::USER_ADDON_UNBLOCK => 'lock-open',
             self::COLLABORATOR_INVITE => 'user-plus',
             self::COLLABORATOR_ACCEPT => 'check-circle',
             self::COLLABORATOR_DECLINE, self::COLLABORATOR_CANCEL => 'x-circle',
@@ -775,6 +796,8 @@ enum TrackingEventType: string
             self::EMOJI_UPDATE => 'amber',
             self::EMOJI_DELETE => 'red',
             self::USER_EMAIL_CHANGE, self::USER_PASSWORD_RESET_SENT, self::USER_PHOTO_REMOVE, self::USER_PROFILE_EDIT, self::USER_WARN => 'amber',
+            self::USER_MOD_BLOCK, self::USER_ADDON_BLOCK => 'red',
+            self::USER_MOD_UNBLOCK, self::USER_ADDON_UNBLOCK => 'green',
             self::USER_EMAIL_REMOVE, self::USER_PASSWORD_INVALIDATE, self::USER_MFA_REMOVE,
             self::USER_DISCORD_UNLINK, self::USER_ACCOUNT_LOCK => 'red',
 
@@ -859,6 +882,10 @@ enum TrackingEventType: string
             self::USER_PHOTO_REMOVE => 'Profile image removed',
             self::USER_PROFILE_EDIT => 'Profile edited',
             self::USER_WARN => 'Warning',
+            self::USER_MOD_BLOCK => 'Blocked from mods',
+            self::USER_MOD_UNBLOCK => 'Unblocked from mods',
+            self::USER_ADDON_BLOCK => 'Blocked from addons',
+            self::USER_ADDON_UNBLOCK => 'Unblocked from addons',
             self::USER_EMAIL_CHANGE => 'Email address changed',
             self::USER_EMAIL_REMOVE => 'Email address removed',
             self::USER_PASSWORD_RESET_SENT => 'Password reset email sent',
@@ -940,6 +967,10 @@ enum TrackingEventType: string
             self::USER_PHOTO_REMOVE,
             self::USER_PROFILE_EDIT,
             self::USER_WARN,
+            self::USER_MOD_BLOCK,
+            self::USER_MOD_UNBLOCK,
+            self::USER_ADDON_BLOCK,
+            self::USER_ADDON_UNBLOCK,
             self::ISSUE_BAN,
             self::ISSUE_UNBAN,
             self::COMMENTING_BAN,
@@ -967,6 +998,10 @@ enum TrackingEventType: string
             self::COMMENTING_BAN,
             self::COMMENTING_UNBAN,
             self::USER_WARN,
+            self::USER_MOD_BLOCK,
+            self::USER_MOD_UNBLOCK,
+            self::USER_ADDON_BLOCK,
+            self::USER_ADDON_UNBLOCK,
             self::USER_ACCOUNT_LOCK,
             self::USER_EMAIL_CHANGE,
             self::USER_EMAIL_REMOVE,

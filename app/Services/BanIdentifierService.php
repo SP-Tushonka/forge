@@ -12,16 +12,16 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Copies a banned account's email addresses, IP addresses and device hashes onto its ban, so the ban stays
- * enforceable after the 12-month prune or the account's own deletion removes them everywhere else.
- * data:prune-personal clears the copy once the ban ends.
+ * enforceable after the 12-month prune or the account's own deletion removes them everywhere else. A repeat capture
+ * only ever adds to the copy. data:prune-personal clears it once the ban ends.
  */
 final class BanIdentifierService
 {
     public function capture(Ban $ban, User $user): void
     {
-        $emails = $this->emails($user);
-        $ips = $this->ips($user);
-        $devices = $this->devices($user);
+        $emails = $this->emails($user, $ban->subject_emails ?? []);
+        $ips = array_values(array_unique([...$ban->subject_ips ?? [], ...$this->ips($user)]));
+        $devices = array_values(array_unique([...$ban->subject_devices ?? [], ...$this->devices($user)]));
 
         $ban->forceFill([
             'subject_emails' => $emails === [] ? null : $emails,
@@ -31,16 +31,17 @@ final class BanIdentifierService
     }
 
     /**
-     * The account address and any linked provider address. Archived Hub accounts hold an undeliverable placeholder, and
-     * their real address survives only as the account's one-way email tombstone.
+     * The held addresses, the account address and any linked provider address. Archived Hub accounts hold an
+     * undeliverable placeholder, and their real address survives only as the account's one-way email tombstone.
      *
+     * @param  list<string>  $held
      * @return list<string>
      */
-    private function emails(User $user): array
+    private function emails(User $user, array $held): array
     {
         $emails = [];
 
-        foreach ([$user->email, ...$user->oAuthConnections()->pluck('email')->all()] as $email) {
+        foreach ([...$held, $user->email, ...$user->oAuthConnections()->pluck('email')->all()] as $email) {
             if (is_string($email) && $email !== '' && ! str_ends_with($email, '@unclaimed.invalid')) {
                 $emails[mb_strtolower($email)] ??= $email;
             }

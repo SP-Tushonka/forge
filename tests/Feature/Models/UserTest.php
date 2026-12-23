@@ -15,6 +15,8 @@ use App\Models\UserRole;
 use App\Policies\UserPolicy;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Laravel\Scout\Jobs\MakeSearchable;
 
 describe('roles', function (): void {
     describe('role presentation', function (): void {
@@ -809,5 +811,21 @@ describe('ban in force', function (): void {
 
         expect($user->banInForce())->toBeNull()
             ->and($user->isPermanentlyBanned())->toBeFalse();
+    });
+});
+
+describe('last seen', function (): void {
+    it('records when the user was last seen without resyncing the search index', function (): void {
+        $this->freezeSecond();
+        // The collection Scout engine no-ops writes, so force the queued path to make a resync assertable.
+        config(['scout.queue' => true]);
+        $user = User::factory()->create(['last_seen_at' => now()->subHour()]);
+
+        Queue::fake([MakeSearchable::class]);
+
+        $user->updateLastSeen();
+
+        expect($user->fresh()->last_seen_at->equalTo(now()))->toBeTrue();
+        Queue::assertNotPushed(MakeSearchable::class);
     });
 });

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\ClaimAttemptOutcome;
 use App\Enums\ClaimVerificationMethod;
 use App\Enums\ModClaimStatus;
 use App\Enums\TrackingEventType;
@@ -88,7 +89,8 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
     }
 
     /**
-     * Grant or reject the pending claim. An approval only succeeds while the mod is still unowned.
+     * Grant or reject the pending claim. An approval only succeeds while the mod is still unowned and the claimant is
+     * not blocked from mods.
      */
     public function decide(ModClaimService $claims, ModeratorChatService $chats): void
     {
@@ -118,7 +120,11 @@ new #[Layout('layouts::base')] #[Title('Mod Claims - The Forge')] class extends 
 
     private function approve(ModClaim $claim, ModClaimService $claims, ModeratorChatService $chats): void
     {
-        if ($claims->award($claim, ClaimVerificationMethod::Manual)) {
+        $outcome = $claims->award($claim, ClaimVerificationMethod::Manual);
+
+        if ($outcome === ClaimAttemptOutcome::ClaimantBlocked) {
+            Flux::toast(heading: __('Claimant is blocked'), text: __("They are blocked from mods, so they can't be given this one. The claim stays open."), variant: 'danger');
+        } elseif ($outcome === ClaimAttemptOutcome::Verified) {
             $event = Track::eventSync(TrackingEventType::MOD_CLAIM_VERIFIED, $claim->mod, isModerationAction: true, reason: $this->claimReason);
 
             $chats->postActionEntry($event, $claim, $this->claimUserMessage);

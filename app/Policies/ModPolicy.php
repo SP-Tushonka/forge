@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Enums\CollaboratorPermission;
+use App\Enums\PublishingBlockKind;
 use App\Models\Mod;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -49,6 +50,10 @@ final class ModPolicy
      */
     public function create(User $user): Response
     {
+        if ($user->isBlockedFromPublishing(PublishingBlockKind::Mod)) {
+            return Response::deny(PublishingBlockKind::Mod->blockedMemberMessage());
+        }
+
         return $user->hasMfaEnabled()
             ? Response::allow()
             : Response::deny(__('Your account must have MFA enabled to create a new mod.'));
@@ -231,7 +236,7 @@ final class ModPolicy
             return false;
         }
 
-        return $mod->collaboratorCan($user, CollaboratorPermission::EditDetails);
+        return $mod->collaboratorCan($user, CollaboratorPermission::EditDetails) && ! $mod->publishingRefused();
     }
 
     /**

@@ -339,6 +339,40 @@ describe('warn and viewWarnings Policy Methods', function (): void {
     });
 });
 
+describe('publishing block Policy Methods', function (): void {
+    it('lets only staff block and lift', function (): void {
+        foreach ([$this->otherUser, $this->moderator, $this->seniorModerator] as $actor) {
+            expect($this->policy->blockFromPublishing($actor, $this->user))->toBeFalse()
+                ->and($this->policy->unblockFromPublishing($actor, $this->user))->toBeFalse();
+        }
+
+        expect($this->policy->blockFromPublishing($this->admin, $this->user))->toBeTrue()
+            ->and($this->policy->unblockFromPublishing($this->admin, $this->user))->toBeTrue();
+    });
+
+    it('never blocks anyone holding a role, but lifts their block', function (): void {
+        $otherAdmin = User::factory()->admin()->create();
+
+        foreach ([$this->moderator, $this->seniorModerator, $otherAdmin] as $target) {
+            expect($this->policy->blockFromPublishing($this->admin, $target))->toBeFalse()
+                ->and($this->policy->unblockFromPublishing($this->admin, $target))->toBeTrue();
+        }
+    });
+
+    it('never lets staff act on themselves', function (): void {
+        expect($this->policy->blockFromPublishing($this->admin, $this->admin))->toBeFalse()
+            ->and($this->policy->unblockFromPublishing($this->admin, $this->admin))->toBeFalse();
+    });
+
+    it('lets the member and every moderator role view blocks', function (): void {
+        expect($this->policy->viewPublishingBlocks($this->user, $this->user))->toBeTrue()
+            ->and($this->policy->viewPublishingBlocks($this->moderator, $this->user))->toBeTrue()
+            ->and($this->policy->viewPublishingBlocks($this->seniorModerator, $this->user))->toBeTrue()
+            ->and($this->policy->viewPublishingBlocks($this->admin, $this->user))->toBeTrue()
+            ->and($this->policy->viewPublishingBlocks($this->otherUser, $this->user))->toBeFalse();
+    });
+});
+
 describe('ignoreContent', function (): void {
     it('allows ignoring another user, staff included', function (): void {
         expect($this->user->can('ignoreContent', $this->otherUser))->toBeTrue()

@@ -77,6 +77,25 @@ it('keeps the ban and refreshes its copy when the banned account is deleted', fu
         ->and($ban->subject_ips)->toBe(['203.0.113.5']);
 });
 
+it('keeps what the ban already holds once the account no longer has it', function (): void {
+    $user = User::factory()->create(['email' => 'old@example.com']);
+    trackedVisit($user, '203.0.113.1');
+    $device = UserDevice::factory()->for($user)->create();
+    $ban = $user->ban();
+
+    TrackingEvent::query()->delete();
+    $device->delete();
+    $user->forceFill(['email' => 'new@example.com'])->save();
+    trackedVisit($user, '203.0.113.2');
+
+    $user->delete();
+
+    $ban = Ban::query()->findOrFail($ban->id);
+    expect($ban->subject_emails)->toBe(['old@example.com', 'new@example.com'])
+        ->and($ban->subject_ips)->toBe(['203.0.113.1', '203.0.113.2'])
+        ->and($ban->subject_devices)->toBe([$device->device_hash]);
+});
+
 it('backfills bans already in force and skips lifted ones', function (): void {
     $active = User::factory()->create(['email' => 'active@example.com']);
     $activeBan = $active->ban();

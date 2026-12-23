@@ -6,6 +6,7 @@ use App\Jobs\GenerateThumbnailVariants;
 use App\Models\Addon;
 use App\Models\License;
 use App\Models\Mod;
+use App\Models\PublishingBlock;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -163,3 +164,13 @@ describe('thumbnail variants', function (): void {
         Queue::assertNotPushed(GenerateThumbnailVariants::class);
     });
 });
+
+it('refuses the create pages with the block message', function (string $route): void {
+    $user = User::factory()->withMfa()->create();
+    $mod = Mod::factory()->addonsEnabled()->create();
+    PublishingBlock::factory()->addons()->create(['user_id' => $user->id]);
+
+    $this->actingAs($user)->get(route($route, $mod->id))
+        ->assertForbidden()
+        ->assertSee("You're blocked from addons. Your Moderator chat has the details.");
+})->with(['addon.guidelines', 'addon.create']);

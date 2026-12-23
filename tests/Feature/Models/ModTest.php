@@ -20,7 +20,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Laravel\Scout\Jobs\MakeSearchable;
 use Livewire\Livewire;
 
 describe('Mod model', function (): void {
@@ -2560,3 +2562,25 @@ describe('Cheat Notice', function (): void {
         });
     });
 });
+
+it('indexes a mod after a large download recount only while it is visible', function (bool $visible): void {
+    $mod = visibleMod();
+    // Creating the mod cached the active SPT versions before its own existed.
+    Cache::forget('active_spt_versions_for_search');
+    if (! $visible) {
+        Mod::query()->whereKey($mod->id)->update(['published_at' => null]);
+    }
+
+    DB::table('mod_versions')->where('mod_id', $mod->id)->update(['downloads' => 100]);
+    Cache::forever('mod_downloads_cached_'.$mod->id, 0);
+    Queue::fake();
+    config()->set('scout.queue', true);
+
+    $mod->calculateDownloads();
+
+    $indexesMod = fn (MakeSearchable $job): bool => $job->models->first() instanceof Mod;
+
+    $visible
+        ? Queue::assertPushed(MakeSearchable::class, $indexesMod)
+        : Queue::assertNotPushed(MakeSearchable::class, $indexesMod);
+})->with(['visible' => true, 'unpublished' => false]);

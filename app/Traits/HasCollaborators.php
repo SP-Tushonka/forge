@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Traits;
 
 use App\Enums\CollaboratorPermission;
+use App\Enums\PublishingBlockKind;
 use App\Models\Collaborator;
 use App\Models\CollaboratorGrant;
 use App\Models\CollaboratorInvitation;
@@ -84,11 +85,10 @@ trait HasCollaborators
             return false;
         }
 
-        if ($user->id === $this->owner_id) {
-            return true;
-        }
+        $holds = $user->id === $this->owner_id || ($this->membershipFor($user)?->holds($permission) ?? false);
 
-        return $this->membershipFor($user)?->holds($permission) ?? false;
+        // The block is checked last, so only someone who would otherwise hold the right costs a lookup.
+        return $holds && ! $user->isBlockedFromPublishing(PublishingBlockKind::for($this));
     }
 
     public function membershipFor(User $user): ?Collaborator
@@ -101,7 +101,7 @@ trait HasCollaborators
     }
 
     /**
-     * The owner (if any) plus the members holding the permission.
+     * The owner (if any) plus the members holding the permission, leaving out anyone blocked from this kind.
      *
      * @return Collection<int, User>
      */
@@ -119,7 +119,11 @@ trait HasCollaborators
 
         $owner = $this->owner_id === null ? null : User::query()->find($this->owner_id);
 
-        return new Collection(collect([$owner])->merge($members)->filter()->unique('id')->values()->all());
+        $holders = new Collection(collect([$owner])->merge($members)->filter()->unique('id')->values()->all());
+        $holders->loadMissing('publishingBlocks');
+        $kind = PublishingBlockKind::for($this);
+
+        return $holders->reject(fn (User $user): bool => $user->isBlockedFromPublishing($kind))->values();
     }
 
     /**
