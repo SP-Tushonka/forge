@@ -46,13 +46,13 @@ function banDialog(string $dialog, User $target): array
     };
 }
 
-dataset('ban dialogs', ['profile', 'user management', 'report centre']);
+dataset('ban forms', ['profile', 'user management', 'report centre']);
 
 it('offers the lengths in order', function (string $dialog): void {
     [$page] = banDialog($dialog, $this->target);
 
     $page->assertSeeInOrder(['1 Hour', '24 Hours', '7 Days', '14 Days', '30 Days', 'Permanent', 'Custom']);
-})->with('ban dialogs');
+})->with('ban forms');
 
 it('bans for the chosen length', function (string $dialog, string $duration, string $amount, string $unit, int $hours): void {
     [$page, $submit] = banDialog($dialog, $this->target);
@@ -62,7 +62,7 @@ it('bans for the chosen length', function (string $dialog, string $duration, str
         ->assertHasNoErrors();
 
     expect($this->target->bans()->sole()->expired_at?->toIso8601String())->toBe(now()->addHours($hours)->toIso8601String());
-})->with('ban dialogs')->with([
+})->with('ban forms')->with([
     'a preset' => ['14_days', '', 'hours', 336],
     'a custom length' => ['custom', '36', 'hours', 36],
     'a preset picked after typing a custom length' => ['7_days', '99', 'days', 168],
@@ -106,7 +106,7 @@ it('shows the limits when a custom length is refused', function (string $dialog)
         ->assertSee('Enter a whole number, from 1 to 1440 hours or 1 to 60 days.');
 
     expect($this->target->fresh()->isBanned())->toBeFalse();
-})->with('ban dialogs');
+})->with('ban forms');
 
 it('refuses a missing or unknown length', function (string $dialog, string $duration): void {
     [$page, $submit] = banDialog($dialog, $this->target);
@@ -116,7 +116,7 @@ it('refuses a missing or unknown length', function (string $dialog, string $dura
         ->assertHasErrors(['banDuration']);
 
     expect($this->target->fresh()->isBanned())->toBeFalse();
-})->with('ban dialogs')->with(['', '3_days']);
+})->with('ban forms')->with(['', '3_days']);
 
 it('starts clean after a custom ban', function (string $dialog): void {
     [$page, $submit] = banDialog($dialog, $this->target);
@@ -127,7 +127,7 @@ it('starts clean after a custom ban', function (string $dialog): void {
         ->assertSet('banDuration', '')
         ->assertSet('customBanAmount', '')
         ->assertSet('customBanUnit', 'hours');
-})->with('ban dialogs');
+})->with('ban forms');
 
 it('starts clean for the next ban after a refused length', function (string $dialog): void {
     [$page, $submit] = banDialog($dialog, $this->target);
@@ -154,4 +154,4 @@ it('offers keeping the current end only when changing a ban', function (string $
         ->assertHasErrors(['banDuration']);
 
     expect($this->target->fresh()->isBanned())->toBeFalse();
-})->with('ban dialogs');
+})->with('ban forms');
