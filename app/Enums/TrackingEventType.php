@@ -154,6 +154,8 @@ enum TrackingEventType: string
 
     case USER_UNBAN = 'user_unban';
 
+    case USER_BAN_CHANGE = 'user_ban_change';
+
     /** User received moderation actions (from banned user's perspective) */
     case USER_BANNED = 'user_banned';
 
@@ -273,6 +275,7 @@ enum TrackingEventType: string
         return [
             self::USER_BAN,
             self::USER_UNBAN,
+            self::USER_BAN_CHANGE,
             self::USER_BANNED,
             self::USER_UNBANNED,
             self::IP_BAN,
@@ -363,6 +366,7 @@ enum TrackingEventType: string
             self::ACCOUNT_DELETE => 'Deleted account',
             self::USER_BAN => 'Banned user',
             self::USER_UNBAN => 'Unbanned user',
+            self::USER_BAN_CHANGE => 'Changed ban',
             self::USER_BANNED => 'Was banned',
             self::USER_UNBANNED => 'Was unbanned',
             self::IP_BAN => 'Banned IP address',
@@ -484,6 +488,7 @@ enum TrackingEventType: string
             self::ACCOUNT_DELETE => 'User deleted their account',
             self::USER_BAN => 'Moderator banned a user',
             self::USER_UNBAN => 'Moderator unbanned a user',
+            self::USER_BAN_CHANGE => "Moderator changed a user's ban",
             self::USER_BANNED => 'User was banned by a moderator',
             self::USER_UNBANNED => 'User was unbanned by a moderator',
             self::IP_BAN => 'Moderator banned an IP address',
@@ -546,7 +551,7 @@ enum TrackingEventType: string
             self::ADDON_CREATE, self::ADDON_EDIT, self::ADDON_DELETE, self::ADDON_REPORT, self::ADDON_REACT, self::ADDON_UNREACT, self::ADDON_ATTACH, self::ADDON_DETACH, self::ADDON_DISABLE, self::ADDON_ENABLE, self::ADDON_PUBLISH, self::ADDON_UNPUBLISH => Addon::class,
             self::ADDON_DOWNLOAD, self::ADDON_VERSION_CREATE, self::ADDON_VERSION_EDIT, self::ADDON_VERSION_DELETE, self::ADDON_VERSION_DISABLE, self::ADDON_VERSION_ENABLE, self::ADDON_VERSION_PUBLISH, self::ADDON_VERSION_UNPUBLISH => AddonVersion::class,
             self::COMMENT_CREATE, self::COMMENT_EDIT, self::COMMENT_SOFT_DELETE, self::COMMENT_HARD_DELETE, self::COMMENT_LIKE, self::COMMENT_UNLIKE, self::COMMENT_REPORT, self::COMMENT_PIN, self::COMMENT_UNPIN, self::COMMENT_RESTORE, self::COMMENT_MARK_SPAM, self::COMMENT_MARK_CLEAN => Comment::class,
-            self::USER_BAN, self::USER_UNBAN, self::USER_BANNED, self::USER_UNBANNED, self::ALT_INVESTIGATION,
+            self::USER_BAN, self::USER_UNBAN, self::USER_BAN_CHANGE, self::USER_BANNED, self::USER_UNBANNED, self::ALT_INVESTIGATION,
             self::USER_EMAIL_CHANGE, self::USER_EMAIL_REMOVE, self::USER_PASSWORD_RESET_SENT,
             self::USER_PASSWORD_INVALIDATE, self::USER_MFA_REMOVE, self::USER_DISCORD_UNLINK,
             self::USER_ACCOUNT_LOCK, self::USER_PHOTO_REMOVE, self::USER_PROFILE_EDIT, self::USER_WARN,
@@ -637,6 +642,7 @@ enum TrackingEventType: string
             self::ACCOUNT_DELETE => 'user-minus',
             self::USER_BAN => 'no-symbol',
             self::USER_UNBAN => 'check-circle',
+            self::USER_BAN_CHANGE => 'pencil-square',
             self::USER_BANNED => 'no-symbol',
             self::USER_UNBANNED => 'check-circle',
             self::IP_BAN => 'shield-exclamation',
@@ -769,6 +775,7 @@ enum TrackingEventType: string
             // Moderation actions - Red/Orange/Gray theme
             self::USER_BAN => 'red',
             self::USER_UNBAN => 'green',
+            self::USER_BAN_CHANGE => 'amber',
             self::USER_BANNED => 'red',
             self::USER_UNBANNED => 'green',
             self::IP_BAN => 'red',
@@ -909,6 +916,7 @@ enum TrackingEventType: string
         return match ($this) {
             self::USER_BAN,
             self::USER_UNBAN,
+            self::USER_BAN_CHANGE,
             self::IP_BAN,
             self::IP_UNBAN,
             self::ALT_INVESTIGATION,
@@ -991,6 +999,7 @@ enum TrackingEventType: string
         return match ($this) {
             self::USER_BAN,
             self::USER_UNBAN,
+            self::USER_BAN_CHANGE,
             self::IP_BAN,
             self::IP_UNBAN,
             self::ISSUE_BAN,

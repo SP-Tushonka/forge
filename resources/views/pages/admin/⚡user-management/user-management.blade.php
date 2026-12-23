@@ -405,6 +405,12 @@
                                                     <flux:menu.separator />
                                                     @if ($activeBan)
                                                         <flux:menu.item
+                                                            icon="pencil-square"
+                                                            x-on:click="$dispatch('change-ban', { userId: {{ $user->id }} })"
+                                                        >
+                                                            Change Ban
+                                                        </flux:menu.item>
+                                                        <flux:menu.item
                                                             icon="check-circle"
                                                             wire:click="showUnbanUser({{ $user->id }})"
                                                         >
@@ -495,27 +501,7 @@
                     </div>
                 </div>
 
-                <div>
-                    <flux:radio.group
-                        wire:model.live="banDuration"
-                        label="{{ __('Ban Duration') }}"
-                        class="text-left"
-                    >
-                        @foreach ($this->getDurationOptions() as $value => $label)
-                            <flux:radio
-                                value="{{ $value }}"
-                                label="{{ $label }}"
-                            />
-                        @endforeach
-                    </flux:radio.group>
-                    @error('banDuration')
-                        <flux:text
-                            size="xs"
-                            variant="danger"
-                            class="mt-1"
-                        >{{ $message }}</flux:text>
-                    @enderror
-                </div>
+                <x-moderation.ban-duration />
 
                 <div>
                     <flux:textarea
@@ -761,4 +747,6 @@
             </div>
         </div>
     </flux:modal>
+
+    <livewire:user.change-ban />
 </div>

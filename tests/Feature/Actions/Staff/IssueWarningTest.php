@@ -50,7 +50,7 @@ it('bans automatically at each step', function (int $existing, string $duration,
         ->and(moderatorChatEntriesFor($this->target)[0])->toEndWith("You now have {$count} active warnings. Warnings expire 2 years after they are issued.\n\nBecause of this, your account has been banned {$span}.");
 })->with([
     [1, '7_days', fn () => now()->addWeek(), 'for 7 days'],
-    [2, '30_days', fn () => now()->addMonth(), 'for 30 days'],
+    [2, '30_days', fn () => now()->addDays(30), 'for 30 days'],
     [3, 'permanent', null, 'permanently'],
     [5, 'permanent', null, 'permanently'],
 ]);
@@ -86,7 +86,7 @@ it('adds the step ban during a shorter temporary ban', function (): void {
     expect($this->target->bans()->count())->toBe(2)
         ->and($warning->ban_id)->not->toBeNull()
         ->and($inForce?->id)->toBe($warning->ban_id)
-        ->and($inForce?->expired_at?->toIso8601String())->toBe(now()->addMonth()->toIso8601String());
+        ->and($inForce?->expired_at?->toIso8601String())->toBe(now()->addDays(30)->toIso8601String());
 });
 
 it('refuses a warning the policy denies', function (): void {
@@ -105,6 +105,6 @@ it('previews what the next warning will do', function (): void {
 
     expect($outcome->activeWarnings)->toBe(3)
         ->and($outcome->banDuration)->toBe('30_days')
-        ->and($outcome->banEndsAt?->toIso8601String())->toBe(now()->addMonth()->toIso8601String())
+        ->and($outcome->banEndsAt?->toIso8601String())->toBe(now()->addDays(30)->toIso8601String())
         ->and($outcome->addsBan())->toBeTrue();
 });

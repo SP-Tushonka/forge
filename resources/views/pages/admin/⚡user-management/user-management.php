@@ -10,6 +10,7 @@ use App\Models\Ban;
 use App\Models\User;
 use App\Models\UserRole;
 use App\Traits\Livewire\LinksModerationReport;
+use App\Traits\Livewire\PicksBanDuration;
 use Carbon\CarbonInterface;
 use Flux\Flux;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -20,13 +21,15 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class extends Component
+new #[Layout('layouts::base')] #[Title('User Management - The Forge')] #[On('ban-changed')] class extends Component
 {
     use LinksModerationReport;
+    use PicksBanDuration;
     use WithPagination;
 
     /**
@@ -64,10 +67,6 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
      * Ban form data.
      */
     public string $banReason = '';
-
-    public string $banDuration = '';
-
-    public ?string $banExpiry = null;
 
     public string $unbanReason = '';
 
@@ -171,8 +170,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
 
         $this->selectedUserId = $userId;
         $this->banReason = '';
-        $this->banDuration = '';
-        $this->banExpiry = null;
+        $this->resetBanDuration();
         $this->resetModerationReport();
         $this->showBanModal = true;
     }
@@ -234,7 +232,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
     {
         $this->validate([
             'banReason' => 'required|string|max:255',
-            'banDuration' => 'required|string|in:1_hour,24_hours,7_days,30_days,permanent',
+            ...$this->banDurationRules(),
         ]);
 
         $user = User::query()->findOrFail($this->selectedUserId);
@@ -247,7 +245,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         try {
             $this->withModerationReport(
                 $this->banReason,
-                fn () => resolve(BanUser::class)->execute($staff, $user, $this->banDuration, $this->banReason ?: null),
+                fn () => resolve(BanUser::class)->execute($staff, $user, $this->chosenBanDuration(), $this->banReason ?: null),
                 'banReason',
             );
         } catch (AuthorizationException) {
@@ -358,8 +356,7 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
         $this->showBanModal = false;
         $this->selectedUserId = null;
         $this->banReason = '';
-        $this->banDuration = '';
-        $this->banExpiry = null;
+        $this->resetBanDuration();
         $this->resetModerationReport();
     }
 
@@ -480,22 +477,6 @@ new #[Layout('layouts::base')] #[Title('User Management - The Forge')] class ext
     public function selectedUser(): ?User
     {
         return $this->selectedUserId ? User::with(['role', 'bans'])->find($this->selectedUserId) : null;
-    }
-
-    /**
-     * Get the available ban duration options for the modal.
-     *
-     * @return array<string, string> Array of duration keys and display labels
-     */
-    public function getDurationOptions(): array
-    {
-        return [
-            '1_hour' => '1 Hour',
-            '24_hours' => '24 Hours',
-            '7_days' => '7 Days',
-            '30_days' => '30 Days',
-            'permanent' => 'Permanent',
-        ];
     }
 
     /**

@@ -428,4 +428,8 @@
             </div>
         </div>
     </div>
+
+    @can('ban', $user)
+        <livewire:user.change-ban />
+    @endcan
 </div>

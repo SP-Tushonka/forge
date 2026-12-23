@@ -40,6 +40,14 @@ it('bans permanently without an expiry', function (): void {
     expect($target->fresh()->bans()->sole()->expired_at)->toBeNull();
 });
 
+it('reads any number of hours or days', function (string $duration, int $hours): void {
+    expect(BanUser::expiryFor($duration)?->toIso8601String())->toBe(now()->addHours($hours)->toIso8601String());
+})->with([['1_hour', 1], ['36_hours', 36], ['14_days', 336], ['30_days', 720], ['60_days', 1440]]);
+
+it('refuses a length it cannot read', function (string $duration): void {
+    BanUser::expiryFor($duration);
+})->with(['', 'custom', '_days', '1.5_days', '-1_days', '3_weeks'])->throws(InvalidArgumentException::class);
+
 it('refuses to ban another staff member', function (): void {
     $staff = User::factory()->admin()->create();
     $target = User::factory()->admin()->create();

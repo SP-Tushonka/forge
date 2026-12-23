@@ -1,7 +1,7 @@
 @php
     use App\Models\UserWarning;
 
-    $activeWarnings = $ban?->metas['active_warnings'] ?? null;
+    $activeWarnings = $ban?->metas['changed'] ?? false ? null : $ban?->metas['active_warnings'] ?? null;
     $banLength = $activeWarnings
         ? UserWarning::banLength(UserWarning::banDurationFor((int) $activeWarnings) ?? 'permanent')
         : null;
@@ -71,6 +71,26 @@
                     <p class="text-sm text-gray-400">
                         To appeal, email clodan-spt@hotmail.com or contact us on Discord.
                     </p>
+
+                    {{-- Livewire can show this page in an iframe, so the form targets the whole window. --}}
+                    <form
+                        method="POST"
+                        action="{{ route('logout') }}"
+                        target="_top"
+                        class="mt-8 border-t border-gray-700 pt-6"
+                    >
+                        @csrf
+                        <p class="mb-4 text-sm text-gray-400">
+                            To keep using the site without your account, log out.
+                        </p>
+                        <flux:button
+                            type="submit"
+                            variant="primary"
+                            icon="arrow-right-start-on-rectangle"
+                        >
+                            Log Out
+                        </flux:button>
+                    </form>
                 </div>
             </div>
         </div>
