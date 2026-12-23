@@ -413,6 +413,8 @@
         <li>A random device identifier, set only once you sign in, that lets us recognize your browser for the
             sign-in alerts and device list described in section 2.2, and spot accounts created to get around a ban. It
             lasts up to 400 days and stays after you sign out</li>
+        <li>A pass that lets your browser load images from our file server. It holds only the time it was issued and a
+            signature, and lasts one day</li>
         <li>Short-lived security cookies set by Cloudflare to tell people apart from bots</li>
     </ul>
     <p>We do not use analytics or advertising cookies, so there is nothing to opt in or out of. The activity records
