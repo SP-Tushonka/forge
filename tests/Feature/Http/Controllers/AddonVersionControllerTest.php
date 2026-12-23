@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\TrackingEventType;
+use App\Http\Middleware\IssueFilesPass;
 use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\Mod;
@@ -44,6 +45,16 @@ function createVisibleModForDownload(array $modAttributes = [], ?User $owner = n
 }
 
 describe('download', function (): void {
+    it('gives no files pass on download links, which mod managers follow', function (): void {
+        config()->set('services.cloudflare.files_pass_secret', 'mysecrettoken');
+        $addon = Addon::factory()->for(createVisibleModForDownload())->published()->withVersions(1)->create();
+        $version = $addon->latestVersion;
+
+        $this->get(route('addon.version.download', [$addon->id, $addon->slug, $version->version]))
+            ->assertRedirect($version->link)
+            ->assertCookieMissing(IssueFilesPass::COOKIE);
+    });
+
     it('redirects to the external link on download', function (): void {
         $mod = createVisibleModForDownload();
         $addon = Addon::factory()->for($mod)->published()->withVersions(1)->create();

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\TrackingEventType;
+use App\Http\Middleware\IssueFilesPass;
 use App\Models\Mod;
 use App\Models\ModUserDownload;
 use App\Models\ModVersion;
@@ -100,6 +101,20 @@ function buildDownloadUrl(ModVersion $version, ModVersionBuild $build, ?Mod $mod
 
     return route('mod.version.build.download', [$mod->id, $mod->slug, $version->version, $build->id]);
 }
+
+it('gives no files pass on download links, which mod managers follow', function (): void {
+    config()->set('services.cloudflare.files_pass_secret', 'mysecrettoken');
+    $version = createDownloadableModVersion();
+
+    $this->get(route('mod.version.download', [$version->mod_id, $version->mod->slug, $version->version]))
+        ->assertRedirect($version->link)
+        ->assertCookieMissing(IssueFilesPass::COOKIE);
+
+    $build = $version->builds()->sole();
+    $this->get(buildDownloadUrl($version, $build))
+        ->assertRedirect($build->link)
+        ->assertCookieMissing(IssueFilesPass::COOKIE);
+});
 
 describe('builds', function (): void {
     it('serves the default build on the old three-segment URL', function (): void {

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 it('draws the initials as a long-lived cacheable SVG without cookies', function (): void {
+    config()->set('services.cloudflare.files_pass_secret', 'mysecrettoken');
+
     $response = $this->get(route('avatar.default', ['initials' => 'JD']));
 
     $response->assertOk()

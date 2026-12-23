@@ -121,6 +121,8 @@ it('serves robots.txt with the disallow rule and sitemap directive', function ()
 });
 
 it('serves stateless, publicly cacheable responses on every crawler endpoint', function (string $routeName): void {
+    config()->set('services.cloudflare.files_pass_secret', 'mysecrettoken');
+
     $response = $this->get(route($routeName));
 
     $response->assertOk()

@@ -16,6 +16,7 @@ use App\Http\Controllers\ModVersionController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\SocialiteController;
 use App\Http\Middleware\ForcePublicViewpoint;
+use App\Http\Middleware\IssueFilesPass;
 use App\Models\Comment;
 use App\Models\Mod;
 use App\Models\ModClaim;
@@ -31,13 +32,14 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Spatie\Honeypot\ProtectAgainstSpam;
 
-// Crawler endpoints, served without session, CSRF, or honeypot middleware and marked publicly cacheable: browsers for
+// Crawler endpoints, served without any middleware that sets a cookie and marked publicly cacheable: browsers for
 // 1 hour, shared caches for 6 hours (matching SitemapController::CACHE_TTL), with conditional ETag revalidation.
 Route::middleware('cache.headers:public;max_age=3600;s_maxage=21600;etag')->withoutMiddleware([
     StartSession::class,
     ShareErrorsFromSession::class,
     PreventRequestForgery::class,
     ProtectAgainstSpam::class,
+    IssueFilesPass::class,
 ])->group(function (): void {
     Route::middleware(ForcePublicViewpoint::class)->group(function (): void {
         Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.index');
@@ -56,6 +58,7 @@ Route::middleware('cache.headers:public;max_age=31536000;immutable')->withoutMid
     ShareErrorsFromSession::class,
     PreventRequestForgery::class,
     ProtectAgainstSpam::class,
+    IssueFilesPass::class,
 ])->get('/avatars/{initials}.svg', DefaultAvatarController::class)->name('avatar.default');
 
 Route::middleware('reject.banned')->group(function (): void {
@@ -83,12 +86,15 @@ Route::middleware('reject.banned')->group(function (): void {
         ->where(['modId' => '[0-9]+', 'slug' => '[a-z0-9-]+', 'number' => '[0-9]+'])
         ->name('mod.issue.show');
 
+    // Mod managers follow the download links, and a files pass on them would let those apps load images.
     Route::get('/mod/download/{mod}/{slug}/{version}', [ModVersionController::class, 'show'])
         ->where(['mod' => '[0-9]+', 'slug' => '[a-z0-9-]+'])
+        ->withoutMiddleware(IssueFilesPass::class)
         ->name('mod.version.download');
 
     Route::get('/mod/download/{mod}/{slug}/{version}/{build}', [ModVersionController::class, 'show'])
         ->where(['mod' => '[0-9]+', 'slug' => '[a-z0-9-]+', 'build' => '[0-9]+'])
+        ->withoutMiddleware(IssueFilesPass::class)
         ->name('mod.version.build.download');
 
     Route::livewire('/addon/{addonId}/{slug}', 'pages::addon.show')
@@ -97,6 +103,7 @@ Route::middleware('reject.banned')->group(function (): void {
 
     Route::get('/addon/download/{addon}/{slug}/{version}', [AddonVersionController::class, 'show'])
         ->where(['addon' => '[0-9]+', 'slug' => '[a-z0-9-]+'])
+        ->withoutMiddleware(IssueFilesPass::class)
         ->name('addon.version.download');
 
     Route::livewire('/user/{userId}/{slug}', 'pages::user.show')

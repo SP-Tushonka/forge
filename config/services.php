@@ -64,6 +64,8 @@ return [
         'zone_id' => env('CF_ZONE_ID'),
         'api_host' => env('CF_API_HOST'),
         'api_path_prefix' => env('CF_API_PATH_PREFIX', '/api/'),
+        'files_pass_secret' => env('FILES_PASS_SECRET'),
+        'files_pass_lifetime' => (int) env('FILES_PASS_LIFETIME', 1440), // minutes; Cloudflare's rule has its own limit
     ],
 
 ];
