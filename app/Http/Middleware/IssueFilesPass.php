@@ -12,13 +12,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Gives every browser a signed pass for the images on the files host, where a Cloudflare rule blocks requests without
- * one. The cookie name, the value format and the lifetime must match that rule.
+ * one. The cookie name and the value format must match that rule.
  */
 final class IssueFilesPass
 {
     public const string COOKIE = 'spt_files';
-
-    private const int LIFETIME_MINUTES = 24 * 60;
 
     /**
      * @param  Closure(Request): Response  $next
@@ -33,7 +31,7 @@ final class IssueFilesPass
             $response->headers->setCookie(Cookie::make(
                 self::COOKIE,
                 $this->signedPass($secret),
-                self::LIFETIME_MINUTES,
+                config()->integer('services.cloudflare.files_pass_lifetime'),
                 domain: Uri::of(config()->string('app.url'))->host(),
                 secure: true,
                 sameSite: 'lax',

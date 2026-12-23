@@ -33,6 +33,16 @@ it('shares the pass with the files host for a day', function (): void {
         ->and($cookie->getSameSite())->toBe('lax');
 });
 
+it('takes the lifetime from the config, on the cookie and on the privacy page', function (): void {
+    config()->set('services.cloudflare.files_pass_lifetime', 60);
+    $this->freezeSecond();
+
+    $response = $this->get('/privacy-policy')->assertOk()->assertSeeText('and lasts 1 hour');
+
+    expect($response->getCookie(IssueFilesPass::COOKIE, decrypt: false)->getExpiresTime())
+        ->toBe(now()->addHour()->getTimestamp());
+});
+
 it('renews the pass on Livewire requests', function (): void {
     $this->post(Livewire::getUpdateUri(), ['components' => []], ['X-Livewire' => 'true'])
         ->assertPlainCookie(IssueFilesPass::COOKIE);
