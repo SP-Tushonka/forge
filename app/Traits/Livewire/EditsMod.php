@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Locked;
 
 /**
  * The mod detail field set, shared by the public mod edit page and the staff Mod tool.
@@ -55,6 +56,10 @@ trait EditsMod
     public ?string $publishedAtDate = null;
 
     public ?string $publishedAtTime = null;
+
+    /** Set when the form is filled. A date left empty by a block must not be saved once the block is lifted. */
+    #[Locked]
+    public bool $publishingWasRefused = false;
 
     public bool $containsAds = false;
 
@@ -137,6 +142,8 @@ trait EditsMod
         if ($this->sourceCodeLinks === []) {
             $this->sourceCodeLinks[] = ['key' => 'link-0', 'url' => '', 'label' => ''];
         }
+
+        $this->publishingWasRefused = $mod->publishingRefused();
 
         if ($mod->published_at) {
             $publishedAtLocal = Date::parse($mod->published_at)
@@ -240,8 +247,14 @@ trait EditsMod
     /**
      * Combine the date and time inputs into a single UTC value.
      */
-    protected function publishedAtValue(string $timezone): ?CarbonImmutable
+    protected function publishedAtValue(Mod $mod, string $timezone): ?CarbonImmutable
     {
+        // The form's date may predate the block. Keeping the stored one also leaves alone a mod that was published
+        // while the owner held a role.
+        if ($this->publishingWasRefused || $mod->publishingRefused()) {
+            return $mod->published_at;
+        }
+
         if ($this->publishedAtDate === null || $this->publishedAtDate === '') {
             return null;
         }
@@ -313,7 +326,7 @@ trait EditsMod
             $this->allowedIssueTypes,
         ));
         $mod->disabled_issue_types = $optedOut === [] ? null : $optedOut;
-        $mod->published_at = $this->publishedAtValue($timezone);
+        $mod->published_at = $this->publishedAtValue($mod, $timezone);
 
         if ($this->thumbnail instanceof UploadedFile) {
             /** @var string $diskName */

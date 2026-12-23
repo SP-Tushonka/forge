@@ -8,6 +8,7 @@ use App\Models\Message;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
+use App\Models\PublishingBlock;
 use App\Models\SptVersion;
 use App\Models\TrackingEvent;
 use App\Models\User;
@@ -237,4 +238,54 @@ it('shows build events on the mod moderation history', function (): void {
         ->assertSee('Disabled mod build');
 
     expect($history->instance()->actions->total())->toBe(2);
+});
+
+it('lets a blocked owner remove a build from their hidden mod', function (): void {
+    $owner = User::factory()->create();
+    [$version, , $second] = versionWithTwoBuilds(Mod::factory()->create(['owner_id' => $owner->id, 'published_at' => now()->subDay()]));
+    // With one build left for visitors, only the owner's rights bring up the builds table.
+    $second->update(['disabled' => true]);
+    PublishingBlock::factory()->for($owner)->create();
+    Mod::query()->whereKey($version->mod_id)->update(['published_at' => null]);
+    $modal = 'mod-build-action-remove-'.$second->id;
+
+    Livewire::withoutLazyLoading()
+        ->actingAs($owner)
+        ->test('mod.show.versions-tab', ['modId' => $version->mod_id])
+        ->assertSeeHtml(sprintf('data-modal="%s"', $modal));
+
+    $menu = Livewire::actingAs($owner)
+        ->test('mod.build-action', buildActionParams($second->fresh()))
+        ->call('loadMenu')
+        ->assertSeeHtml(sprintf("name: '%s'", $modal))
+        ->assertDontSee('Edit Build')
+        ->assertDontSeeHtml(sprintf("name: 'mod-build-action-enable-%d'", $second->id));
+
+    $menu->call('remove')->assertHasNoErrors();
+
+    expect(ModVersionBuild::query()->find($second->id))->toBeNull();
+});
+
+it('shows another signed-in member no build menu', function (): void {
+    [$version] = versionWithTwoBuilds();
+
+    Livewire::withoutLazyLoading()
+        ->actingAs(User::factory()->create())
+        ->test('mod.show.versions-tab', ['modId' => $version->mod_id])
+        ->assertSee('Released')
+        ->assertDontSeeHtml('mod-build-action-remove-');
+});
+
+it('gives a blocked owner no build menu on a single-build version', function (): void {
+    $owner = User::factory()->create();
+    $mod = Mod::factory()->create(['owner_id' => $owner->id]);
+    $version = ModVersion::factory()->for($mod)->create(['published_at' => now()->subDay(), 'spt_version_constraint' => '~4.0.0']);
+    PublishingBlock::factory()->for($owner)->create();
+    Mod::query()->whereKey($mod->id)->update(['published_at' => null]);
+
+    Livewire::withoutLazyLoading()
+        ->actingAs($owner)
+        ->test('mod.show.versions-tab', ['modId' => $mod->id])
+        ->assertSeeHtml(sprintf('data-modal="mod-version-action-delete-%d"', $version->id))
+        ->assertDontSeeHtml('mod-build-action-remove-');
 });

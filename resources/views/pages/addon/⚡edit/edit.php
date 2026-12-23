@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -83,6 +84,12 @@ new #[Layout('layouts::base')] class extends Component
     public ?string $publishedAtTime = null;
 
     /**
+     * Set when the form is filled. A date left empty by a block must not be saved once the block is lifted.
+     */
+    #[Locked]
+    public bool $publishingWasRefused = false;
+
+    /**
      * Whether the addon contains ads.
      */
     public bool $containsAds = false;
@@ -132,6 +139,8 @@ new #[Layout('layouts::base')] class extends Component
             $this->sourceCodeLinks[] = ['key' => 'link-0', 'url' => '', 'label' => ''];
         }
 
+        $this->publishingWasRefused = $this->addon->publishingRefused();
+
         if ($this->addon->published_at) {
             $publishedAtLocal = Date::parse($this->addon->published_at)
                 ->setTimezone(auth()->user()->timezone ?? 'UTC');
@@ -175,8 +184,12 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         // Combine date and time into a single published_at value, converting from user timezone to UTC.
+        // The form's date may predate the block. Keeping the stored one also leaves alone an addon that was published
+        // while the owner held a role.
         $publishedAtCarbon = null;
-        if ($this->publishedAtDate !== null && $this->publishedAtDate !== '') {
+        if ($this->publishingWasRefused || $this->addon->publishingRefused()) {
+            $publishedAtCarbon = $this->addon->published_at;
+        } elseif ($this->publishedAtDate !== null && $this->publishedAtDate !== '') {
             $userTimezone = auth()->user()->timezone ?? 'UTC';
             $dateTimeString = $this->publishedAtDate.' '.($this->publishedAtTime ?? '00:00');
             $publishedAtCarbon = Date::parse($dateTimeString, $userTimezone)->setTimezone('UTC')->second(0);

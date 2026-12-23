@@ -1,6 +1,4 @@
-@props(['version', 'builds', 'modalName', 'verificationModalName'])
-
-@php($canManage = Gate::check('update', $version))
+@props(['version', 'builds', 'modalName', 'verificationModalName', 'canManage'])
 
 <div class="mt-4 overflow-x-auto">
     <table class="w-full min-w-[40rem] text-left text-sm">

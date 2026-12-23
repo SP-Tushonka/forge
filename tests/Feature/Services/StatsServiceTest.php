@@ -6,6 +6,7 @@ use App\Enums\CollaboratorPermission;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
 use App\Enums\StatsSubject;
+use App\Models\Addon;
 use App\Models\Comment;
 use App\Models\Dependency;
 use App\Models\Mod;
@@ -16,6 +17,7 @@ use App\Models\ModSptLineDailyDownload;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\ModVersionDailyDownload;
+use App\Models\PublishingBlock;
 use App\Models\SptVersion;
 use App\Models\User;
 use App\Services\StatsService;
@@ -247,6 +249,16 @@ it('builds the overview from owned mods and mods the user can view stats on only
         ->and(array_column($report['items'], 'badges'))->toBe([[], ['Unpublished']])
         ->and(($this->tile)($report, 'downloads')['total'])->toBe(10)
         ->and($report['items'][0]['url'])->toBe(route('mod.stats', ['modId' => $owned->id, 'slug' => $owned->slug]));
+});
+
+it('gives a blocked owner no stats for that kind only', function (): void {
+    $user = User::factory()->create();
+    Mod::factory()->create(['owner_id' => $user->id]);
+    $addon = Addon::factory()->create(['owner_id' => $user->id]);
+    PublishingBlock::factory()->for($user)->create();
+
+    expect($this->service->accessibleIds(StatsSubject::Mod, $user))->toBeEmpty()
+        ->and($this->service->accessibleIds(StatsSubject::Addon, $user))->toBe([$addon->id]);
 });
 
 it('leaves out the issues panel when the tracker is off', function (): void {

@@ -15,6 +15,7 @@ use App\Models\Scopes\PublishedScope;
 use App\Observers\AddonObserver;
 use App\Support\Api\V0\PublicViewpoint;
 use App\Support\IgnoredContent;
+use App\Traits\GuardsPublishDate;
 use App\Traits\HasCollaborators;
 use App\Traits\HasCommentBans;
 use App\Traits\HasComments;
@@ -65,6 +66,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property int|null $detached_by_user_id
  * @property bool $discord_notification_sent
  * @property CarbonImmutable|null $published_at
+ * @property CarbonImmutable|null $pre_block_published_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read string $detail_url
@@ -92,6 +94,7 @@ use Stevebauman\Purify\Facades\Purify;
 ])]
 final class Addon extends Model implements Commentable, Reactable, Reportable, Trackable, VersionedCommentable
 {
+    use GuardsPublishDate;
     use HasCollaborators;
     use HasCommentBans;
 
@@ -658,6 +661,7 @@ final class Addon extends Model implements Commentable, Reactable, Reportable, T
             'comments_disabled' => 'boolean',
             'discord_notification_sent' => 'boolean',
             'published_at' => 'datetime',
+            'pre_block_published_at' => 'datetime',
             'detached_at' => 'datetime',
         ];
     }

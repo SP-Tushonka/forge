@@ -53,6 +53,23 @@ final class VersionCard extends Component
     }
 
     /**
+     * Delete counts too, so an owner blocked from mods can still remove what they own.
+     */
+    public function canManage(): bool
+    {
+        return Gate::any(['update', 'delete'], $this->version);
+    }
+
+    /**
+     * The last build can't be removed, so delete alone leaves the row menu empty on a single-build version.
+     */
+    public function hasBuildMenu(): bool
+    {
+        return Gate::check('update', $this->version)
+            || ($this->version->builds->count() > 1 && Gate::check('delete', $this->version));
+    }
+
+    /**
      * The builds the viewer sees: the team gets all of them, disabled ones included, everyone else only the visible
      * ones. Newest SPT first, builds no player can see yet after the released ones, legacy last.
      *
@@ -62,7 +79,7 @@ final class VersionCard extends Component
     {
         $builds = $this->version->builds;
 
-        if (! Gate::check('update', $this->version)) {
+        if (! $this->canManage()) {
             $builds = $builds->filter(fn (ModVersionBuild $build): bool => $build->isVisible());
         }
 
@@ -70,11 +87,11 @@ final class VersionCard extends Component
     }
 
     /**
-     * Team members always get the builds table, everyone else only when there is a choice to make.
+     * Whoever can act on a build gets the builds table, everyone else only when there is a choice to make.
      */
     public function showBuildsTable(): bool
     {
-        if (Gate::check('update', $this->version)) {
+        if ($this->hasBuildMenu()) {
             return true;
         }
 

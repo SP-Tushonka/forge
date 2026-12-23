@@ -22,6 +22,7 @@ use App\Support\Api\V0\PublicViewpoint;
 use App\Support\IgnoredContent;
 use App\Support\Markdown\EmojiRenderContext;
 use App\Support\WordCensor;
+use App\Traits\GuardsPublishDate;
 use App\Traits\HasCollaborators;
 use App\Traits\HasCommentBans;
 use App\Traits\HasComments;
@@ -84,6 +85,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property CarbonImmutable|null $published_at
+ * @property CarbonImmutable|null $pre_block_published_at
  * @property CarbonImmutable|null $license_unpublished_at
  * @property-read string $detail_url
  * @property-read string $thumbnailSrcset
@@ -115,6 +117,7 @@ use Stevebauman\Purify\Facades\Purify;
 ])]
 final class Mod extends Model implements Commentable, Reactable, Reportable, Trackable, VersionedCommentable
 {
+    use GuardsPublishDate;
     use HasCollaborators;
     use HasCommentBans;
 
@@ -242,7 +245,7 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
         $this->refresh();
 
         // Only sync to search if there was a previously cached value and the difference is >= 15
-        if ($cachedDownloads !== null && abs($newDownloads - $cachedDownloads) >= 15) {
+        if ($cachedDownloads !== null && abs($newDownloads - $cachedDownloads) >= 15 && $this->shouldBeSearchable()) {
             $this->searchable();
         }
 
@@ -1062,6 +1065,7 @@ final class Mod extends Model implements Commentable, Reactable, Reportable, Tra
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
             'published_at' => 'datetime',
+            'pre_block_published_at' => 'datetime',
             'license_unpublished_at' => 'datetime',
         ];
     }

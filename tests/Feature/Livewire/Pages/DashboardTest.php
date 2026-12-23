@@ -7,6 +7,7 @@ use App\Models\Addon;
 use App\Models\AddonDailyStat;
 use App\Models\Mod;
 use App\Models\ModDailyStat;
+use App\Models\PublishingBlock;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Queue;
@@ -31,7 +32,7 @@ describe('dashboard', function (): void {
 });
 
 it('shows an empty state to users without mods', function (): void {
-    $this->actingAs($this->user)->get(route('dashboard'))
+    $this->actingAs(User::factory()->withMfa()->create())->get(route('dashboard'))
         ->assertOk()
         ->assertSee('You have no mods yet')
         ->assertSee(route('mod.create'));
@@ -165,4 +166,33 @@ describe('addons', function (): void {
             ->assertSeeHtml(route('addon.stats', ['addonId' => $addon->id, 'slug' => $addon->slug]))
             ->assertDontSee('Secret Parent');
     });
+});
+
+it('greys out the create button and says why', function (): void {
+    $this->actingAs($this->user)->get(route('dashboard'))
+        ->assertOk()
+        ->assertSeeInOrder(['Create a mod', 'Your account must have MFA enabled to create a new mod.'])
+        ->assertDontSee(route('mod.create'));
+});
+
+it('tells a blocked member on the dashboard instead of saying they have no mods', function (): void {
+    PublishingBlock::factory()->create(['user_id' => $this->user->id]);
+
+    $this->actingAs($this->user)->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee("You're blocked from mods. Your Moderator chat has the details.")
+        ->assertDontSee('You have no mods yet')
+        ->assertDontSee("You're blocked from addons.");
+});
+
+it('still shows addon stats to a member blocked only from mods', function (): void {
+    Mod::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Mod']);
+    Addon::factory()->create(['owner_id' => $this->user->id, 'name' => 'Alpha Addon']);
+    PublishingBlock::factory()->create(['user_id' => $this->user->id]);
+
+    $this->actingAs($this->user)->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee("You're blocked from mods. Your Moderator chat has the details.")
+        ->assertSee('Alpha Addon')
+        ->assertDontSee('Alpha Mod');
 });

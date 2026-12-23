@@ -190,6 +190,27 @@ final class UserPolicy
     }
 
     /**
+     * Staff only. Moderators and staff can't be blocked, because their role lets them edit any mod.
+     */
+    public function blockFromPublishing(User $user, User $target): bool
+    {
+        return $user->id !== $target->id && $user->isAdmin() && ! $target->isModOrAdmin();
+    }
+
+    /**
+     * Whoever holds a block can have it lifted, including someone given a role after being blocked.
+     */
+    public function unblockFromPublishing(User $user, User $target): bool
+    {
+        return $user->id !== $target->id && $user->isAdmin();
+    }
+
+    public function viewPublishingBlocks(User $user, User $target): bool
+    {
+        return $user->id === $target->id || $user->isModOrAdmin();
+    }
+
+    /**
      * Determine if the user can initiate a chat with another user.
      * This is used for showing the "Chat" button on profiles.
      */

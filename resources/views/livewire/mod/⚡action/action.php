@@ -112,7 +112,7 @@ new class extends Component
     {
         return Mod::query()
             ->withoutGlobalScopes()
-            ->select(['id', 'name', 'slug', 'description', 'featured', 'disabled', 'published_at', 'license_unpublished_at', 'owner_id', 'license_id'])
+            ->select(['id', 'name', 'slug', 'description', 'featured', 'disabled', 'published_at', 'license_unpublished_at', 'pre_block_published_at', 'owner_id', 'license_id'])
             ->with(['owner:id,name', 'memberships.grants'])
             ->findOrFail($this->modId);
     }

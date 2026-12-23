@@ -12,6 +12,7 @@ use App\Models\CollaboratorInvitation;
 use App\Models\CommentBan;
 use App\Models\Message;
 use App\Models\Mod;
+use App\Models\PublishingBlock;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Notifications\ModOwnershipChangedNotification;
@@ -134,6 +135,51 @@ it('refuses to transfer to a banned account', function (): void {
 
     resolve(TransferModOwnership::class)->execute($staff, $mod, $banned->fresh(), false, 'nope', 'Message');
 })->throws(StaffActionException::class, 'Cannot transfer ownership to a banned account.');
+
+it('refuses to transfer to a member blocked from mods', function (): void {
+    $staff = User::factory()->admin()->create();
+    $owner = User::factory()->create();
+    $next = User::factory()->create();
+    PublishingBlock::factory()->for($next, 'user')->create();
+    $mod = Mod::factory()->recycle($owner)->create();
+
+    resolve(TransferModOwnership::class)->execute($staff, $mod, $next, false, 'nope', 'Message');
+})->throws(StaffActionException::class, 'Cannot transfer ownership to an account that is blocked from mods.');
+
+it("transfers a blocked owner's mod and lets the new owner publish it", function (): void {
+    Notification::fake();
+
+    $staff = User::factory()->admin()->create();
+    $owner = User::factory()->create();
+    $next = User::factory()->create();
+    PublishingBlock::factory()->for($owner, 'user')->create();
+    $mod = Mod::factory()->recycle($owner)->unpublished()->create(['pre_block_published_at' => now()->subMonth()]);
+
+    resolve(TransferModOwnership::class)->execute($staff, $mod, $next, false, 'Handover', 'Message');
+
+    $transferred = $mod->fresh();
+
+    expect($transferred->owner_id)->toBe($next->id)
+        ->and($transferred->pre_block_published_at)->toBeNull();
+
+    $transferred->published_at = now();
+    $transferred->save();
+
+    expect($mod->fresh()->published_at)->not->toBeNull();
+});
+
+it('still transfers to a member blocked only from addons', function (): void {
+    Notification::fake();
+
+    $staff = User::factory()->admin()->create();
+    $next = User::factory()->create();
+    PublishingBlock::factory()->addons()->for($next, 'user')->create();
+    $mod = Mod::factory()->create();
+
+    resolve(TransferModOwnership::class)->execute($staff, $mod, $next, false, 'Handover', 'Message');
+
+    expect($mod->fresh()->owner_id)->toBe($next->id);
+});
 
 it('refuses to transfer to a locked account', function (): void {
     $staff = User::factory()->admin()->create();

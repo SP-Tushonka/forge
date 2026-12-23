@@ -67,7 +67,7 @@
         />
     </x-slot>
 
-    <p><strong>Effective Date:</strong> September 27, 2026<br><strong>Last Updated:</strong> December 13, 2026</p>
+    <p><strong>Effective Date:</strong> September 27, 2026<br><strong>Last Updated:</strong> December 23, 2026</p>
 
     <h2 id="introduction">1. Introduction</h2>
 
@@ -298,10 +298,10 @@
         <li><strong>When you delete your account:</strong> it is deleted immediately, along with your comments,
             reactions, endorsements, issues, mod lists, the record of which mod versions you downloaded, your mod
             subscriptions, follows, blocks, the mods and members you ignore, the reports you filed, the warnings on your
-            account, your Discord link,
+            account, blocks from mods or addons, your Discord link,
             and your private conversations. Deleting a conversation this way removes it for the other person too.
-            Activity records and notifications linked to your account are deleted within a day. Ban records and account
-            monitoring are the exceptions; see 6.3 and 6.4</li>
+            Activity records and notifications linked to your account are deleted within a day. Ban records, our
+            moderation history and account monitoring are the exceptions; see 6.3 and 6.4</li>
         <li><strong>Mods and addons you published</strong> stay on the site without an owner after your account is
             deleted. Ask us if you want them removed</li>
     </ul>
@@ -315,6 +315,8 @@
     <h3 id="6-3-technical-data">6.3 Deleted After 12 Months</h3>
     <ul>
         <li>Activity records, including IP addresses, location, browser and device details</li>
+        <li>Our moderation history: what staff did, to whom, and the reason they gave, such as a warning, or a block
+            being placed or lifted. These entries stay even if the block is lifted or you delete your account</li>
         <li>The IP address, browser and referring page stored with a comment. The comment itself stays</li>
         <li>Notifications</li>
         <li>Account recovery and password reset requests</li>
@@ -338,6 +340,8 @@
         <li>Warnings on your account, including the moderator's internal note and the message sent to you, for as long
             as your account exists. A warning counts toward automatic bans for 2 years; after that it stays on record,
             marked as expired</li>
+        <li>A block from mods or addons, for as long as the block stands. It is deleted when the block is lifted or you
+            delete your account</li>
     </ul>
     <p>While an account ban is in force, we also keep the email addresses, IP addresses and device identifiers linked to
         the banned

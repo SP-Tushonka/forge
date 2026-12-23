@@ -87,7 +87,7 @@ final class ModVersionPolicy
             return true;
         }
 
-        return $modVersion->mod->owner?->id === $user->id;
+        return $modVersion->mod->owner_id === $user->id;
     }
 
     /**

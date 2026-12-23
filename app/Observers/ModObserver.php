@@ -35,6 +35,8 @@ final readonly class ModObserver
      */
     public function saving(Mod $mod): void
     {
+        $mod->guardPublishDate();
+
         if ($mod->published_at !== null) {
             $mod->license_unpublished_at = null;
         }

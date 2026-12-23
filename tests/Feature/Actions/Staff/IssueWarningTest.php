@@ -4,27 +4,12 @@ declare(strict_types=1);
 
 use App\Actions\Staff\IssueWarning;
 use App\Enums\TrackingEventType;
-use App\Models\Message;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use App\Models\UserWarning;
 use App\Notifications\UserBannedNotification;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Notification;
-
-/**
- * The content of every Moderator chat entry the user received.
- *
- * @return list<string>
- */
-function warningChatEntriesFor(User $user): array
-{
-    return Message::all()
-        ->filter(fn (Message $message): bool => $message->conversation->moderatorChatUser()?->id === $user->id)
-        ->pluck('content')
-        ->values()
-        ->all();
-}
 
 beforeEach(function (): void {
     Notification::fake();
@@ -44,7 +29,7 @@ it('records a warning, logs it and messages the member', function (): void {
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::USER_WARN->value)->sole();
     expect($event->is_moderation_action)->toBeTrue()->and($event->reason)->toBe('Spam in comments')
-        ->and(warningChatEntriesFor($this->target))->toBe(["**Warning**\n\nPlease stop posting links.\n\nYou now have 1 active warning. Warnings expire 2 years after they are issued."]);
+        ->and(moderatorChatEntriesFor($this->target))->toBe(["**Warning**\n\nPlease stop posting links.\n\nYou now have 1 active warning. Warnings expire 2 years after they are issued."]);
     Notification::assertNotSentTo($this->target, UserBannedNotification::class);
 });
 
@@ -62,7 +47,7 @@ it('bans automatically at each step', function (int $existing, string $duration,
     Notification::assertSentTo($this->target, UserBannedNotification::class);
     expect(TrackingEvent::query()->where('event_name', TrackingEventType::USER_BAN->value)->sole()->reason)
         ->toBe(sprintf('Automatic ban: %d active warnings', $count))
-        ->and(warningChatEntriesFor($this->target)[0])->toEndWith("You now have {$count} active warnings. Warnings expire 2 years after they are issued.\n\nBecause of this, your account has been banned {$span}.");
+        ->and(moderatorChatEntriesFor($this->target)[0])->toEndWith("You now have {$count} active warnings. Warnings expire 2 years after they are issued.\n\nBecause of this, your account has been banned {$span}.");
 })->with([
     [1, '7_days', fn () => now()->addWeek(), 'for 7 days'],
     [2, '30_days', fn () => now()->addMonth(), 'for 30 days'],
@@ -76,7 +61,7 @@ it('ignores expired warnings when counting', function (): void {
     resolve(IssueWarning::class)->execute($this->staff, $this->target, 'Reason', 'Careful.');
 
     expect($this->target->bans()->count())->toBe(0)
-        ->and(warningChatEntriesFor($this->target)[0])->toContain('You now have 1 active warning.');
+        ->and(moderatorChatEntriesFor($this->target)[0])->toContain('You now have 1 active warning.');
 });
 
 it('adds no ban when a longer ban is already in force', function (): void {
@@ -87,7 +72,7 @@ it('adds no ban when a longer ban is already in force', function (): void {
 
     expect($this->target->bans()->count())->toBe(1)
         ->and($warning->ban_id)->toBeNull()
-        ->and(warningChatEntriesFor($this->target)[0])->not->toContain('Because of this');
+        ->and(moderatorChatEntriesFor($this->target)[0])->not->toContain('Because of this');
     Notification::assertNotSentTo($this->target, UserBannedNotification::class);
 });
 
@@ -110,7 +95,7 @@ it('refuses a warning the policy denies', function (): void {
     expect(fn () => resolve(IssueWarning::class)->execute($this->staff, $senior, 'Reason', 'Nope.'))
         ->toThrow(AuthorizationException::class)
         ->and(UserWarning::query()->count())->toBe(0)
-        ->and(warningChatEntriesFor($senior))->toBeEmpty();
+        ->and(moderatorChatEntriesFor($senior))->toBeEmpty();
 });
 
 it('previews what the next warning will do', function (): void {

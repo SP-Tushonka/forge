@@ -67,6 +67,7 @@ describe('Mod', function (): void {
         $stranger = User::factory()->create();
         $mod->addCollaborator($member, [CollaboratorPermission::ViewStats]);
         $mod->load('memberships.grants');
+        $member->load('publishingBlocks');
 
         DB::enableQueryLog();
         $result = [

@@ -6,6 +6,7 @@ use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\CollaboratorInvitation;
 use App\Models\DiscordThread;
+use App\Models\Message;
 use App\Models\Mod;
 use App\Models\ModDiscordThread;
 use App\Models\ModVersion;
@@ -98,6 +99,20 @@ function discordUser(int ...$ids): User
     }
 
     return $user;
+}
+
+/**
+ * The content of every entry in the user's Moderator chat, oldest first.
+ *
+ * @return list<string>
+ */
+function moderatorChatEntriesFor(User $user): array
+{
+    return Message::with(['conversation.user1', 'conversation.user2'])->orderBy('id')->get()
+        ->filter(fn (Message $message): bool => $message->conversation->moderatorChatUser()?->id === $user->id)
+        ->pluck('content')
+        ->values()
+        ->all();
 }
 
 /**

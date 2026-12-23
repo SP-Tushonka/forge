@@ -154,7 +154,9 @@ new #[Layout('layouts::base')] class extends Component
             }
         }
 
-        if ($this->mod->awaitingLicenseRecheck()) {
+        if (! $this->mod->published_at && $this->mod->publishingRefused()) {
+            $warnings['unpublished'] = $this->mod->publishingRefusedMessage();
+        } elseif ($this->mod->awaitingLicenseRecheck()) {
             $warnings['license_unpublished'] = 'This mod was unpublished because its LICENSE.md could not be verified. Make sure every linked repository has a non-empty LICENSE.md at its root on the main or master branch, then press Verify license & republish.';
         } elseif (! $this->mod->published_at) {
             $warnings['unpublished'] = 'This mod is unpublished. Users will be unable to view this mod until it is published.';

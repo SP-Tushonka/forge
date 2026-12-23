@@ -6,6 +6,7 @@ namespace App\Actions\Staff;
 
 use App\Actions\DiscordThreads\EndModDiscordThreads;
 use App\Enums\ModOwnershipChange;
+use App\Enums\PublishingBlockKind;
 use App\Enums\TrackingEventType;
 use App\Exceptions\StaffActionException;
 use App\Facades\Track;
@@ -44,6 +45,8 @@ final class TransferModOwnership
             Mod::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($mod->id);
 
             $mod->owner_id = $newOwner->id;
+            // Otherwise a mod unpublished by the previous owner's block would stay tied to that block.
+            $mod->pre_block_published_at = null;
             $mod->save();
 
             resolve(EndModDiscordThreads::class)->execute($mod);
@@ -101,6 +104,11 @@ final class TransferModOwnership
         throw_if(
             $newOwner->isBanned(),
             StaffActionException::because('Cannot transfer ownership to a banned account.')
+        );
+
+        throw_if(
+            $newOwner->isBlockedFromPublishing(PublishingBlockKind::Mod),
+            StaffActionException::because('Cannot transfer ownership to an account that is blocked from mods.')
         );
 
         // A locked account keeps an undeliverable "@unclaimed.invalid" address with a null

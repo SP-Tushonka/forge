@@ -12,6 +12,7 @@ use App\Models\CommentSubscription;
 use App\Models\License;
 use App\Models\Mod;
 use App\Models\ModCategory;
+use App\Models\PublishingBlock;
 use App\Models\User;
 use App\Notifications\CollaboratorInvitationNotification;
 use Illuminate\Http\UploadedFile;
@@ -522,3 +523,12 @@ describe('Invite collaborators', function (): void {
         Notification::assertSentTo($invitee, CollaboratorInvitationNotification::class);
     });
 });
+
+it('refuses the create pages with the block message', function (string $route): void {
+    $user = User::factory()->withMfa()->create();
+    PublishingBlock::factory()->create(['user_id' => $user->id]);
+
+    $this->actingAs($user)->get(route($route))
+        ->assertForbidden()
+        ->assertSee("You're blocked from mods. Your Moderator chat has the details.");
+})->with(['mod.guidelines', 'mod.create']);

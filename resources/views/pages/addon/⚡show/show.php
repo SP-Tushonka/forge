@@ -128,7 +128,9 @@ new #[Layout('layouts::base')] class extends Component
 
         // Check if the addon itself is unpublished
         if (! $this->addon->published_at) {
-            $warnings['unpublished'] = 'This addon is unpublished. Users will be unable to view this addon until it is published.';
+            $warnings['unpublished'] = $this->addon->publishingRefused()
+                ? $this->addon->publishingRefusedMessage()
+                : 'This addon is unpublished. Users will be unable to view this addon until it is published.';
         }
 
         // Check if the addon is disabled
