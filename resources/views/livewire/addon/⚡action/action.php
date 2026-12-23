@@ -104,7 +104,7 @@ new class extends Component
     {
         return Addon::query()
             ->withoutGlobalScopes()
-            ->select(['id', 'name', 'slug', 'description', 'disabled', 'published_at', 'owner_id', 'detached_at', 'mod_id'])
+            ->select(['id', 'name', 'slug', 'description', 'disabled', 'published_at', 'pre_block_published_at', 'owner_id', 'detached_at', 'mod_id'])
             ->with(['owner:id,name', 'memberships.grants', 'mod', 'mod.memberships.grants'])
             ->findOrFail($this->addonId);
     }
@@ -317,8 +317,10 @@ new class extends Component
             $addon->detached_by_user_id = null;
             $addon->save();
 
-            // Update search index to reflect the attachment
-            $addon->refresh()->searchable();
+            // Reindex for the attachment. searchable() skips the shouldBeSearchable() check.
+            if ($addon->refresh()->shouldBeSearchable()) {
+                $addon->searchable();
+            }
 
             // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
             $user = Auth::user();
@@ -353,8 +355,10 @@ new class extends Component
             $addon->detached_by_user_id = (int) auth()->id();
             $addon->save();
 
-            // Update search index to reflect the detachment
-            $addon->refresh()->searchable();
+            // Reindex for the detachment. searchable() skips the shouldBeSearchable() check.
+            if ($addon->refresh()->shouldBeSearchable()) {
+                $addon->searchable();
+            }
 
             // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
             $user = Auth::user();

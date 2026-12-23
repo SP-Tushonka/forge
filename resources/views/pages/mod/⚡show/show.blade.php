@@ -38,13 +38,20 @@
                         wire:key="mod-show-add-to-list-{{ $mod->id }}"
                     />
                     @if ($mod->addons_enabled)
-                        @if (auth()->user()->hasMfaEnabled())
+                        @php
+                            $createAddon = Illuminate\Support\Facades\Gate::inspect('create', [
+                                App\Models\Addon::class,
+                                $mod,
+                            ]);
+                        @endphp
+                        @if ($createAddon->allowed())
                             <flux:button
                                 href="{{ route('addon.guidelines', ['mod' => $mod->id]) }}"
                                 size="sm"
+                                data-test="create-addon"
                             >{{ __('Create Addon') }}</flux:button>
                         @else
-                            <flux:tooltip content="Must enable MFA to create addons.">
+                            <flux:tooltip :content="$createAddon->message()">
                                 <div>
                                     <flux:button
                                         disabled="true"

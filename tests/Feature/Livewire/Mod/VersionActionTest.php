@@ -6,6 +6,7 @@ use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\PublishingBlock;
 use App\Models\TrackingEvent;
 use App\Models\User;
 use Livewire\Livewire;
@@ -51,5 +52,43 @@ describe('disable moderation', function (): void {
         expect($version->fresh()->disabled)->toBeTrue()
             ->and($event->is_moderation_action)->toBeTrue()
             ->and($event->reason)->toBe('Malware report');
+    });
+});
+
+describe('an owner blocked from mods', function (): void {
+    it('still gets Delete, without Edit, on a version of their hidden mod', function (): void {
+        $owner = User::factory()->create();
+        $mod = Mod::factory()->create(['owner_id' => $owner->id]);
+        $version = ModVersion::factory()->recycle($mod)->create(['disabled' => false, 'spt_version_constraint' => '>=4.0.0']);
+        PublishingBlock::factory()->for($owner)->create();
+        Mod::query()->whereKey($mod->id)->update(['published_at' => null]);
+        $modal = 'mod-version-action-delete-'.$version->id;
+
+        $tab = Livewire::withoutLazyLoading()
+            ->actingAs($owner)
+            ->test('mod.show.versions-tab', ['modId' => $mod->id])
+            ->assertSeeHtml(sprintf('data-modal="%s"', $modal));
+
+        Livewire::actingAs($owner)
+            ->test('mod.version-action', versionActionParams($version))
+            ->call('loadMenu')
+            ->assertSeeHtml(sprintf("name: '%s'", $modal))
+            ->assertDontSee('Edit Version')
+            ->assertDontSee('Unpublish Version');
+
+        $tab->call('deleteModVersion', $version->id)->assertHasNoErrors();
+
+        expect(ModVersion::query()->withoutGlobalScopes()->find($version->id))->toBeNull();
+    });
+
+    it('shows another signed-in member no menu', function (): void {
+        // A guest-visible mod, or another member couldn't open the tab at all.
+        $mod = visibleMod();
+
+        Livewire::withoutLazyLoading()
+            ->actingAs(User::factory()->create())
+            ->test('mod.show.versions-tab', ['modId' => $mod->id])
+            ->assertSee('Released')
+            ->assertDontSeeHtml('mod-version-action-delete-');
     });
 });

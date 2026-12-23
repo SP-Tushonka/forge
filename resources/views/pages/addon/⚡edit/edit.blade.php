@@ -286,49 +286,55 @@
                                 }"
                             >
                                 <flux:label badge="Optional">{{ __('Publish Date') }}</flux:label>
-                                <flux:description>
-                                    {!! __(
-                                        'Select the date and time the addon will be published. If the addon is not published, it will not be discoverable by other users. Leave blank to keep the addon unpublished.',
-                                    ) !!}
-                                    @if (auth()->user()->timezone === null)
-                                        <flux:callout
-                                            icon="exclamation-triangle"
-                                            color="orange"
-                                            inline="inline"
-                                            class="my-2"
-                                        >
-                                            <flux:callout.text>
-                                                You have not selected a timezone for your account. You may continue, but
-                                                the published date will be interpreted as a UTC date. Alternatively, you
-                                                can <a
-                                                    href="/user/profile"
-                                                    class="text-white underline transition-colors hover:text-cyan-200"
-                                                >edit your profile</a> to set a specific timezone.
-                                            </flux:callout.text>
-                                        </flux:callout>
-                                    @else
-                                        {{ __('Your timezone is set to :timezone.', ['timezone' => auth()->user()->timezone]) }}
-                                    @endif
-                                </flux:description>
-                                <div class="flex items-center gap-2">
-                                    <flux:date-picker
-                                        wire:model="publishedAtDate"
-                                        clearable
-                                    />
-                                    <flux:time-picker
-                                        wire:model="publishedAtTime"
-                                        clearable
-                                    />
-                                    @if (auth()->user()->timezone !== null)
-                                        <flux:button
-                                            size="sm"
-                                            variant="outline"
-                                            @click="$wire.set('publishedAtDate', '{{ now()->timezone(auth()->user()->timezone)->format('Y-m-d') }}'); $wire.set('publishedAtTime', '{{ now()->timezone(auth()->user()->timezone)->format('H:i') }}')"
-                                        >Now</flux:button>
-                                    @endif
-                                </div>
-                                <flux:error name="publishedAtDate" />
-                                <flux:error name="publishedAtTime" />
+                                @if ($this->publishingWasRefused)
+                                    <flux:description>{{ $this->addon->publishingRefusedMessage() }}</flux:description>
+                                @else
+                                    <flux:description>
+                                        {!! __(
+                                            'Select the date and time the addon will be published. If the addon is not published, it will not be discoverable by other users. Leave blank to keep the addon unpublished.',
+                                        ) !!}
+                                        @if (auth()->user()->timezone === null)
+                                            <flux:callout
+                                                icon="exclamation-triangle"
+                                                color="orange"
+                                                inline="inline"
+                                                class="my-2"
+                                            >
+                                                <flux:callout.text>
+                                                    You have not selected a timezone for your account. You may continue,
+                                                    but
+                                                    the published date will be interpreted as a UTC date. Alternatively,
+                                                    you
+                                                    can <a
+                                                        href="/user/profile"
+                                                        class="text-white underline transition-colors hover:text-cyan-200"
+                                                    >edit your profile</a> to set a specific timezone.
+                                                </flux:callout.text>
+                                            </flux:callout>
+                                        @else
+                                            {{ __('Your timezone is set to :timezone.', ['timezone' => auth()->user()->timezone]) }}
+                                        @endif
+                                    </flux:description>
+                                    <div class="flex items-center gap-2">
+                                        <flux:date-picker
+                                            wire:model="publishedAtDate"
+                                            clearable
+                                        />
+                                        <flux:time-picker
+                                            wire:model="publishedAtTime"
+                                            clearable
+                                        />
+                                        @if (auth()->user()->timezone !== null)
+                                            <flux:button
+                                                size="sm"
+                                                variant="outline"
+                                                @click="$wire.set('publishedAtDate', '{{ now()->timezone(auth()->user()->timezone)->format('Y-m-d') }}'); $wire.set('publishedAtTime', '{{ now()->timezone(auth()->user()->timezone)->format('H:i') }}')"
+                                            >Now</flux:button>
+                                        @endif
+                                    </div>
+                                    <flux:error name="publishedAtDate" />
+                                    <flux:error name="publishedAtTime" />
+                                @endif
                             </flux:field>
 
                             <flux:field class="col-span-6">

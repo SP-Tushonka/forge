@@ -24,13 +24,16 @@
             {{ __('Mod Listings') }}
         </h2>
         @auth
-            @can('create', [App\Models\Mod::class])
+            @php
+                $createMod = Illuminate\Support\Facades\Gate::inspect('create', App\Models\Mod::class);
+            @endphp
+            @if ($createMod->allowed())
                 <flux:button
                     href="{{ route('mod.guidelines') }}"
                     size="sm"
                 >{{ __('Create New Mod') }}</flux:button>
             @else
-                <flux:tooltip content="Must enable MFA to create mods.">
+                <flux:tooltip :content="$createMod->message()">
                     <div>
                         <flux:button
                             disabled="true"
@@ -38,7 +41,7 @@
                         >{{ __('Create New Mod') }}</flux:button>
                     </div>
                 </flux:tooltip>
-            @endcan
+            @endif
         @endauth
     </div>
 </x-slot>

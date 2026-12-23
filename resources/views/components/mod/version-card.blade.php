@@ -2,6 +2,7 @@
     $cardBuilds = $builds();
     $showTable = $showBuildsTable();
     $build = $primaryBuild();
+    $manages = $canManage();
 @endphp
 <div
     {{ $attributes->merge(['class' => 'relative isolate p-4 mb-4 sm:p-6 bg-gray-950 rounded-xl shadow-md shadow-gray-950 drop-shadow-2xl filter-none group hover:shadow-lg hover:bg-black']) }}>
@@ -14,7 +15,7 @@
     />
 
     <div class="border-b-2 border-gray-800 pb-6">
-        @cachedCan('update', $version)
+        @if ($manages)
             <livewire:mod.version-action
                 wire:key="mod-version-show-action-{{ $version->id }}"
                 :version-id="$version->id"
@@ -23,7 +24,7 @@
                 :version-disabled="(bool) $version->disabled"
                 :version-published="(bool) $version->published_at && $version->published_at <= now()"
             />
-        @endcachedCan
+        @endif
 
         <div class="flex flex-col items-start sm:flex-row sm:justify-between">
             <div class="flex flex-col">
@@ -146,7 +147,7 @@
             </div>
             <div @class([
                 'flex flex-col items-start text-gray-400 sm:items-end mt-4 sm:mt-0',
-                'sm:pr-10' => $showActions ?? Gate::check('update', $version),
+                'sm:pr-10' => $showActions ?? $manages,
             ])>
                 <p class="text-nowrap text-left sm:text-right">{{ __('Released') }}
                     {{ $version->created_at->dynamicFormat() }}
@@ -294,6 +295,7 @@
             <x-mod.version-builds-table
                 :version="$version"
                 :builds="$cardBuilds"
+                :can-manage="$hasBuildMenu()"
                 :modal-name="$buildModalName"
                 :verification-modal-name="$buildVerificationModalName"
             />

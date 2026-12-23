@@ -18,6 +18,14 @@ final readonly class AddonObserver
     ) {}
 
     /**
+     * Handle the Addon "saving" event.
+     */
+    public function saving(Addon $addon): void
+    {
+        $addon->guardPublishDate();
+    }
+
+    /**
      * Handle the Addon "updated" event.
      */
     public function updated(Addon $addon): void

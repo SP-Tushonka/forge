@@ -15,12 +15,26 @@ dataset('staff action event types', [
     TrackingEventType::USER_ACCOUNT_LOCK,
     TrackingEventType::USER_PHOTO_REMOVE,
     TrackingEventType::USER_WARN,
+    TrackingEventType::USER_MOD_BLOCK,
+    TrackingEventType::USER_MOD_UNBLOCK,
+    TrackingEventType::USER_ADDON_BLOCK,
+    TrackingEventType::USER_ADDON_UNBLOCK,
 ]);
 
 it('titles the warning chat entry and leaves it out of the permanent ban trail', function (): void {
     expect(TrackingEventType::USER_WARN->moderatorChatTitle())->toBe('Warning')
         ->and(TrackingEventType::banAuditTrail())->not->toContain(TrackingEventType::USER_WARN);
 });
+
+it('titles the publishing block chat entries and leaves them out of the permanent ban trail', function (TrackingEventType $type, string $title): void {
+    expect($type->moderatorChatTitle())->toBe($title)
+        ->and(TrackingEventType::banAuditTrail())->not->toContain($type);
+})->with([
+    [TrackingEventType::USER_MOD_BLOCK, 'Blocked from mods'],
+    [TrackingEventType::USER_MOD_UNBLOCK, 'Unblocked from mods'],
+    [TrackingEventType::USER_ADDON_BLOCK, 'Blocked from addons'],
+    [TrackingEventType::USER_ADDON_UNBLOCK, 'Unblocked from addons'],
+]);
 
 it('flags every staff action as a moderation action', function (TrackingEventType $type): void {
     expect($type->isModerationAction())->toBeTrue()

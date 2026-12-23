@@ -11,6 +11,7 @@ use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\PublishingBlock;
 use App\Models\SptVersion;
 use App\Models\TrackingEvent;
 use App\Models\User;
@@ -227,5 +228,50 @@ describe('disable moderation', function (): void {
         expect($version->fresh()->disabled)->toBeTrue()
             ->and($event->is_moderation_action)->toBeTrue()
             ->and($event->reason)->toBe('Malware report');
+    });
+});
+
+describe('an owner blocked from addons', function (): void {
+    it('still gets Delete, without Edit, on a version of their hidden addon', function (): void {
+        $owner = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $owner->id]);
+        $version = AddonVersion::factory()->create(['addon_id' => $addon->id]);
+        PublishingBlock::factory()->for($owner)->addons()->create();
+        Addon::query()->whereKey($addon->id)->update(['published_at' => null]);
+        $modal = 'addon-version-action-delete-'.$version->id;
+
+        $tab = Livewire::withoutLazyLoading()
+            ->actingAs($owner)
+            ->test('addon.show.versions-tab', ['addonId' => $addon->id])
+            ->assertSeeHtml(sprintf('data-modal="%s"', $modal));
+
+        Livewire::actingAs($owner)
+            ->test('addon.version-action', [
+                'versionId' => $version->id,
+                'addonId' => $addon->id,
+                'versionNumber' => $version->version,
+                'versionDisabled' => false,
+                'versionPublished' => true,
+            ])
+            ->call('loadMenu')
+            ->assertSeeHtml(sprintf("name: '%s'", $modal))
+            ->assertDontSee('Edit Version')
+            ->assertDontSee('Unpublish Version')
+            ->assertDontSee('Submit for Verification');
+
+        $tab->call('deleteAddonVersion', $version->id)->assertHasNoErrors();
+
+        expect(AddonVersion::query()->withoutGlobalScopes()->find($version->id))->toBeNull();
+    });
+
+    it('shows another signed-in member no menu', function (): void {
+        $addon = Addon::factory()->create();
+        AddonVersion::factory()->create(['addon_id' => $addon->id]);
+
+        Livewire::withoutLazyLoading()
+            ->actingAs(User::factory()->create())
+            ->test('addon.show.versions-tab', ['addonId' => $addon->id])
+            ->assertSee('Released')
+            ->assertDontSeeHtml('addon-version-action-delete-');
     });
 });

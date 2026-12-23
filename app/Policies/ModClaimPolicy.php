@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\PublishingBlockKind;
 use App\Models\Mod;
 use App\Models\ModClaim;
 use App\Models\User;
@@ -36,7 +37,7 @@ final class ModClaimPolicy
      */
     public function initiateBarringMfa(User $user, Mod $mod): bool
     {
-        if (! $user->hasVerifiedEmail() || $user->isBanned()) {
+        if (! $user->hasVerifiedEmail() || $user->isBanned() || $user->isBlockedFromPublishing(PublishingBlockKind::Mod)) {
             return false;
         }
 

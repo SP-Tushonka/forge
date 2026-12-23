@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Enums\CollaboratorPermission;
 use App\Models\Addon;
 use App\Models\AddonVersion;
+use App\Models\Scopes\PublishedScope;
 use App\Models\User;
 
 final class AddonVersionPolicy
@@ -115,7 +116,17 @@ final class AddonVersionPolicy
             return true;
         }
 
-        return ! $addonVersion->addon->disabled && ! $addonVersion->disabled;
+        // The relation hides an unpublished addon from visitors, so it has to be loaded without the scope.
+        $addon = $addonVersion->addon()->withoutGlobalScope(PublishedScope::class)->firstOrFail();
+
+        if ($addon->isCollaborator($user)) {
+            return true;
+        }
+
+        $addonPublished = $addon->published_at !== null && ! $addon->published_at->isFuture();
+        $versionPublished = $addonVersion->published_at !== null && ! $addonVersion->published_at->isFuture();
+
+        return $addonPublished && ! $addon->disabled && $versionPublished && ! $addonVersion->disabled;
     }
 
     /**

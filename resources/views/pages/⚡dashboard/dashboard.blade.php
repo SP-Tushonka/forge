@@ -15,7 +15,7 @@
 <div>
     <livewire:timezone-warning />
 
-    <div class="max-w-page mx-auto space-y-4 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-page mx-auto space-y-4 px-4 pt-6 sm:px-6 sm:pt-0 lg:px-8">
         @session('status')
             <flux:callout
                 icon="check-circle"
@@ -25,17 +25,44 @@
             </flux:callout>
         @endsession
 
+        @foreach ($this->blockedKinds as $kind)
+            <flux:callout
+                wire:key="blocked-{{ $kind->value }}"
+                icon="no-symbol"
+                color="red"
+            >
+                <flux:callout.text>{{ $kind->blockedMemberMessage() }}</flux:callout.text>
+            </flux:callout>
+        @endforeach
+
         @if ($this->subject === null)
-            <div class="rounded-lg bg-gray-900 p-8 text-center shadow-xl">
-                <flux:heading size="lg">{{ __('You have no mods yet') }}</flux:heading>
-                <flux:text class="mt-2">{{ __('Stats for your mods will appear here once you upload one.') }}
-                </flux:text>
-                <flux:button
-                    href="{{ route('mod.create') }}"
-                    variant="primary"
-                    class="mt-4"
-                >{{ __('Create a mod') }}</flux:button>
-            </div>
+            @unless (in_array(App\Enums\PublishingBlockKind::Mod, $this->blockedKinds, true))
+                @php
+                    $createMod = Illuminate\Support\Facades\Gate::inspect('create', App\Models\Mod::class);
+                @endphp
+
+                <div class="rounded-lg bg-gray-900 p-8 text-center shadow-xl">
+                    <flux:heading size="lg">{{ __('You have no mods yet') }}</flux:heading>
+                    <flux:text class="mt-2">{{ __('Stats for your mods will appear here once you upload one.') }}
+                    </flux:text>
+                    @if ($createMod->allowed())
+                        <flux:button
+                            href="{{ route('mod.create') }}"
+                            variant="primary"
+                            class="mt-4"
+                        >{{ __('Create a mod') }}</flux:button>
+                    @else
+                        <flux:tooltip :content="$createMod->message()">
+                            <div class="mt-4 inline-block">
+                                <flux:button
+                                    disabled="true"
+                                    variant="primary"
+                                >{{ __('Create a mod') }}</flux:button>
+                            </div>
+                        </flux:tooltip>
+                    @endif
+                </div>
+            @endunless
         @else
             @php
                 $showsAddons = $this->subject === App\Enums\StatsSubject::Addon;

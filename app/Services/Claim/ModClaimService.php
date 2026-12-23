@@ -8,6 +8,7 @@ use App\Actions\DiscordThreads\EndModDiscordThreads;
 use App\Enums\ClaimAttemptOutcome;
 use App\Enums\ClaimVerificationMethod;
 use App\Enums\ModClaimStatus;
+use App\Enums\PublishingBlockKind;
 use App\Models\Mod;
 use App\Models\ModClaim;
 use App\Models\User;
@@ -19,9 +20,9 @@ use Illuminate\Support\Str;
 /**
  * Creates ownership claims and assigns ownership once one is proven
  *
- * Ownership is only ever granted through {@see self::award()}, which rechecks that the mod is still unowned inside a
- * transaction. Both the automated job and a moderator approval go through it, so two claimants proving themselves at
- * the same moment cannot both win.
+ * Ownership is only ever granted through {@see self::award()}, which rechecks that the mod is still unowned and the
+ * claimant is not blocked from mods inside a transaction. Both the automated job and a moderator approval go through it,
+ * so two claimants proving themselves at the same moment cannot both win.
  */
 final readonly class ModClaimService
 {
@@ -73,17 +74,22 @@ final readonly class ModClaimService
     /**
      * Hand the mod to the claimant, checking first if someone already claimed it ofc
      */
-    public function award(ModClaim $claim, ClaimVerificationMethod $method, ?string $verifiedUrl = null): bool
+    public function award(ModClaim $claim, ClaimVerificationMethod $method, ?string $verifiedUrl = null): ClaimAttemptOutcome
     {
-        $awarded = DB::transaction(function () use ($claim, $method, $verifiedUrl): bool {
+        $outcome = DB::transaction(function () use ($claim, $method, $verifiedUrl): ClaimAttemptOutcome {
             // The mod row before its team rows, the order every team write locks in, so this can't deadlock with them.
             $mod = Mod::query()->withoutGlobalScopes()->lockForUpdate()->find($claim->mod_id);
 
             if (! $mod instanceof Mod || $mod->owner_id !== null) {
-                return false;
+                return ClaimAttemptOutcome::AlreadyOwned;
+            }
+
+            if (User::query()->findOrFail($claim->user_id)->isBlockedFromPublishing(PublishingBlockKind::Mod)) {
+                return ClaimAttemptOutcome::ClaimantBlocked;
             }
 
             $mod->owner_id = $claim->user_id;
+            $mod->pre_block_published_at = null;
             $mod->saveQuietly();
 
             resolve(EndModDiscordThreads::class)->execute($mod);
@@ -106,14 +112,14 @@ final readonly class ModClaimService
                 ->where('status', ModClaimStatus::Pending)
                 ->update(['status' => ModClaimStatus::Rejected]);
 
-            return true;
+            return ClaimAttemptOutcome::Verified;
         });
 
-        if ($awarded) {
+        if ($outcome === ClaimAttemptOutcome::Verified) {
             Mod::forgetCollaboratorCaches($claim->user_id);
         }
 
-        return $awarded;
+        return $outcome;
     }
 
     /**

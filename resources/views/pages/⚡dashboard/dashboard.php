@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\PublishingBlockKind;
 use App\Enums\StatsSubject;
 use App\Models\User;
 use App\Services\StatsService;
@@ -45,6 +46,15 @@ new #[Layout('layouts::base')] class extends Component
 
         $this->sortDirection = $this->sortBy === $column && $this->sortDirection === 'desc' ? 'asc' : 'desc';
         $this->sortBy = $column;
+    }
+
+    /**
+     * @return list<PublishingBlockKind>
+     */
+    #[Computed]
+    public function blockedKinds(): array
+    {
+        return array_values(array_filter(PublishingBlockKind::cases(), $this->user()->isBlockedFromPublishing(...)));
     }
 
     /**

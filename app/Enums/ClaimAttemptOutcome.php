@@ -25,6 +25,8 @@ enum ClaimAttemptOutcome: string
 
     case RateLimited = 'rate_limited';
 
+    case ClaimantBlocked = 'claimant_blocked';
+
     /**
      * Toast heading for the outcome.
      */
@@ -39,6 +41,7 @@ enum ClaimAttemptOutcome: string
             self::Expired => 'Claim expired',
             self::Escalated => 'Sent for review',
             self::RateLimited => 'Too many attempts',
+            self::ClaimantBlocked => 'Blocked from mods',
         };
     }
 
@@ -56,6 +59,7 @@ enum ClaimAttemptOutcome: string
             self::Expired => 'This claim is past its window. Start a new one to get a fresh token.',
             self::Escalated => 'A moderator will review your claim, typically within 24-48 hours.',
             self::RateLimited => self::rateLimitedText($retryAfterSeconds),
+            self::ClaimantBlocked => PublishingBlockKind::Mod->blockedMemberMessage(),
         };
     }
 
@@ -67,7 +71,7 @@ enum ClaimAttemptOutcome: string
         return match ($this) {
             self::Started, self::Escalated => 'default',
             self::Verified => 'success',
-            self::NotFound, self::NoAutomaticSource, self::AlreadyOwned, self::Expired, self::RateLimited => 'danger',
+            self::NotFound, self::NoAutomaticSource, self::AlreadyOwned, self::Expired, self::RateLimited, self::ClaimantBlocked => 'danger',
         };
     }
 

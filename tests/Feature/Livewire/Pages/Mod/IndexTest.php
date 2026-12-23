@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Mod;
 use App\Models\ModCategory;
 use App\Models\ModVersion;
+use App\Models\PublishingBlock;
 use App\Models\SptVersion;
 use App\Models\User;
 use App\Models\UserRole;
@@ -1266,3 +1267,20 @@ describe('Filter Options', function (): void {
         });
     });
 });
+
+it('greys out the create button and says why', function (bool $blocked, string $message): void {
+    if ($blocked) {
+        $user = User::factory()->withMfa()->create();
+        PublishingBlock::factory()->create(['user_id' => $user->id]);
+    } else {
+        $user = User::factory()->create();
+    }
+
+    $this->actingAs($user)->get(route('mods'))
+        ->assertOk()
+        ->assertSeeInOrder(['Create New Mod', $message])
+        ->assertDontSee(route('mod.guidelines'));
+})->with([
+    'blocked' => [true, "You're blocked from mods. Your Moderator chat has the details."],
+    'no MFA' => [false, 'Your account must have MFA enabled to create a new mod.'],
+]);

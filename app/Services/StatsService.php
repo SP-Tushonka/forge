@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\CollaboratorPermission;
 use App\Enums\ModIssueStatus;
 use App\Enums\ModIssueType;
+use App\Enums\PublishingBlockKind;
 use App\Enums\StatsSource;
 use App\Enums\StatsSubject;
 use App\Models\Addon;
@@ -139,6 +140,10 @@ final readonly class StatsService
      */
     public function accessibleIds(StatsSubject $subject, User $user): array
     {
+        if ($user->isBlockedFromPublishing(PublishingBlockKind::from($subject->value))) {
+            return [];
+        }
+
         $ids = $subject->model()::query()
             ->withoutGlobalScopes()
             ->where(function (Builder $query) use ($user): void {
