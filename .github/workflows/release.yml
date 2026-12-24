@@ -3,8 +3,8 @@ name: Release
 on:
   push:
     # GitHub filter-pattern glob, not a regex: '+' is one-or-more of the preceding
-    # character and '.' is literal. Matches 1.0.0 and 12.3.45, not 1.0.0-rc1.
-    tags: ['[0-9]+.[0-9]+.[0-9]+']
+    # character and '.' is literal. Matches 1.0.0.0 and 12.3.45.6, not 1.0.0 or 1.0.0.0-rc1.
+    tags: ['[0-9]+.[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
 concurrency:
@@ -41,8 +41,8 @@ jobs:
 
           TAG="${{ github.ref_name }}"
 
-          printf '%s' "$TAG" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || {
-            echo "::error::Refusing tag '$TAG': must be major.minor.patch, e.g. 1.2.0"
+          printf '%s' "$TAG" | grep -Eqx '[0-9]+(\.[0-9]+){3}' || {
+            echo "::error::Refusing tag '$TAG': must be four numbers, e.g. 1.2.0.0"
             exit 1
           }
 

@@ -50,7 +50,7 @@ enum VerificationCheckType: string
 
     /**
      * The author's VirusTotal links are scans of the archive, or of every file in it that can run code. This check runs
-     * on the host, and only for builds that aren't public yet.
+     * on the host, and is skipped for builds that are already public.
      */
     case VirusTotalMatch = 'virustotal_match';
 
