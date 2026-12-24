@@ -4,37 +4,16 @@
             <h2 class="min-w-0 truncate text-xl font-semibold leading-tight text-gray-200">
                 {{ __('Watch on :name', ['name' => $watch->watchedName()]) }}
             </h2>
-            <div class="flex shrink-0 items-center gap-2">
-                <flux:button
-                    href="{{ route('admin.alt-monitoring') }}"
-                    wire:navigate
-                    variant="ghost"
-                    size="sm"
-                    icon="arrow-uturn-left"
-                >
-                    Alt Monitoring
-                </flux:button>
-                @if ($watch->ended_at === null)
-                    <flux:button
-                        href="{{ route('admin.alt-monitoring.watches.edit', $watch) }}"
-                        wire:navigate
-                        variant="outline"
-                        size="sm"
-                        icon="pencil-square"
-                    >
-                        Edit
-                    </flux:button>
-                    <flux:button
-                        wire:click="endWatch"
-                        wire:confirm="End this watch? It stops matching now and is deleted after 30 days."
-                        variant="danger"
-                        size="sm"
-                        icon="stop-circle"
-                    >
-                        End watch
-                    </flux:button>
-                @endif
-            </div>
+            <flux:button
+                href="{{ route('admin.alt-monitoring') }}"
+                wire:navigate
+                variant="ghost"
+                size="sm"
+                icon="arrow-uturn-left"
+                class="shrink-0"
+            >
+                Alt Monitoring
+            </flux:button>
         </div>
     </x-slot>
 
@@ -94,6 +73,30 @@
                         </div>
                     @endif
                 </dl>
+
+                {{-- The layout renders the header slot outside this component, so wire:click does nothing up there. --}}
+                @if ($watch->ended_at === null)
+                    <div class="mt-6 flex justify-end gap-2 border-t border-gray-700 pt-4">
+                        <flux:button
+                            href="{{ route('admin.alt-monitoring.watches.edit', $watch) }}"
+                            wire:navigate
+                            variant="outline"
+                            size="sm"
+                            icon="pencil-square"
+                        >
+                            Edit
+                        </flux:button>
+                        <flux:button
+                            wire:click="endWatch"
+                            wire:confirm="End this watch? It stops matching now and is deleted after 30 days."
+                            variant="danger"
+                            size="sm"
+                            icon="stop-circle"
+                        >
+                            End watch
+                        </flux:button>
+                    </div>
+                @endif
             </section>
 
             <section class="rounded-lg border border-gray-700 bg-gray-900 shadow-sm">
