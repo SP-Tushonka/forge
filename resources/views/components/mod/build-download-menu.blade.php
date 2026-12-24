@@ -24,7 +24,7 @@
     }"
 >
     <flux:dropdown
-        class="w-full"
+        class="@container w-full"
         position="bottom"
         align="start"
     >
@@ -44,7 +44,7 @@
             />
         </button>
 
-        <flux:menu class="w-96 max-w-[calc(100vw-2rem)]">
+        <flux:menu class="w-[100cqw]">
             <div class="px-2 py-1 text-xs font-medium text-gray-400">{{ __('Choose your SPT version') }}</div>
             @foreach ($builds as $build)
                 <flux:menu.item
