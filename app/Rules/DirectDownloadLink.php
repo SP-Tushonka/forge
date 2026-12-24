@@ -9,6 +9,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Number;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use Throwable;
 
@@ -106,6 +107,14 @@ final class DirectDownloadLink implements ValidationRule
             // Validate content-length is present and non-zero
             if (! $contentLength || ! is_numeric($contentLength) || (int) $contentLength <= 0) {
                 $fail(__('The download link must provide a valid file size.'));
+
+                return;
+            }
+
+            $maxFileSize = config()->integer('verification.max_file_size');
+
+            if ((int) $contentLength > $maxFileSize) {
+                $fail(__('The file is larger than :size, the most the Forge can check.', ['size' => Number::fileSize($maxFileSize)]));
 
                 return;
             }

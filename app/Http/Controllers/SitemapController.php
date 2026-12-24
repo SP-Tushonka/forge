@@ -186,7 +186,8 @@ final class SitemapController extends Controller
     }
 
     /**
-     * Query for addons that are publicly visible: enabled, published, and still attached to their parent mod.
+     * Query for addons that are publicly visible: enabled, published, still attached to their parent mod, and carrying
+     * at least one publicly visible version.
      *
      * @return Builder<Addon>
      */
@@ -194,7 +195,11 @@ final class SitemapController extends Controller
     {
         return Addon::query()
             ->where('disabled', false)
-            ->whereNull('detached_at');
+            ->whereNull('detached_at')
+            ->whereHas('versions', fn (Builder $version) => $version
+                ->available()
+                ->whereNotNull('published_at')
+                ->where('published_at', '<=', now()));
     }
 
     /**

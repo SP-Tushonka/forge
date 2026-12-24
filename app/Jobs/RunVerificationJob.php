@@ -7,20 +7,23 @@ namespace App\Jobs;
 use App\Enums\VerificationStatus;
 use App\Exceptions\DownloadSizeExceededException;
 use App\Exceptions\VerificationFailedException;
+use App\Exceptions\VerificationInterruptedException;
 use App\Models\AddonVersion;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\VerificationResult;
-use App\Services\ModVersionBuildService;
+use App\Services\Verification\BuildHoldService;
 use App\Services\Verification\DownloadSafetyService;
 use App\Support\DataTransferObjects\VerificationCheck;
-use App\Support\VersionMatcher;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\DeleteWhenMissingModels;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\Attributes\UniqueFor;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +35,7 @@ use Throwable;
  * tree. The container has no network access and is destroyed after each job.
  */
 #[Backoff([30, 60])]
-#[Tries(2)]
+#[Tries(self::MAX_ATTEMPTS)]
 #[UniqueFor(3600)]
 #[DeleteWhenMissingModels]
 final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
@@ -54,6 +57,8 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
      * The current check-suite version, kept in lockstep with CheckRegistry.ChecksVersion in the verification container.
      */
     public const string LATEST_CHECKS_VERSION = '4';
+
+    private const int MAX_ATTEMPTS = 2;
 
     /**
      * The most checks kept from a single container run, bounding untrusted output.
@@ -106,32 +111,28 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * The unique ID for preventing duplicate jobs per build, or per verifiable entity for runs without a build.
+     * Per result, because dispatchFor() already keeps a build to one active check. A lock per build would drop the check
+     * that a finishing run queues for a changed file.
      */
     public function uniqueId(): string
     {
-        if ($this->verificationResult->mod_version_build_id !== null) {
-            return 'build:'.$this->verificationResult->mod_version_build_id;
-        }
-
-        return $this->verificationResult->verifiable_type.':'.$this->verificationResult->verifiable_id;
+        return 'result:'.$this->verificationResult->id;
     }
 
     public function handle(DownloadSafetyService $safetyService): void
     {
         try {
-            $this->verificationResult->update([
-                'status' => VerificationStatus::Running,
-                'started_at' => now(),
-            ]);
-
+            $this->start();
             $this->validateDownloadUrl($safetyService);
             $this->downloadArchive($safetyService);
             $this->extractAndAnalyze();
         } catch (VerificationFailedException) {
             // Expected failure. Just clean up.
         } catch (Throwable $throwable) {
-            $this->markAsError($throwable);
+            // With an attempt left the result stays Running, so no other check of this build starts in between.
+            if ($this->job === null || $this->attempts() >= self::MAX_ATTEMPTS) {
+                $this->markAsError($throwable);
+            }
 
             throw $throwable;
         } finally {
@@ -146,18 +147,55 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     {
         $this->cleanup();
 
-        $this->verificationResult->update([
-            'status' => VerificationStatus::Error,
+        // Without the details: this can be another process than the run, where they are empty.
+        $this->complete(VerificationStatus::Error, [
             'failure_reason' => $exception?->getMessage() ?? 'Job failed',
-            'completed_at' => now(),
         ]);
-
-        $this->updateVersionStatus(VerificationStatus::Error);
 
         Log::error('RunVerificationJob failed', [
             'verification_result_id' => $this->verificationResult->id,
             'error' => $exception?->getMessage(),
         ]);
+    }
+
+    /**
+     * Mark the run as started and record what the file will be compared with. That happens before the download, so that
+     * a change made while the check runs can be noticed.
+     */
+    private function start(): void
+    {
+        $target = $this->verificationResult->target();
+
+        if ($target !== null) {
+            $this->details['checked'] = resolve(BuildHoldService::class)->fingerprint($target);
+        }
+
+        $this->verificationResult->update([
+            'status' => VerificationStatus::Running,
+            'started_at' => now(),
+            'details' => $this->details,
+        ]);
+    }
+
+    /**
+     * Finish the run. The target comes first: the browser refreshes on the result update and has to find the build
+     * already released. The re-check comes last, because an active result blocks it.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function complete(VerificationStatus $status, array $attributes): void
+    {
+        $buildHoldService = resolve(BuildHoldService::class);
+
+        $buildHoldService->conclude($this->verificationResult, $status);
+
+        $this->verificationResult->update([
+            ...$attributes,
+            'status' => $status,
+            'completed_at' => now(),
+        ]);
+
+        $buildHoldService->recheck($this->verificationResult);
     }
 
     /**
@@ -170,10 +208,7 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
         $this->details['safety_check'] = $safetyCheck;
 
         if ($safetyCheck['safe'] === false) {
-            $this->markAsFailed(
-                failureReason: $safetyCheck['error'] ?? 'URL safety check failed',
-                downloadOk: false,
-            );
+            $this->failDownload($safetyCheck['error'] ?? 'URL safety check failed', $safetyCheck['temporary'] ?? false);
         }
 
         $this->validatedIp = $safetyCheck['resolved_ip'] ?? null;
@@ -194,17 +229,78 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
         ];
 
         if ($outcome['ok'] === false) {
-            $this->markAsFailed(
-                failureReason: is_string($outcome['error'] ?? null) ? $outcome['error'] : 'Download failed',
-                downloadOk: false,
+            $this->failDownload(
+                is_string($outcome['error'] ?? null) ? $outcome['error'] : 'Download failed',
+                ($outcome['temporary'] ?? false) === true,
             );
         }
+
+        $this->compareWithTarget($outcome);
 
         $this->verificationResult->update([
             'download_ok' => true,
             'downloaded_size' => $outcome['size'] ?? null,
             'downloaded_sha256' => $outcome['sha256'] ?? null,
         ]);
+    }
+
+    /**
+     * Hold a live target whose file was replaced behind the same link, and remember the first file it serves. Runs
+     * before the new hash is stored: if the run dies in between, the next one still finds the old hash to compare with.
+     *
+     * @param  array<string, mixed>  $outcome
+     */
+    private function compareWithTarget(array $outcome): void
+    {
+        $target = $this->verificationResult->target();
+
+        if ($target === null || $target->link !== $this->verificationResult->download_url) {
+            return;
+        }
+
+        if (config()->boolean('verification.auto_enabled') && ! $target->isHeld() && $this->fileWasReplaced($target, $outcome)) {
+            resolve(BuildHoldService::class)->hold($target);
+        }
+
+        $this->rememberFirstFile($target, $outcome);
+    }
+
+    /**
+     * Whether the last file another run downloaded for this target was a different one.
+     *
+     * @param  array<string, mixed>  $outcome
+     */
+    private function fileWasReplaced(ModVersionBuild|AddonVersion $target, array $outcome): bool
+    {
+        $previousSha256 = $target->verificationResults()
+            ->whereKeyNot($this->verificationResult->id)
+            ->whereNotNull('downloaded_sha256')
+            ->reorder('id', 'desc')
+            ->value('downloaded_sha256');
+
+        return $previousSha256 !== null && $previousSha256 !== $outcome['sha256'];
+    }
+
+    /**
+     * Store the size, ETag and date the sweep compares later. Only once: a host can answer the sweep's HEAD request with
+     * other values than this download, and overwriting them on every run would have both start checks for ever.
+     *
+     * @param  array<string, mixed>  $outcome
+     */
+    private function rememberFirstFile(ModVersionBuild|AddonVersion $target, array $outcome): void
+    {
+        $headers = array_filter([
+            'etag' => $outcome['etag'],
+            'last_modified_header' => $outcome['last_modified'],
+        ]);
+
+        // Straight to the row, because hold() may have written to it since the target was read.
+        DB::table($target->getTable())
+            ->where('id', $target->id)
+            ->where('link', $target->link)
+            ->whereNull(['etag', 'last_modified_header'])
+            ->when($headers === [], fn (Builder $query): Builder => $query->whereNull('content_length'))
+            ->update([...$headers, 'content_length' => $outcome['size']]);
     }
 
     /**
@@ -254,12 +350,12 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
             'duration_seconds' => round(microtime(true) - $extractionStart, 2),
         ];
 
-        if ($outcome['ok'] === false) {
-            $this->markAsFailed(
-                failureReason: is_string($outcome['error'] ?? null) ? $outcome['error'] : 'Container failed',
-                archiveOk: false,
-            );
-        }
+        // A bad archive comes back as a failed check. No result means Docker or the verifier broke.
+        throw_if(
+            $outcome['ok'] === false,
+            VerificationInterruptedException::class,
+            is_string($outcome['error'] ?? null) ? $outcome['error'] : 'Container failed',
+        );
 
         /** @var array<string, mixed> $containerData */
         $containerData = $outcome['data'] ?? [];
@@ -291,8 +387,7 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
         $finalStatus = $archiveOk ? VerificationStatus::Passed : VerificationStatus::Failed;
         $failureReason = $archiveOk ? null : $this->failureReasonFromChecks($checks);
 
-        $this->verificationResult->update([
-            'status' => $finalStatus,
+        $this->complete($finalStatus, [
             'archive_ok' => $archiveOk,
             'file_tree' => $fileTree,
             'checks' => array_map(fn (VerificationCheck $check): array => $check->toArray(), $checks),
@@ -300,10 +395,7 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
             'downloaded_sha256' => $this->verificationResult->downloaded_sha256,
             'failure_reason' => $failureReason,
             'details' => $this->details,
-            'completed_at' => now(),
         ]);
-
-        $this->updateVersionStatus($finalStatus);
     }
 
     /**
@@ -368,15 +460,28 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
+     * Halt a run whose file could not be downloaded. A temporary cause interrupts the run so it is retried; any other
+     * cause fails it.
+     */
+    private function failDownload(string $reason, bool $temporary): never
+    {
+        if ($temporary) {
+            $this->verificationResult->update(['download_ok' => false]);
+
+            throw new VerificationInterruptedException($reason);
+        }
+
+        $this->markAsFailed(failureReason: $reason, downloadOk: false);
+    }
+
+    /**
      * Mark the verification result as failed and halt further processing.
      */
     private function markAsFailed(string $failureReason, ?bool $downloadOk = null, ?bool $archiveOk = null): never
     {
         $updates = [
-            'status' => VerificationStatus::Failed,
             'failure_reason' => $failureReason,
             'details' => $this->details,
-            'completed_at' => now(),
         ];
 
         if ($downloadOk !== null) {
@@ -387,8 +492,7 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
             $updates['archive_ok'] = $archiveOk;
         }
 
-        $this->verificationResult->update($updates);
-        $this->updateVersionStatus(VerificationStatus::Failed);
+        $this->complete(VerificationStatus::Failed, $updates);
 
         throw new VerificationFailedException($failureReason);
     }
@@ -398,14 +502,10 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
      */
     private function markAsError(Throwable $throwable): void
     {
-        $this->verificationResult->update([
-            'status' => VerificationStatus::Error,
+        $this->complete(VerificationStatus::Error, [
             'failure_reason' => $throwable->getMessage(),
             'details' => $this->details,
-            'completed_at' => now(),
         ]);
-
-        $this->updateVersionStatus(VerificationStatus::Error);
     }
 
     /**
@@ -441,7 +541,11 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
                 ->get($url);
 
             if (! $response->successful()) {
-                return ['ok' => false, 'error' => 'Download returned HTTP '.$response->status()];
+                return [
+                    'ok' => false,
+                    'error' => 'Download returned HTTP '.$response->status(),
+                    'temporary' => $safetyService->isTemporaryStatus($response->status()),
+                ];
             }
 
             $fileSize = filesize($this->tempFilePath);
@@ -460,11 +564,17 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
                 'ok' => true,
                 'size' => $fileSize,
                 'sha256' => $sha256,
+                'etag' => $safetyService->storableHeader($response, 'ETag'),
+                'last_modified' => $safetyService->storableHeader($response, 'Last-Modified'),
             ];
         } catch (DownloadSizeExceededException $exception) {
             return ['ok' => false, 'error' => $exception->getMessage()];
         } catch (Throwable $throwable) {
-            return ['ok' => false, 'error' => 'Download failed: '.$throwable->getMessage()];
+            return [
+                'ok' => false,
+                'error' => 'Download failed: '.$throwable->getMessage(),
+                'temporary' => $safetyService->isTemporaryError($throwable),
+            ];
         }
     }
 
@@ -635,17 +745,10 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
             return 'unknown';
         }
 
-        $constraint = $this->verificationResult->build->spt_version_constraint ?? $verifiable->spt_version_constraint;
+        $build = $this->verificationResult->build
+            ?? new ModVersionBuild(['spt_version_constraint' => $verifiable->spt_version_constraint]);
 
-        $targets40 = VersionMatcher::intersects($constraint, '>=4.0.0 <4.1.0');
-        $targets41 = VersionMatcher::intersects($constraint, '>=4.1.0');
-
-        return match (true) {
-            $targets40 && $targets41 => 'mixed',
-            $targets40 => '4.0',
-            $targets41 => '4.1',
-            default => 'unknown',
-        };
+        return $build->sptGeneration();
     }
 
     /**
@@ -677,31 +780,6 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
             str_starts_with($magic, "7z\xBC\xAF\x27\x1C") => '7z',
             default => null,
         };
-    }
-
-    /**
-     * Update the denormalized verification status on the build, mirroring the default build onto its version. A run
-     * without a build, started by code from before builds, writes to its version.
-     */
-    private function updateVersionStatus(VerificationStatus $status): void
-    {
-        $attributes = [
-            'verification_status' => $status->value,
-            'last_verified_at' => now(),
-        ];
-
-        $build = $this->verificationResult->build;
-
-        if ($build !== null) {
-            $build->updateQuietly($attributes);
-            resolve(ModVersionBuildService::class)->syncLegacyColumns($build->modVersion);
-
-            return;
-        }
-
-        /** @var ModVersion|AddonVersion|null $verifiable */
-        $verifiable = $this->verificationResult->verifiable;
-        $verifiable?->updateQuietly($attributes);
     }
 
     /**

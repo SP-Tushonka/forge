@@ -125,6 +125,53 @@ describe('versions tab builds', function (): void {
             ->assertSeeInOrder(['SPT 5.0.0', 'SPT 4.0.13']);
     });
 
+    it('offers the team a download for a held build', function (string $role): void {
+        SptVersion::factory()->create(['version' => '4.0.13']);
+        SptVersion::factory()->create(['version' => '4.1.0']);
+        $mod = Mod::factory()->create(['owner_id' => User::factory()->withMfa()->create()->id]);
+        $version = versionWithBuilds($mod, ['~4.0.0', '~4.1.0']);
+        $held = $version->builds()->get()->last();
+        $held->updateQuietly(['held_at' => now()]);
+        $url = $held->fresh()->downloadUrl();
+        $collaborator = User::factory()->create();
+        $mod->addCollaborator($collaborator, []);
+
+        Livewire::withoutLazyLoading()
+            ->test('mod.show.versions-tab', ['modId' => $mod->id])
+            ->assertDontSee($url)
+            ->assertDontSee('Trying again within the hour.');
+
+        Livewire::withoutLazyLoading()
+            ->actingAs(match ($role) {
+                'owner' => $mod->owner,
+                'collaborator' => $collaborator,
+                'moderator' => User::factory()->moderator()->create(),
+            })
+            ->test('mod.show.versions-tab', ['modId' => $mod->id])
+            ->assertSee($url)
+            ->assertSee('Trying again within the hour.')
+            ->assertDontSeeHtml('text-gray-500">hidden</span>');
+    })->with(['owner', 'collaborator', 'moderator']);
+
+    it('offers a collaborator the only build of a version while it is held', function (): void {
+        SptVersion::factory()->create(['version' => '4.0.13']);
+        $mod = Mod::factory()->create();
+        $version = versionWithBuilds($mod, ['~4.0.0']);
+        $build = $version->builds()->sole();
+        $build->updateQuietly(['held_at' => now()]);
+        // Every build held holds the version too, which PublishedScope hides from everyone but the team.
+        $version->updateQuietly(['held_at' => now()]);
+        $user = User::factory()->create();
+        $mod->addCollaborator($user, []);
+
+        Livewire::withoutLazyLoading()
+            ->actingAs($user)
+            ->test('mod.show.versions-tab', ['modId' => $mod->id])
+            ->assertSee($build->fresh()->downloadUrl())
+            ->assertSee('Trying again within the hour.')
+            ->assertDontSee('SPT version');
+    });
+
     it('refreshes after mod-builds-updated', function (): void {
         SptVersion::factory()->create(['version' => '4.0.13']);
         SptVersion::factory()->create(['version' => '3.11.4']);

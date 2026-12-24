@@ -7,7 +7,9 @@ namespace App\View\Components\Mod;
 use App\Models\ModIssue;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
+use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\Component;
 use Illuminate\View\View;
@@ -70,8 +72,16 @@ final class VersionCard extends Component
     }
 
     /**
-     * The builds the viewer sees: the team gets all of them, disabled ones included, everyone else only the visible
-     * ones. Newest SPT first, builds no player can see yet after the released ones, legacy last.
+     * Visible builds for everyone. The team and staff also get held ones, so they can test the file.
+     */
+    public function isDownloadable(ModVersionBuild $build): bool
+    {
+        return $build->isVisible() || ($build->isHeld() && ! $build->disabled && $this->isTeamOrStaff());
+    }
+
+    /**
+     * The builds the viewer sees: whoever can manage the version gets all of them, disabled ones included, everyone else
+     * only the downloadable ones. Newest SPT first, builds no player can see yet after the released ones, legacy last.
      *
      * @return Collection<int, ModVersionBuild>
      */
@@ -80,7 +90,7 @@ final class VersionCard extends Component
         $builds = $this->version->builds;
 
         if (! $this->canManage()) {
-            $builds = $builds->filter(fn (ModVersionBuild $build): bool => $build->isVisible());
+            $builds = $builds->filter($this->isDownloadable(...));
         }
 
         return ModVersionBuild::newestSptFirst($builds);
@@ -103,7 +113,7 @@ final class VersionCard extends Component
      */
     public function primaryBuild(): ?ModVersionBuild
     {
-        return $this->builds()->first(fn (ModVersionBuild $build): bool => $build->isVisible());
+        return $this->builds()->first($this->isDownloadable(...));
     }
 
     public function buildModalName(ModVersionBuild $build): string
@@ -122,5 +132,12 @@ final class VersionCard extends Component
     public function render(): View
     {
         return view('components.mod.version-card');
+    }
+
+    private function isTeamOrStaff(): bool
+    {
+        $user = Auth::user();
+
+        return $user instanceof User && ($user->isModOrAdmin() || $this->version->mod->isCollaborator($user));
     }
 }

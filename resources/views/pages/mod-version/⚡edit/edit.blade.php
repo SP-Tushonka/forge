@@ -108,10 +108,13 @@
 
                             <flux:field class="col-span-6">
                                 <flux:label>{{ __('Version Number') }}</flux:label>
-                                <flux:description>{!! __('The version number for this release. Must follow semantic versioning.') !!}</flux:description>
+                                <flux:description>
+                                    {{ $this->lockedByCheck ? __('Being checked, try again in a moment.') : __('The version number for this release. Must follow semantic versioning.') }}
+                                </flux:description>
                                 <flux:input
                                     type="text"
                                     wire:model.blur="version"
+                                    :disabled="$this->lockedByCheck && ! $this->versionChanged()"
                                     placeholder="1.0.0"
                                     maxlength="50"
                                 />

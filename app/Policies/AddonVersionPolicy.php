@@ -29,7 +29,8 @@ final class AddonVersionPolicy
             return true;
         }
 
-        return ! $addonVersion->disabled;
+        return ! $addonVersion->disabled
+            && (! $addonVersion->isHeld() || $this->addon($addonVersion)->isCollaborator($user));
     }
 
     /**
@@ -116,8 +117,7 @@ final class AddonVersionPolicy
             return true;
         }
 
-        // The relation hides an unpublished addon from visitors, so it has to be loaded without the scope.
-        $addon = $addonVersion->addon()->withoutGlobalScope(PublishedScope::class)->firstOrFail();
+        $addon = $this->addon($addonVersion);
 
         if ($addon->isCollaborator($user)) {
             return true;
@@ -126,7 +126,8 @@ final class AddonVersionPolicy
         $addonPublished = $addon->published_at !== null && ! $addon->published_at->isFuture();
         $versionPublished = $addonVersion->published_at !== null && ! $addonVersion->published_at->isFuture();
 
-        return $addonPublished && ! $addon->disabled && $versionPublished && ! $addonVersion->disabled;
+        return $addonPublished && ! $addon->disabled && $versionPublished && ! $addonVersion->disabled
+            && ! $addonVersion->isHeld();
     }
 
     /**
@@ -179,5 +180,13 @@ final class AddonVersionPolicy
         }
 
         return $addonVersion->addon->collaboratorCan($user, CollaboratorPermission::ManageVersions);
+    }
+
+    /**
+     * The relation hides an unpublished addon from visitors, so it has to be loaded without the scope.
+     */
+    private function addon(AddonVersion $addonVersion): Addon
+    {
+        return $addonVersion->addon()->withoutGlobalScope(PublishedScope::class)->firstOrFail();
     }
 }

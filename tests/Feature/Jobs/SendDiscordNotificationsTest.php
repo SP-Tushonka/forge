@@ -1147,6 +1147,30 @@ it('sends discord notification for new addon versions', function (): void {
     expect($newVersion->discord_notification_sent)->toBeTrue();
 });
 
+it('announces a held addon version only once it is released', function (): void {
+    $mod = Mod::factory()->create(['published_at' => now()->subDay()]);
+    ModVersion::factory()->for($mod)->create(['published_at' => now()->subDay()])
+        ->sptVersions()->sync(SptVersion::factory()->create());
+
+    $addon = Addon::factory()->for($mod, 'mod')->create(['published_at' => now()->subDay()]);
+    AddonVersion::factory()->for($addon)->create(['published_at' => now()->subDay()]);
+    $held = AddonVersion::factory()->for($addon)->held()->create([
+        'published_at' => now()->subMinute(),
+        'discord_notification_sent' => false,
+    ]);
+
+    app()->call((new SendDiscordNotifications)->handle(...));
+
+    Http::assertNothingSent();
+    expect($held->fresh()->discord_notification_sent)->toBeFalse();
+
+    $held->updateQuietly(['held_at' => null]);
+    app()->call((new SendDiscordNotifications)->handle(...));
+
+    Http::assertSentCount(1);
+    expect($held->fresh()->discord_notification_sent)->toBeTrue();
+});
+
 it('does not send notification for future-published addon versions', function (): void {
     // Create a mod
     $mod = Mod::factory()

@@ -22,12 +22,15 @@ final class ModVersionBuildService
     ];
 
     /**
-     * Mirror the default build onto the version's legacy columns and VirusTotal rows, which old code still reads during
-     * a straddling deploy or after a swap-back. Removed in the follow-up release.
+     * Mirror the oldest available build, or the oldest enabled one when none is available, onto the version's legacy
+     * columns and VirusTotal rows, which old code still reads during a straddling deploy or after a swap-back. Removed in
+     * the follow-up release.
      */
     public function syncLegacyColumns(ModVersion $version): void
     {
-        $builds = $version->builds()->where('disabled', false)->get();
+        $enabled = $version->builds()->where('disabled', false)->get();
+        $available = $enabled->reject->isHeld();
+        $builds = $available->isEmpty() ? $enabled : $available;
         $default = $builds->first();
 
         if ($default === null) {
@@ -58,6 +61,16 @@ final class ModVersionBuildService
             fn (array $pair): array => ['url' => $pair[0], 'label' => $pair[1]],
             $links,
         ));
+    }
+
+    /**
+     * Hold the version while every enabled build is held, so PublishedScope hides it.
+     */
+    public function refreshHeldAt(ModVersion $version): void
+    {
+        $heldAts = $version->builds()->where('disabled', false)->pluck('held_at');
+
+        $this->writeQuietly($version, ['held_at' => $heldAts->containsStrict(null) ? null : $heldAts->min()]);
     }
 
     /**
@@ -220,14 +233,14 @@ final class ModVersionBuildService
     }
 
     /**
-     * Enabled builds that are legacy or cover a released SPT version, whoever is viewing.
+     * Available builds that are legacy or cover a released SPT version, whoever is viewing.
      *
      * @return Builder<ModVersionBuild>
      */
     private function releasedBuilds(): Builder
     {
         return ModVersionBuild::query()
-            ->where('mod_version_builds.disabled', false)
+            ->available()
             ->where(fn (Builder $query): Builder => $query
                 ->where('mod_version_builds.spt_version_constraint', '')
                 ->orWhereHas('sptVersions', fn (Builder $sptQuery): Builder => $sptQuery

@@ -13,9 +13,17 @@ describe('label', function (): void {
         'upload' => [VerificationTrigger::Upload, 'Upload'],
         'link updated' => [VerificationTrigger::LinkUpdated, 'Link Updated'],
         'checks updated' => [VerificationTrigger::ChecksUpdated, 'Checks Updated'],
+        'retry' => [VerificationTrigger::Retry, 'Automatic Retry'],
+        'details updated' => [VerificationTrigger::DetailsUpdated, 'Details Updated'],
     ]);
 
     it('offers a non-empty label for every case', function (VerificationTrigger $trigger): void {
         expect($trigger->label())->toBeString()->not->toBeEmpty();
     })->with(VerificationTrigger::cases());
+});
+
+it('counts only checks the Forge starts on its own as background checks', function (): void {
+    $background = array_filter(VerificationTrigger::cases(), fn (VerificationTrigger $trigger): bool => $trigger->isBackground());
+
+    expect(array_values($background))->toBe([VerificationTrigger::ChecksUpdated, VerificationTrigger::Retry]);
 });

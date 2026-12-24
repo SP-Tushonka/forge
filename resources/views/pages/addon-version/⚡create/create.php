@@ -251,7 +251,7 @@ new #[Layout('layouts::base')] class extends Component
 
         // Build validation rules
         $rules = [
-            'link' => ['required', 'string', 'url', 'starts_with:https://,http://', $this->downloadLinkRule],
+            'link' => ['bail', 'required', 'string', 'max:500', 'url', 'starts_with:https://,http://', $this->downloadLinkRule],
             'version' => ['required', 'string', 'max:50', new SemverRule()],
             'description' => 'required|string',
             'modVersionConstraint' => ['required', 'string', 'max:75', new SemverConstraintRule()],
@@ -329,7 +329,13 @@ new #[Layout('layouts::base')] class extends Component
 
         Track::event(TrackingEventType::ADDON_VERSION_CREATE, $addonVersion);
 
-        Flux::toast(heading: 'Version Created', text: 'Addon version has been successfully created.', variant: 'success');
+        Flux::toast(
+            heading: 'Version Created',
+            text: $addonVersion->fresh()?->isHeld() === true
+                ? __('It goes public once it passes the file check.')
+                : 'Addon version has been successfully created.',
+            variant: 'success',
+        );
 
         $this->redirect($this->addon->detail_url, navigate: true);
     }

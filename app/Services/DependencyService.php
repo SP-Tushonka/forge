@@ -129,6 +129,7 @@ final class DependencyService
             ->whereNotNull('mod_versions.published_at')
             ->where('mod_versions.published_at', '<=', now())
             ->where('mod_versions.disabled', false)
+            ->whereNull('mod_versions.held_at')
             ->whereNotNull('mods.published_at')
             ->where('mods.published_at', '<=', now())
             ->where('mods.disabled', false)
@@ -189,6 +190,7 @@ final class DependencyService
             ->whereNotNull('addon_versions.published_at')
             ->where('addon_versions.published_at', '<=', now())
             ->where('addon_versions.disabled', false)
+            ->whereNull('addon_versions.held_at')
             ->whereNotNull('addons.published_at')
             ->where('addons.published_at', '<=', now())
             ->where('addons.disabled', false)
@@ -702,7 +704,8 @@ final class DependencyService
                     $join->on('dependencies_resolved.resolved_mod_version_id', '=', 'resolved_versions.id')
                         ->whereNotNull('resolved_versions.published_at')
                         ->where('resolved_versions.published_at', '<=', now())
-                        ->where('resolved_versions.disabled', false);
+                        ->where('resolved_versions.disabled', false)
+                        ->whereNull('resolved_versions.held_at');
                 })
                 ->join('mods', function (JoinClause $join): void {
                     $join->on('dependencies.dependent_mod_id', '=', 'mods.id')
@@ -766,7 +769,8 @@ final class DependencyService
             ->where('rd.dependable_type', $dependableType)
             ->whereNotNull('mv.published_at')
             ->where('mv.published_at', '<=', now())
-            ->where('mv.disabled', false);
+            ->where('mv.disabled', false)
+            ->whereNull('mv.held_at');
 
         if ($sptVersionId !== null) {
             $query->whereExists(function (\Illuminate\Database\Query\Builder $q) use ($sptVersionId): void {

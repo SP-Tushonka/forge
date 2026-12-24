@@ -7,6 +7,7 @@ use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 
 describe('ProcessPinnedModVersionPublishDates job', function (): void {
     it('publishes mod version when all pinned SPT versions are published', function (): void {
@@ -60,6 +61,7 @@ describe('ProcessPinnedModVersionPublishDates job', function (): void {
         $mod = Mod::factory()->create();
         $modVersion = ModVersion::factory()->create([
             'mod_id' => $mod->id,
+            'spt_version_constraint' => '~4.0.0',
             'published_at' => null,
         ]);
 
@@ -113,6 +115,7 @@ describe('ProcessPinnedModVersionPublishDates job', function (): void {
         $mod = Mod::factory()->create();
         $modVersion = ModVersion::factory()->create([
             'mod_id' => $mod->id,
+            'spt_version_constraint' => '~4.0.0',
             'published_at' => Date::now()->subDays(5),
         ]);
 
@@ -238,6 +241,7 @@ describe('ProcessPinnedModVersionPublishDates job', function (): void {
         $mod = Mod::factory()->create();
         $modVersion = ModVersion::factory()->create([
             'mod_id' => $mod->id,
+            'spt_version_constraint' => '~24.0.0',
             'published_at' => null,
         ]);
 
@@ -317,5 +321,25 @@ describe('ProcessPinnedModVersionPublishDates job', function (): void {
         } else {
             expect($sptRelation2)->toBeNull();
         }
+    });
+    it('does not list a held build when its pin is cleared', function (): void {
+        $sptVersion = SptVersion::factory()->create([
+            'version' => '4.2.0',
+            'publish_date' => Date::now()->subMinute(),
+        ]);
+        $modVersion = ModVersion::factory()->create([
+            'spt_version_constraint' => '~4.2.0',
+            'published_at' => null,
+        ]);
+        $modVersion->sptVersions()->updateExistingPivot($sptVersion->id, ['pinned_to_spt_publish' => true]);
+        $modVersion->builds()->sole()->update(['held_at' => Date::now()]);
+
+        new ProcessPinnedModVersionPublishDates()->handle();
+
+        $row = DB::table('mod_versions')->where('id', $modVersion->id)->first();
+
+        expect(DB::table('mod_version_spt_version')->where('mod_version_id', $modVersion->id)->count())->toBe(0)
+            ->and($row?->published_at)->not->toBeNull()
+            ->and($row?->held_at)->not->toBeNull();
     });
 });

@@ -5,11 +5,13 @@ declare(strict_types=1);
 use App\Console\Commands\VerifyVersionCommand;
 use App\Enums\VerificationStatus;
 use App\Jobs\RunVerificationJob;
+use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
+use App\Services\Verification\BuildHoldService;
 use Illuminate\Support\Facades\Queue;
 
 it('dispatches verification job for a valid mod version', function (): void {
@@ -90,3 +92,18 @@ it('fails for a mod version only compatible with SPT versions below the minimum'
     Queue::assertNotPushed(RunVerificationJob::class);
     expect(VerificationResult::query()->count())->toBe(0);
 });
+
+it('dispatches verification for a held version', function (string $type, Closure $makeTarget): void {
+    Queue::fake([RunVerificationJob::class]);
+    $target = $makeTarget();
+    resolve(BuildHoldService::class)->hold($target);
+
+    $this->artisan(VerifyVersionCommand::class, ['type' => $type, 'id' => $target->mod_version_id ?? $target->id])
+        ->assertSuccessful();
+
+    expect(VerificationResult::query()->sole()->download_url)->toBe($target->link);
+    Queue::assertPushed(RunVerificationJob::class, 1);
+})->with([
+    'mod version' => ['mod_version', fn (): ModVersionBuild => ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0'])->builds()->sole()],
+    'addon version' => ['addon_version', fn (): AddonVersion => AddonVersion::factory()->create()],
+]);

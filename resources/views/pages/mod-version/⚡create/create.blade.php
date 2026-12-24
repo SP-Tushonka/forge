@@ -156,12 +156,12 @@
                                 <flux:field class="col-span-6">
                                     <flux:label>{{ __('SPT Version Constraint') }}</flux:label>
                                     <flux:description>{!! __(
-                                        'Specify which SPT versions this mod version is compatible with using semantic version constraints. For example, you can use the value ~3.11.0 to match all 3.11 versions. Works just like Composer or NPM. Start typing to see matches below.',
+                                        'Specify which SPT versions this mod version is compatible with using semantic version constraints. For example, you can use the value ~4.0.0 to match all 4.0 versions. Works just like Composer or NPM. Start typing to see matches below.',
                                     ) !!}</flux:description>
                                     <flux:input
                                         type="text"
                                         wire:model.live.debounce="sptVersionConstraint"
-                                        placeholder="~3.11.0"
+                                        placeholder="~4.0.0"
                                     />
                                     <flux:error name="sptVersionConstraint" />
                                     @if (count($matchingSptVersions) > 0)

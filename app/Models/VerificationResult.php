@@ -59,6 +59,10 @@ final class VerificationResult extends Model
      * Skips dispatch for builds that are not eligible for verification, and when an active (non-stale) pending or
      * running verification already exists for the target. A build's run is recorded against its version plus the build
      * id, so old code reading `verifiable` keeps working.
+     *
+     * Background re-checks of live targets wait on their own queue, and so do repeated retries of a held one. A check of
+     * a held target, or any check that isn't a background one, first replaces the waiting ones it makes pointless; their
+     * queued jobs disappear with the rows.
      */
     public static function dispatchFor(ModVersionBuild|AddonVersion $target, VerificationTrigger $trigger): ?self
     {
@@ -68,12 +72,31 @@ final class VerificationResult extends Model
             return null;
         }
 
-        $hasActive = self::query()
+        $results = fn (): Builder => self::query()
             ->when(
                 $build instanceof ModVersionBuild,
                 fn (Builder $query): Builder => $query->where('mod_version_build_id', $target->id),
                 fn (Builder $query): Builder => $query->where('verifiable_type', AddonVersion::class)->where('verifiable_id', $target->id),
-            )
+            );
+
+        $replacesWaiting = ! $trigger->isBackground() || $target->isHeld();
+
+        // A file that times out every hour must not keep taking the main queue's worker from new uploads.
+        $background = ! $replacesWaiting || ($trigger === VerificationTrigger::Retry && self::retryErroredSinceHold($target));
+
+        if ($replacesWaiting) {
+            // One statement, so a check that starts right now is never deleted. It fires no model events; the new row's
+            // own event refreshes the same pages.
+            $results()
+                ->where('status', VerificationStatus::Pending)
+                ->where(fn (Builder $query): Builder => $query
+                    ->where('download_url', '!=', $target->link)
+                    // A held target's own retry is waiting already, so the next retry leaves it where it is.
+                    ->unless($trigger->isBackground(), fn (Builder $query): Builder => $query->orWhereIn('trigger', VerificationTrigger::background())))
+                ->delete();
+        }
+
+        $hasActive = $results()
             ->where(function (Builder $query): void {
                 $query
                     ->where(function (Builder $query): void {
@@ -102,7 +125,9 @@ final class VerificationResult extends Model
 
         dispatch(new RunVerificationJob($result))
             ->onConnection(config()->string('verification.connection', 'redis-verification'))
-            ->onQueue(config()->string('verification.queue', 'verification'))
+            ->onQueue($background
+                ? config()->string('verification.background_queue', 'verification-background')
+                : config()->string('verification.queue', 'verification'))
             ->afterCommit();
 
         return $result;
@@ -127,6 +152,21 @@ final class VerificationResult extends Model
     public function build(): BelongsTo
     {
         return $this->belongsTo(ModVersionBuild::class, 'mod_version_build_id');
+    }
+
+    /**
+     * The build or addon version this run checked, read again whatever its publish state. Null for a run without a build,
+     * and once the target is gone.
+     */
+    public function target(): ModVersionBuild|AddonVersion|null
+    {
+        return match (true) {
+            $this->mod_version_build_id !== null => ModVersionBuild::query()->find($this->mod_version_build_id),
+            $this->verifiable_type === AddonVersion::class => AddonVersion::query()
+                ->withoutGlobalScope(PublishedScope::class)
+                ->find($this->verifiable_id),
+            default => null,
+        };
     }
 
     /**
@@ -183,6 +223,19 @@ final class VerificationResult extends Model
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Whether the last finished check of a held target was a retry of this hold that couldn't finish.
+     */
+    private static function retryErroredSinceHold(ModVersionBuild|AddonVersion $target): bool
+    {
+        $latest = $target->latestCompletedVerificationResult()->first();
+
+        return $latest?->trigger === VerificationTrigger::Retry
+            && $latest->status === VerificationStatus::Error
+            && $target->held_at !== null
+            && $latest->completed_at?->gte($target->held_at) === true;
     }
 
     /**

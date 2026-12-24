@@ -9,6 +9,7 @@ use App\Models\AddonVersion;
 use App\Services\ModeratorChatService;
 use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
+use App\Traits\Livewire\RefreshesCheckLock;
 use App\Traits\Livewire\SubmitsVerification;
 use App\Traits\Livewire\WarnsResponsibleUser;
 use Flux\Flux;
@@ -27,6 +28,7 @@ new class extends Component
 {
     use LinksModerationReport;
     use ModerationActionMenu;
+    use RefreshesCheckLock;
     use SubmitsVerification;
     use WarnsResponsibleUser;
 
@@ -99,9 +101,15 @@ new class extends Component
     public function version(): AddonVersion
     {
         return AddonVersion::query()
-            ->select(['id', 'version', 'link', 'verification_status', 'disabled', 'published_at', 'addon_id'])
+            ->select(['id', 'version', 'link', 'verification_status', 'disabled', 'held_at', 'published_at', 'addon_id'])
             ->with(['addon:id,name,owner_id', 'addon.owner:id', 'addon.memberships.grants'])
             ->findOrFail($this->versionId);
+    }
+
+    #[Computed]
+    public function lockedByCheck(): bool
+    {
+        return $this->version->isLockedFor(Auth::user());
     }
 
     /**

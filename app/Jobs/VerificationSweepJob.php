@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Models\AddonVersion;
 use App\Models\ModVersionBuild;
+use App\Models\Scopes\PublishedScope;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,7 +46,9 @@ final class VerificationSweepJob implements ShouldBeUnique, ShouldQueue
 
         $this->dispatchChecks(
             AddonVersion::query()
+                ->withoutGlobalScope(PublishedScope::class)
                 ->whereNotNull('published_at')
+                ->where('published_at', '<=', now())
                 ->where('disabled', false)
                 ->where('link', '!=', ''),
             AddonVersion::class,

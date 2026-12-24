@@ -17,6 +17,7 @@ use App\Support\VersionMatcher;
 use Flux\Flux;
 use Illuminate\Support\Facades\Date;
 use League\CommonMark\GithubFlavoredMarkdownConverter;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Validate;
@@ -105,7 +106,7 @@ new #[Layout('layouts::base')] class extends Component
     /**
      * The DirectDownloadLink rule instance (for content length extraction).
      */
-    private DirectDownloadLink $downloadLinkRule;
+    private ?DirectDownloadLink $downloadLinkRule = null;
 
     /**
      * Mount the component.
@@ -162,6 +163,26 @@ new #[Layout('layouts::base')] class extends Component
         }
 
         $this->updatedModVersionConstraint();
+    }
+
+    #[Computed]
+    public function lockedByCheck(): bool
+    {
+        return $this->addonVersion->isLockedFor(auth()->user());
+    }
+
+    /**
+     * The fields a check locks whose typed value differs from the stored one.
+     *
+     * @return list<string>
+     */
+    public function changedLockedFields(): array
+    {
+        return array_keys(array_filter([
+            'link' => $this->link !== $this->addonVersion->link,
+            // The model strips a "v" prefix on save, so compare the stored form.
+            'version' => mb_ltrim($this->version, 'vV') !== $this->addonVersion->version,
+        ]));
     }
 
     /**
@@ -297,12 +318,16 @@ new #[Layout('layouts::base')] class extends Component
         // Validate the honeypot data.
         $this->protectAgainstSpam();
 
-        // Create and configure the DirectDownloadLink rule
-        $this->downloadLinkRule = new DirectDownloadLink();
+        // An unchanged link isn't tested again, so a dead one doesn't block other edits.
+        $linkRules = ['bail', 'required', 'string', 'max:500', 'url', 'starts_with:https://,http://'];
+
+        if ($this->link !== $this->addonVersion->link) {
+            $linkRules[] = $this->downloadLinkRule = new DirectDownloadLink();
+        }
 
         // Build validation rules
         $rules = [
-            'link' => ['required', 'string', 'url', 'starts_with:https://,http://', $this->downloadLinkRule],
+            'link' => $linkRules,
             'version' => ['required', 'string', 'max:50', new SemverRule()],
             'description' => 'required|string',
             'modVersionConstraint' => ['required', 'string', 'max:75', new SemverConstraintRule()],
@@ -336,6 +361,16 @@ new #[Layout('layouts::base')] class extends Component
         // Validate all fields
         $this->validate($rules, $messages);
 
+        $changedLockedFields = $this->changedLockedFields();
+
+        if ($changedLockedFields !== [] && $this->addonVersion->isLockedFor(auth()->user())) {
+            foreach ($changedLockedFields as $field) {
+                $this->addError($field, __('Being checked, try again in a moment.'));
+            }
+
+            return;
+        }
+
         // Combine date and time into a single published_at value, converting from user timezone to UTC.
         $publishedAtCarbon = null;
         if ($this->publishedAtDate !== null && $this->publishedAtDate !== '') {
@@ -344,14 +379,19 @@ new #[Layout('layouts::base')] class extends Component
             $publishedAtCarbon = Date::parse($dateTimeString, $userTimezone)->setTimezone('UTC')->second(0);
         }
 
-        $this->addonVersion->update([
+        $attributes = [
             'version' => $this->version,
             'description' => $this->description,
             'link' => $this->link,
-            'content_length' => $this->downloadLinkRule->contentLength,
             'mod_version_constraint' => $this->modVersionConstraint,
             'published_at' => $publishedAtCarbon,
-        ]);
+        ];
+
+        if ($this->downloadLinkRule instanceof DirectDownloadLink) {
+            $attributes['content_length'] = $this->downloadLinkRule->contentLength;
+        }
+
+        $this->addonVersion->update($attributes);
 
         // Update VirusTotal links - delete existing and recreate
         $this->addonVersion->virusTotalLinks()->delete();
@@ -377,7 +417,13 @@ new #[Layout('layouts::base')] class extends Component
 
         Track::event(TrackingEventType::ADDON_VERSION_EDIT, $this->addonVersion);
 
-        Flux::toast(heading: 'Version Updated', text: 'Addon version has been successfully updated.', variant: 'success');
+        Flux::toast(
+            heading: 'Version Updated',
+            text: in_array('link', $changedLockedFields, true) && $this->addonVersion->fresh()?->isHeld() === true
+                ? __('It goes public once it passes the file check.')
+                : 'Addon version has been successfully updated.',
+            variant: 'success',
+        );
 
         $this->redirect($this->addonVersion->addon->detail_url, navigate: true);
     }

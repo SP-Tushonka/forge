@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Jobs\CheckVersionForVerificationJob;
 use App\Jobs\VerificationSweepJob;
+use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
@@ -104,4 +105,25 @@ it('sweeps enabled builds of published versions only', function (): void {
         CheckVersionForVerificationJob::class,
         fn (CheckVersionForVerificationJob $job): bool => $job->modelClass === ModVersionBuild::class && $job->versionId === $enabled->id,
     );
+});
+
+it('still checks held addon versions', function (): void {
+    Queue::fake([CheckVersionForVerificationJob::class]);
+    $addonVersion = AddonVersion::factory()->held()->create(['published_at' => now()->subDay()]);
+
+    (new VerificationSweepJob)->handle();
+
+    Queue::assertPushed(
+        CheckVersionForVerificationJob::class,
+        fn (CheckVersionForVerificationJob $job): bool => $job->modelClass === AddonVersion::class && $job->versionId === $addonVersion->id,
+    );
+});
+
+it('skips addon versions scheduled for later', function (): void {
+    Queue::fake([CheckVersionForVerificationJob::class]);
+    AddonVersion::factory()->create(['published_at' => now()->addDay()]);
+
+    (new VerificationSweepJob)->handle();
+
+    Queue::assertNotPushed(CheckVersionForVerificationJob::class);
 });

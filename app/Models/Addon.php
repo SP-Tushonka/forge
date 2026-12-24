@@ -186,6 +186,7 @@ final class Addon extends Model implements Commentable, Reactable, Reportable, T
     {
         return $this->hasOne(AddonVersion::class)
             ->where('disabled', false)
+            ->whereNull('held_at')
             ->whereNotNull('published_at')
             ->orderByDesc('version_major')
             ->orderByDesc('version_minor')
@@ -378,6 +379,7 @@ final class Addon extends Model implements Commentable, Reactable, Reportable, T
         return $this->versions()
             ->reorder()
             ->where('disabled', false)
+            ->whereNull('held_at')
             ->whereNotNull('published_at')
             ->where('published_at', '<=', now())
             ->exists();
@@ -428,6 +430,7 @@ final class Addon extends Model implements Commentable, Reactable, Reportable, T
     {
         $version = PublicViewpoint::run(fn (): mixed => $this->versions()
             ->where('disabled', false)
+            ->whereNull('held_at')
             ->whereNotNull('published_at')
             ->where('published_at', '<=', now())
             ->value('version'));
@@ -539,6 +542,7 @@ final class Addon extends Model implements Commentable, Reactable, Reportable, T
             ->join('addon_resolved_mod_versions', 'mod_versions.id', '=', 'addon_resolved_mod_versions.mod_version_id')
             ->join('addon_versions', 'addon_versions.id', '=', 'addon_resolved_mod_versions.addon_version_id')
             ->where('addon_versions.addon_id', $this->id)
+            ->whereNull('addon_versions.held_at')
             ->distinct()
             ->orderByDesc('mod_versions.version_major')
             ->orderByDesc('mod_versions.version_minor')
@@ -570,6 +574,21 @@ final class Addon extends Model implements Commentable, Reactable, Reportable, T
         return $query->where('disabled', false)
             ->whereNotNull('published_at')
             ->where('published_at', '<=', now());
+    }
+
+    /**
+     * The addons a listing shows to anyone without moderation rights. PublishedScope applies inside the version query,
+     * so the addon's own team still gets addons whose versions are all held or scheduled.
+     *
+     * @param  Builder<Addon>  $query
+     * @return Builder<Addon>
+     */
+    #[Scope]
+    protected function publiclyListed(Builder $query): Builder
+    {
+        return $query->publiclyVisible()->whereHas('versions', function (Builder $versions): void {
+            $versions->where('disabled', false)->whereNotNull('published_at');
+        });
     }
 
     /**

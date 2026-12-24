@@ -119,6 +119,26 @@ describe('homepage mod visibility', function (): void {
     });
 });
 
+describe('held versions', function (): void {
+    it('keeps a mod in the Updated section while its newest version is held', function (): void {
+        SptVersion::factory()->create(['version' => '4.0.13']);
+        $mod = Mod::factory()->create(['name' => 'Held Mod']);
+        ModVersion::factory()->recycle($mod)->create([
+            'spt_version_constraint' => '~4.0.0',
+            'published_at' => now()->subMonth(),
+            'created_at' => now()->subMonth(),
+        ]);
+        ModVersion::factory()->recycle($mod)->create([
+            'spt_version_constraint' => '~4.0.0',
+            'published_at' => now()->subDay(),
+            'created_at' => now()->subDay(),
+        ])->builds()->sole()->update(['held_at' => now()]);
+
+        Livewire::test('pages::homepage')
+            ->assertViewHas('updated', fn (Collection $updated): bool => $updated->pluck('name')->all() === ['Held Mod']);
+    });
+});
+
 describe('late builds', function (): void {
     it('moves a mod up the Updated sort, homepage and recently-updated when a released late build is added', function (): void {
         SptVersion::factory()->create(['version' => '3.11.4']);

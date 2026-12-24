@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\Scopes\PublishedSptVersionScope;
 use App\Models\SptVersion;
 use App\Support\VersionMatcher;
@@ -14,7 +15,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The only writer of the build and version SPT pivots. The version pivot is the union of its enabled builds' pivots.
+ * The only writer of the build and version SPT pivots. The version pivot is the union of its available builds' pivots,
+ * plus the pinned rows its held builds cover.
  */
 final readonly class SptVersionService
 {
@@ -33,24 +35,19 @@ final readonly class SptVersionService
         }
 
         $availableVersions = $this->getAvailableVersions();
+        $pinnedIds = $this->pinnedIdsByVersion([$modVersion->id])[$modVersion->id] ?? [];
         $union = [];
 
         foreach ($builds as $build) {
             $sptVersionIds = $this->satisfyConstraint($build->spt_version_constraint, $availableVersions);
             $build->sptVersions()->sync($sptVersionIds);
 
-            if (! $build->disabled) {
-                $union = [...$union, ...$sptVersionIds];
-            }
+            $union = [...$union, ...$this->listedIds($build, $sptVersionIds, $pinnedIds)];
         }
-
-        $pinned = $modVersion->sptVersions()
-            ->wherePivot('pinned_to_spt_publish', true)
-            ->pluck('spt_versions.id');
 
         $pivotData = [];
         foreach (array_unique($union) as $sptVersionId) {
-            $pivotData[$sptVersionId] = ['pinned_to_spt_publish' => $pinned->contains($sptVersionId)];
+            $pivotData[$sptVersionId] = ['pinned_to_spt_publish' => in_array($sptVersionId, $pinnedIds, true)];
         }
 
         $modVersion->sptVersions()->sync($pivotData);
@@ -69,10 +66,11 @@ final readonly class SptVersionService
 
         ModVersion::query()
             ->select(['id'])
-            ->with('builds:id,mod_version_id,spt_version_constraint,disabled')
+            ->with('builds:id,mod_version_id,spt_version_constraint,disabled,held_at')
             ->chunkById(500, function (EloquentCollection $modVersions) use ($availableVersions, &$satisfyingIdsByConstraint): void {
                 $desiredByBuild = [];
                 $desiredByVersion = [];
+                $pinnedIds = $this->pinnedIdsByVersion($modVersions->modelKeys());
 
                 /** @var ModVersion $modVersion */
                 foreach ($modVersions as $modVersion) {
@@ -87,9 +85,10 @@ final readonly class SptVersionService
                         $satisfyingIdsByConstraint[$constraint] ??= $this->satisfyConstraint($constraint, $availableVersions);
                         $desiredByBuild[$build->id] = $satisfyingIdsByConstraint[$constraint];
 
-                        if (! $build->disabled) {
-                            $union = [...$union, ...$satisfyingIdsByConstraint[$constraint]];
-                        }
+                        $union = [
+                            ...$union,
+                            ...$this->listedIds($build, $satisfyingIdsByConstraint[$constraint], $pinnedIds[$modVersion->id] ?? []),
+                        ];
                     }
 
                     $desiredByVersion[$modVersion->id] = array_values(array_unique($union));
@@ -100,6 +99,45 @@ final readonly class SptVersionService
             });
 
         $this->modVersionBuildService->refreshAllLatestBuildAt();
+    }
+
+    /**
+     * The SPT versions a build adds to its version's list. A held build only keeps the rows that are pinned already,
+     * because a pin is stored nowhere else. Such a row would list the version once its SPT version is released, so
+     * whatever clears a pin has to resolve the version again (ProcessPinnedModVersionPublishDates and the edit page do).
+     *
+     * @param  array<int>  $sptVersionIds  The SPT versions the build covers.
+     * @param  array<int>  $pinnedIds
+     * @return array<int>
+     */
+    private function listedIds(ModVersionBuild $build, array $sptVersionIds, array $pinnedIds): array
+    {
+        return match (true) {
+            $build->disabled => [],
+            $build->isHeld() => array_intersect($sptVersionIds, $pinnedIds),
+            default => $sptVersionIds,
+        };
+    }
+
+    /**
+     * @param  array<int, array-key>  $modVersionIds
+     * @return array<int, list<int>> Pinned SPT version IDs keyed by mod version ID.
+     */
+    private function pinnedIdsByVersion(array $modVersionIds): array
+    {
+        $pinned = [];
+
+        $rows = DB::table('mod_version_spt_version')
+            ->whereIn('mod_version_id', $modVersionIds)
+            ->where('pinned_to_spt_publish', true)
+            ->get(['mod_version_id', 'spt_version_id']);
+
+        foreach ($rows as $row) {
+            /** @var object{mod_version_id: int, spt_version_id: int} $row */
+            $pinned[$row->mod_version_id][] = $row->spt_version_id;
+        }
+
+        return $pinned;
     }
 
     /**

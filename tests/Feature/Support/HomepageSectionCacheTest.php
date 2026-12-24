@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Support\HomepageSectionCache;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 afterEach(function (): void {
     Cache::clear();
@@ -67,6 +68,18 @@ describe('HomepageSectionCache', function (): void {
             ->and(Cache::has('illuminate:cache:flexible:created:homepage:sections:endorsed:30d'))->toBeFalse()
             ->and(Cache::has('illuminate:cache:flexible:created:homepage:sections:endorsed:all'))->toBeFalse()
             ->and(Cache::has('homepage:sections:comments'))->toBeTrue();
+    });
+
+    it('flushes the mod sections only once the surrounding transaction commits', function (): void {
+        HomepageSectionCache::remember(HomepageSectionCache::NEWEST, fn (): array => [1]);
+
+        DB::transaction(function (): void {
+            HomepageSectionCache::flushModSections();
+
+            expect(Cache::has('homepage:sections:newest'))->toBeTrue();
+        });
+
+        expect(Cache::has('homepage:sections:newest'))->toBeFalse();
     });
 
     it('flushes the comment feed without touching the mod sections', function (): void {

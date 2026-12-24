@@ -394,7 +394,7 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
     /**
      * Build a query for the addons that should appear on this user's profile for the given viewer.
      *
-     * Wraps {@see self::ownedAndAuthoredAddons()} with the disabled/published-at filter the profile addons tab applies,
+     * Wraps {@see self::ownedAndAuthoredAddons()} with the visibility filter the profile addons tab applies,
      * so the tab count and the rendered list are guaranteed to operate on a single builder.
      *
      * @return Builder<Addon>
@@ -404,9 +404,7 @@ final class User extends Authenticatable implements Commentable, MustVerifyEmail
         $query = $this->ownedAndAuthoredAddons()->withoutIgnoredBy($viewer);
 
         if (! $viewer?->can('viewDisabledUserAddons', $this)) {
-            $query->where('addons.disabled', false)
-                ->whereNotNull('addons.published_at')
-                ->where('addons.published_at', '<=', now());
+            $query->publiclyListed();
         }
 
         return $query;

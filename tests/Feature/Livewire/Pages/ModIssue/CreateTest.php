@@ -150,6 +150,17 @@ it('lists one affected entry per build for multi-build versions', function (): v
     $page->assertSet('affected', $version->id.':'.$legacy->id);
 });
 
+it('leaves held builds out of the affected list, even for the team', function (): void {
+    $version = $this->mod->versions()->firstOrFail();
+    $legacy = $version->builds()->sole();
+    $build = addSptBuild($this);
+    ModVersionBuild::factory()->held()->for($version, 'modVersion')->create();
+
+    $page = Livewire::actingAs($this->mod->owner)->test('pages::mod-issue.create', $this->params);
+
+    expect(array_keys($page->instance()->affectedOptions))->toBe([$version->id.':'.$legacy->id, $version->id.':'.$build->id]);
+});
+
 it('keeps the single entry for a single-build version', function (): void {
     $version = $this->mod->versions()->firstOrFail();
 

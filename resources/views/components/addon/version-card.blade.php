@@ -24,7 +24,7 @@
 
         <div class="flex flex-col items-start sm:flex-row sm:justify-between">
             <div class="flex flex-col">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <a
                         href="{{ route('addon.version.download', [$addon->id, $addon->slug, $version->version]) }}"
                         class="inline-flex items-center text-3xl font-extrabold text-gray-200 hover:text-white hover:underline"

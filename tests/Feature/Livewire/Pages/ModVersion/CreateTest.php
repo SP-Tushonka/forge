@@ -8,8 +8,34 @@ use App\Models\ModCategory;
 use App\Models\ModVersion;
 use App\Models\SptVersion;
 use App\Models\User;
+use App\Models\VerificationResult;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+
+function submitNewVersion(Mod $mod, string $sptConstraint, bool $pin = false): void
+{
+    newVersionForm($mod, $sptConstraint, $pin)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertRedirect();
+}
+
+function newVersionForm(Mod $mod, string $sptConstraint, bool $pin = false): Testable
+{
+    return Livewire::test('pages::mod-version.create', ['mod' => $mod])
+        ->set('honeypotData.nameFieldName', 'name')
+        ->set('honeypotData.validFromFieldName', 'valid_from')
+        ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
+        ->set('version', '1.0.0')
+        ->set('description', 'First release')
+        ->set('link', 'https://example.com/download.zip')
+        ->set('sptVersionConstraint', $sptConstraint)
+        ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/one')
+        ->set('publishedAtDate', $pin ? null : now()->subDay()->toDateString())
+        ->set('pinToSptVersions', $pin);
+}
 
 describe('Mod Version Create Form', function (): void {
 
@@ -271,6 +297,80 @@ describe('Mod Version Create Form', function (): void {
 
             expect($buildLinks)->toHaveCount(2)
                 ->and($modVersion->virusTotalLinks()->get()->map(fn ($link): array => [$link->url, $link->label])->all())->toBe($buildLinks);
+        });
+
+        it('pins only the unreleased SPT versions the first build covers', function (): void {
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            $released = SptVersion::factory()->create(['version' => '4.0.13']);
+            $scheduled = SptVersion::factory()->scheduled()->create(['version' => '4.0.14']);
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+
+            submitNewVersion($mod, '~4.0.0', pin: true);
+
+            $pins = ModVersion::query()->where('mod_id', $mod->id)->sole()->sptVersions()->get()
+                ->mapWithKeys(fn (SptVersion $spt): array => [$spt->id => (bool) $spt->pivot->pinned_to_spt_publish])
+                ->all();
+
+            expect($pins)->toEqual([$released->id => false, $scheduled->id => true]);
+        });
+
+        it("doesn't pin a released SPT version that stale matches call unreleased", function (): void {
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            $released = SptVersion::factory()->create(['version' => '4.0.13']);
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+
+            newVersionForm($mod, '~4.0.0', pin: true)
+                ->set('matchingSptVersions', [['version' => '4.0.13', 'color_class' => 'gray', 'is_published' => false, 'publish_date' => null]])
+                ->call('save')
+                ->assertHasNoErrors();
+
+            $sptVersions = ModVersion::query()->where('mod_id', $mod->id)->sole()->sptVersions()->get();
+
+            expect($sptVersions->modelKeys())->toBe([$released->id])
+                ->and($sptVersions->sole()->pivot->pinned_to_spt_publish)->toBeFalsy();
+        });
+
+        it('creates a held version that no guest can see', function (): void {
+            config()->set('verification.auto_enabled', true);
+            Queue::fake();
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            SptVersion::factory()->create(['version' => '4.0.13']);
+            $mod = Mod::factory()->create(['owner_id' => $user->id, 'published_at' => now()->subDay()]);
+
+            submitNewVersion($mod, '~4.0.0');
+
+            $modVersion = ModVersion::query()->where('mod_id', $mod->id)->sole();
+
+            expect($modVersion->held_at)->not->toBeNull()
+                ->and($modVersion->sptVersions()->count())->toBe(0);
+
+            auth()->logout();
+
+            expect(ModVersion::query()->whereKey($modVersion->id)->exists())->toBeFalse();
+        });
+
+        it('keeps the pin of a held version', function (): void {
+            config()->set('verification.auto_enabled', true);
+            Queue::fake();
+            $user = User::factory()->withMfa()->create();
+            $this->actingAs($user);
+
+            $scheduled = SptVersion::factory()->scheduled()->create(['version' => '4.2.0']);
+            $mod = Mod::factory()->create(['owner_id' => $user->id]);
+
+            submitNewVersion($mod, '~4.2.0', pin: true);
+
+            $modVersion = ModVersion::query()->where('mod_id', $mod->id)->sole();
+            $pinned = $modVersion->sptVersions()->wherePivot('pinned_to_spt_publish', true)->pluck('spt_versions.id')->all();
+
+            expect($modVersion->held_at)->not->toBeNull()
+                ->and($pinned)->toBe([$scheduled->id]);
         });
 
         it('refuses a version number the mod already has', function (): void {
@@ -1007,6 +1107,50 @@ describe('Mod Version Create Form', function (): void {
 
             $resolvedVersionIds = $modVersion->dependenciesResolved->pluck('id')->toArray();
             expect($resolvedVersionIds)->toContain($version1->id)->not->toContain($version2->id)->not->toContain($version3->id);
+        });
+    });
+
+    describe('Automatic Checks', function (): void {
+        beforeEach(function (): void {
+            Queue::fake();
+            config()->set('verification.auto_enabled', true);
+
+            $this->user = User::factory()->withMfa()->create();
+            $this->mod = Mod::factory()->create(['owner_id' => $this->user->id, 'guid' => 'com.test.mod']);
+            $this->actingAs($this->user);
+        });
+
+        it('publishes a version for an old SPT version without a check', function (): void {
+            Livewire::test('pages::mod-version.create', ['mod' => $this->mod])
+                ->set('honeypotData.nameFieldName', 'name')
+                ->set('honeypotData.validFromFieldName', 'valid_from')
+                ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
+                ->set('version', '1.0.0')
+                ->set('description', 'First release')
+                ->set('link', 'https://example.com/download.zip')
+                ->set('sptVersionConstraint', '~3.11.0')
+                ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/one')
+                ->call('save')
+                ->assertHasNoErrors()
+                ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'Mod version has been successfully created.');
+
+            expect($this->mod->versions()->sole()->builds()->sole()->isHeld())->toBeFalse()
+                ->and(VerificationResult::query()->count())->toBe(0);
+        });
+
+        it('says a held version goes public once it passes', function (): void {
+            Livewire::test('pages::mod-version.create', ['mod' => $this->mod])
+                ->set('honeypotData.nameFieldName', 'name')
+                ->set('honeypotData.validFromFieldName', 'valid_from')
+                ->set('honeypotData.encryptedValidFrom', encrypt(now()->timestamp))
+                ->set('version', '1.0.0')
+                ->set('description', 'First release')
+                ->set('link', 'https://example.com/download.zip')
+                ->set('sptVersionConstraint', '~4.0.0')
+                ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/one')
+                ->call('save')
+                ->assertHasNoErrors()
+                ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'It goes public once it passes the file check.');
         });
     });
 
