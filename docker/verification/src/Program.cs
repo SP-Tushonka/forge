@@ -1,6 +1,7 @@
 using Verifier;
 using Verifier.Checks;
 using Verifier.Extraction;
+using Verifier.Inspection;
 using Verifier.Output;
 
 const string archiveExtractionCheckName = "archive_extraction";
@@ -33,7 +34,12 @@ try
         return;
     }
 
-    ArchiveInfo archive = new(scan.FileTree, scan.Truncated, scan.SymlinksRemoved);
+    ArchiveInfo archive = new(
+        scan.FileTree,
+        scan.Truncated,
+        scan.SymlinksRemoved,
+        RunnableFileHasher.Hash(options.ExtractDir, scan.RunnableFiles),
+        scan.RunnableFiles.Count > RunnableFileHasher.MaxFiles);
     List<CheckResult> checks = [CheckResult.Passed(archiveExtractionCheckName)];
     checks.AddRange(CheckRegistry.RunAll(new CheckContext(options.ExtractDir, scan.FileTree, options.ArchiveSize, options.ModVersion, options.ModGuid, options.SptGeneration)));
     ResultWriter.WriteResult(sha256, archive, checks);

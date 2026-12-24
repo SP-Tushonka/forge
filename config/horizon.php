@@ -227,8 +227,9 @@ return [
         // Not being a Horizon supervisor, horizon:terminate does not reach it; the deploy
         // uses queue:restart so it picks up new code.
         //
-        // RunVerificationJob computes its own timeout (download + container timeouts + 120s slack), which overrides the
-        // worker --timeout flag; the flag only applies to jobs without their own timeout, such as the cleanup jobs.
+        // RunVerificationJob computes its own timeout (download, container and VirusTotal time + 120s slack), which
+        // overrides the worker --timeout flag; the flag only applies to jobs without their own timeout, such as the
+        // cleanup jobs.
     ],
 
     'environments' => [

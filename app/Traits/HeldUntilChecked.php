@@ -7,6 +7,7 @@ namespace App\Traits;
 use App\Enums\VerificationStatus;
 use App\Enums\VerificationTrigger;
 use App\Models\User;
+use App\Models\VirusTotalLink;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -67,6 +68,16 @@ trait HeldUntilChecked
     public function isLockedFor(?User $user): bool
     {
         return ! ($user?->isModOrAdmin() ?? false) && $this->isBeingChecked();
+    }
+
+    /**
+     * The hashes of the files its VirusTotal links are scans of.
+     *
+     * @return list<string>
+     */
+    public function linkedScans(): array
+    {
+        return VirusTotalLink::scansIn($this->virusTotalLinks()->get()->map(fn (VirusTotalLink $link): string => $link->url)->all());
     }
 
     /**

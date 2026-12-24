@@ -278,7 +278,7 @@ it('holds an old build that moves to SPT 4', function (): void {
         ->dispatch('open-build-form', versionId: $version->id, buildId: $build->id)
         ->set('sptVersionConstraint', '~4.0.0')
         ->set('link', 'https://example.com/spt4.7z')
-        ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/spt4')
+        ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/'.str_repeat('a', 64))
         ->call('save')
         ->assertHasNoErrors();
 
@@ -331,7 +331,7 @@ it('says a held build goes public once it passes', function (): void {
         ->dispatch('open-build-form', versionId: $version->id)
         ->set('link', 'https://example.com/spt40.7z')
         ->set('sptVersionConstraint', '~4.0.0')
-        ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/spt40')
+        ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/'.str_repeat('a', 64))
         ->call('save')
         ->assertHasNoErrors()
         ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'It goes public once it passes the file check.');
@@ -389,4 +389,102 @@ it('unlocks an hour after a stuck check was queued', function (): void {
         ->test('mod.build-form', ['modId' => $this->mod->id])
         ->dispatch('open-build-form', versionId: $version->id, buildId: $build->id)
         ->assertSet('showBuildForm', true);
+});
+
+describe('VirusTotal links', function (): void {
+    beforeEach(function (): void {
+        $this->version = buildFormVersion($this->mod);
+        $this->build = $this->version->builds()->sole();
+        $this->scan = $this->build->virusTotalLinks()->sole()->url;
+        config()->set('verification.auto_enabled', true);
+
+        $this->openForm = fn (?int $buildId = null) => Livewire::actingAs($this->owner)
+            ->test('mod.build-form', ['modId' => $this->mod->id])
+            ->dispatch('open-build-form', versionId: $this->version->id, buildId: $buildId);
+    });
+
+    it('refuses a web address scan for a build the checker covers', function (): void {
+        $component = ($this->openForm)()
+            ->set('link', 'https://example.com/spt40.7z')
+            ->set('sptVersionConstraint', '~4.0.0')
+            ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/url/'.str_repeat('a', 64))
+            ->call('save')
+            ->assertHasErrors('virusTotalLinks.0.url');
+
+        expect($component->errors()->first('virusTotalLinks.0.url'))
+            ->toBe('Link to the finished scan of your file. The address looks like https://www.virustotal.com/gui/file/ followed by 64 characters.')
+            ->and($this->version->builds()->count())->toBe(1);
+    });
+
+    it('keeps an old link that is already saved on the build', function (): void {
+        $url = 'https://www.virustotal.com/gui/file-analysis/abc123';
+        $this->build->virusTotalLinks()->update(['url' => $url]);
+
+        ($this->openForm)($this->build->id)
+            ->set('sptVersionConstraint', '>=4.1.0 <4.2.0')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($this->build->virusTotalLinks()->pluck('url')->all())->toBe([$url]);
+    });
+
+    it('refuses more than 25 links', function (): void {
+        ($this->openForm)($this->build->id)
+            ->set('virusTotalLinks', array_fill(0, 26, ['url' => $this->scan, 'label' => '']))
+            ->call('save')
+            ->assertHasErrors(['virusTotalLinks' => 'At most 25 VirusTotal links are allowed.']);
+    });
+
+    it('hides a live build when its scans change', function (): void {
+        ($this->openForm)($this->build->id)
+            ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/'.str_repeat('a', 64))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($this->build->refresh()->isHeld())->toBeTrue()
+            ->and($this->version->fresh()->held_at)->not->toBeNull()
+            ->and(VerificationResult::query()->sole())
+            ->mod_version_build_id->toBe($this->build->id)
+            ->status->toBe(VerificationStatus::Pending)
+            ->trigger->toBe(VerificationTrigger::DetailsUpdated);
+    });
+
+    it('leaves a live build alone when only a label or query changes', function (): void {
+        ($this->openForm)($this->build->id)
+            ->set('virusTotalLinks.0.url', $this->scan.'?nocache=1')
+            ->set('virusTotalLinks.0.label', 'Archive')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($this->build->refresh()->isHeld())->toBeFalse()
+            ->and($this->build->virusTotalLinks()->sole())
+            ->url->toBe($this->scan.'?nocache=1')
+            ->label->toBe('Archive')
+            ->and(VerificationResult::query()->count())->toBe(0);
+    });
+
+    it('checks a failed build again after its links are fixed', function (): void {
+        $this->build->updateQuietly(['held_at' => now()->subHour(), 'verification_status' => VerificationStatus::Failed]);
+        $failed = VerificationResult::factory()->forBuild($this->build)->failed()->create();
+
+        ($this->openForm)($this->build->id)
+            ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/'.str_repeat('a', 64))
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($this->build->refresh())
+            ->held_at->not->toBeNull()
+            ->verification_status->toBeNull()
+            ->and(VerificationResult::query()->whereKeyNot($failed->id)->sole()->status)->toBe(VerificationStatus::Pending);
+    });
+
+    it('does not promise a release when the scans of a failed build stay the same', function (): void {
+        $this->build->updateQuietly(['held_at' => now()->subHour(), 'verification_status' => VerificationStatus::Failed]);
+        VerificationResult::factory()->forBuild($this->build)->failed()->create();
+
+        ($this->openForm)($this->build->id)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'Your changes to this build are saved.');
+    });
 });

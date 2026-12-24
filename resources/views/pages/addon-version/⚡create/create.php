@@ -12,8 +12,10 @@ use App\Rules\DirectDownloadLink;
 use App\Rules\Semver as SemverRule;
 use App\Rules\SemverConstraint as SemverConstraintRule;
 use App\Support\VersionMatcher;
+use App\Traits\Livewire\ManagesVirusTotalLinks;
 use Flux\Flux;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use League\CommonMark\GithubFlavoredMarkdownConverter;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Renderless;
@@ -25,6 +27,7 @@ use Stevebauman\Purify\Facades\Purify;
 
 new #[Layout('layouts::base')] class extends Component
 {
+    use ManagesVirusTotalLinks;
     use UsesSpamProtection;
 
     /**
@@ -59,13 +62,6 @@ new #[Layout('layouts::base')] class extends Component
      */
     #[Validate(['required', 'string', 'max:75', new SemverConstraintRule()])]
     public string $modVersionConstraint = '';
-
-    /**
-     * The links to the virus total scans of the addon version.
-     *
-     * @var array<int, array{url: string, label: string}>
-     */
-    public array $virusTotalLinks = [['url' => '', 'label' => '']];
 
     /**
      * The published at date of the addon version.
@@ -115,6 +111,8 @@ new #[Layout('layouts::base')] class extends Component
         $this->addon = $addon->loadMissing('mod');
 
         $this->authorize('create', [AddonVersion::class, $this->addon]);
+
+        $this->addVirusTotalLink();
     }
 
     /**
@@ -132,23 +130,6 @@ new #[Layout('layouts::base')] class extends Component
 
         /** @var string */
         return Purify::config($purifyConfig)->clean($html);
-    }
-
-    /**
-     * Add a new VirusTotal link field.
-     */
-    public function addVirusTotalLink(): void
-    {
-        $this->virusTotalLinks[] = ['url' => '', 'label' => ''];
-    }
-
-    /**
-     * Remove a VirusTotal link field.
-     */
-    public function removeVirusTotalLink(int $index): void
-    {
-        unset($this->virusTotalLinks[$index]);
-        $this->virusTotalLinks = array_values($this->virusTotalLinks);
     }
 
     /**
@@ -257,12 +238,8 @@ new #[Layout('layouts::base')] class extends Component
             'modVersionConstraint' => ['required', 'string', 'max:75', new SemverConstraintRule()],
             'publishedAtDate' => 'nullable|date',
             'publishedAtTime' => 'nullable|date_format:H:i',
+            ...$this->virusTotalRules(isChecked: true),
         ];
-
-        // VirusTotal links validation
-        $rules['virusTotalLinks'] = 'required|array|min:1';
-        $rules['virusTotalLinks.*.url'] = 'required|string|url|starts_with:https://www.virustotal.com/';
-        $rules['virusTotalLinks.*.label'] = 'nullable|string|max:255';
 
         // Dependencies validation (optional)
         $rules['dependencies'] = 'array';
@@ -271,12 +248,7 @@ new #[Layout('layouts::base')] class extends Component
 
         // Build custom messages
         $messages = [
-            'virusTotalLinks.required' => 'At least one VirusTotal link is required.',
-            'virusTotalLinks.min' => 'At least one VirusTotal link is required.',
-            'virusTotalLinks.*.url.required' => 'Please enter a valid VirusTotal URL.',
-            'virusTotalLinks.*.url.url' => 'Please enter a valid URL (e.g., https://www.virustotal.com/...).',
-            'virusTotalLinks.*.url.starts_with' => 'The URL must start with https://www.virustotal.com/',
-            'virusTotalLinks.*.label.max' => 'The label must not exceed 255 characters.',
+            ...$this->virusTotalMessages(),
             'dependencies.*.modId.required_with' => 'Please select a mod for this dependency.',
             'dependencies.*.modId.exists' => 'The selected mod does not exist.',
             'dependencies.*.constraint.required_with' => 'Please enter a version constraint for this dependency.',
@@ -293,39 +265,31 @@ new #[Layout('layouts::base')] class extends Component
             $publishedAtCarbon = Date::parse($dateTimeString, $userTimezone)->setTimezone('UTC')->second(0);
         }
 
-        // Create a new addon version instance
-        $addonVersion = new AddonVersion([
-            'addon_id' => $this->addon->id,
-            'version' => $this->version,
-            'description' => $this->description,
-            'link' => $this->link,
-            'content_length' => $this->downloadLinkRule->contentLength,
-            'mod_version_constraint' => $this->modVersionConstraint,
-            'published_at' => $publishedAtCarbon,
-        ]);
+        // One transaction, so the check can't start before the VirusTotal links are there.
+        $addonVersion = DB::transaction(function () use ($publishedAtCarbon): AddonVersion {
+            $addonVersion = AddonVersion::query()->create([
+                'addon_id' => $this->addon->id,
+                'version' => $this->version,
+                'description' => $this->description,
+                'link' => $this->link,
+                'content_length' => $this->downloadLinkRule->contentLength,
+                'mod_version_constraint' => $this->modVersionConstraint,
+                'published_at' => $publishedAtCarbon,
+            ]);
 
-        // Save the addon version
-        $addonVersion->save();
+            $this->saveVirusTotalLinks($addonVersion);
 
-        // Create VirusTotal links
-        foreach ($this->virusTotalLinks as $virusTotalLink) {
-            if (! empty($virusTotalLink['url'])) {
-                $addonVersion->virusTotalLinks()->create([
-                    'url' => $virusTotalLink['url'],
-                    'label' => empty($virusTotalLink['label']) ? '' : $virusTotalLink['label'],
-                ]);
+            foreach ($this->dependencies as $dependency) {
+                if (! empty($dependency['modId']) && ($dependency['constraint'] !== '' && $dependency['constraint'] !== '0')) {
+                    $addonVersion->dependencies()->create([
+                        'dependent_mod_id' => (int) $dependency['modId'],
+                        'constraint' => $dependency['constraint'],
+                    ]);
+                }
             }
-        }
 
-        // Create dependencies (on mods)
-        foreach ($this->dependencies as $dependency) {
-            if (! empty($dependency['modId']) && ($dependency['constraint'] !== '' && $dependency['constraint'] !== '0')) {
-                $addonVersion->dependencies()->create([
-                    'dependent_mod_id' => (int) $dependency['modId'],
-                    'constraint' => $dependency['constraint'],
-                ]);
-            }
-        }
+            return $addonVersion;
+        });
 
         Track::event(TrackingEventType::ADDON_VERSION_CREATE, $addonVersion);
 

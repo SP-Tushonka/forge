@@ -49,6 +49,12 @@ enum VerificationCheckType: string
     case ServerModLocation = 'server_mod_location';
 
     /**
+     * The author's VirusTotal links are scans of the archive, or of every file in it that can run code. This check runs
+     * on the host, and only for builds that aren't public yet.
+     */
+    case VirusTotalMatch = 'virustotal_match';
+
+    /**
      * Get the display label for a raw check name, humanizing unknown names.
      */
     public static function labelFor(string $name): string
@@ -76,6 +82,7 @@ enum VerificationCheckType: string
             self::DllVersionMatch => 'Version Match',
             self::ClientPluginLocation => 'Client Mod Location',
             self::ServerModLocation => 'Server Mod Location',
+            self::VirusTotalMatch => 'VirusTotal Match',
         };
     }
 
@@ -91,6 +98,7 @@ enum VerificationCheckType: string
             self::DllVersionMatch => 'Confirms the version numbers declared inside the client and server DLLs match the version number published on the Forge. A failure usually means the archive was built from a different version than the one published.',
             self::ClientPluginLocation => 'Confirms every client mod sits inside the BepInEx/plugins or BepInEx/patchers directory at the root of the archive, so it loads when the archive is extracted into the game folder, and that mod folders do not include a version number in their name. A failure usually means the mod is nested under a wrapper folder, placed outside those directories, or sits in a folder named with a version number.',
             self::ServerModLocation => "Confirms every server mod sits in its own folder under SPT/user/mods for SPT 4.0 mods, or SPT_Runtime/user/mods for SPT 4.1 and later, at the root of the archive, and that the mod folder does not include a version number in its name. A failure usually means the mod is under the wrong root for the targeted SPT version, sits directly in user/mods without its own folder, sits in a folder named with a version number, or the mod versions's SPT version constraint spans both incompatible SPT versions.",
+            self::VirusTotalMatch => 'Confirms the VirusTotal links are scans of the uploaded file: either the archive itself, or every DLL, EXE and other file inside it that can run code. A failure usually means the scan is of an older or different file.',
         };
     }
 }

@@ -19,6 +19,10 @@ describe('labelFor', function (): void {
             ->and(VerificationCheckType::labelFor('server_mod_location'))->toBe('Server Mod Location');
     });
 
+    it('resolves the label for the VirusTotal check', function (): void {
+        expect(VerificationCheckType::labelFor('virustotal_match'))->toBe('VirusTotal Match');
+    });
+
     it('humanizes an unknown check name', function (): void {
         expect(VerificationCheckType::labelFor('manifest_present'))->toBe('Manifest Present');
     });

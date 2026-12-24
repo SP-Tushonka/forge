@@ -40,7 +40,8 @@ enum VerificationTrigger: string
     case Retry = 'retry';
 
     /**
-     * Triggered when something a file is checked against has changed: the version number, the mod's GUID or the SPT range.
+     * Triggered when something a file is checked against has changed: the version number, the mod's GUID, the SPT range or
+     * the VirusTotal links.
      */
     case DetailsUpdated = 'details_updated';
 

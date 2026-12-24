@@ -85,7 +85,7 @@ return [
             'retry_after' => (int) env('VERIFICATION_DOWNLOAD_TIMEOUT', 900)
                 + (int) env('VERIFICATION_CONTAINER_TIMEOUT', 1800)
                 + (int) env('VERIFICATION_BUILD_TIMEOUT', 600)
-                + 300,
+                + 660, // Must exceed RunVerificationJob::maxRuntime()
             'block_for' => null,
             'after_commit' => false,
             'options' => [

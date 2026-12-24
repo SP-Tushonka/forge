@@ -33,7 +33,7 @@ it('says a held version goes public once it passes', function (): void {
         ->set('description', 'First release')
         ->set('link', 'https://example.com/addon.7z')
         ->set('modVersionConstraint', '^1.0.0')
-        ->set('virusTotalLinks', [['url' => 'https://www.virustotal.com/gui/file/abc123', 'label' => '']])
+        ->set('virusTotalLinks', [['url' => 'https://www.virustotal.com/gui/file/'.str_repeat('a', 64), 'label' => '']])
         ->call('save')
         ->assertHasNoErrors()
         ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'It goes public once it passes the file check.');
@@ -60,7 +60,7 @@ it('holds and checks a version whose link is over 255 characters', function (): 
         ->set('description', 'First release')
         ->set('link', $link)
         ->set('modVersionConstraint', '^1.0.0')
-        ->set('virusTotalLinks', [['url' => 'https://www.virustotal.com/gui/file/abc123', 'label' => '']])
+        ->set('virusTotalLinks', [['url' => 'https://www.virustotal.com/gui/file/'.str_repeat('a', 64), 'label' => '']])
         ->call('save')
         ->assertHasNoErrors();
 
@@ -84,4 +84,18 @@ it('refuses a link over 500 characters without requesting it', function (): void
         ->assertHasErrors(['link' => 'max']);
 
     Http::assertNothingSent();
+});
+
+it('refuses a link to a scan that is still running', function (): void {
+    config()->set('honeypot.enabled', false);
+    config()->set('verification.auto_enabled', true);
+
+    $user = User::factory()->withMfa()->create();
+    $addon = Addon::factory()->create(['mod_id' => Mod::factory()->create()->id, 'owner_id' => $user->id]);
+
+    Livewire::actingAs($user)
+        ->test('pages::addon-version.create', ['addon' => $addon])
+        ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file-analysis/abc123')
+        ->call('save')
+        ->assertHasErrors('virusTotalLinks.0.url');
 });
