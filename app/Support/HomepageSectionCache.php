@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Reads and invalidates the cached guest-viewpoint id lists behind the homepage sections. Each section is cached under
@@ -68,13 +69,16 @@ final class HomepageSectionCache
     }
 
     /**
-     * Forget every cached section derived from mod data.
+     * Forget every cached section derived from mod data. Inside a transaction this waits for the commit, or a visitor
+     * could cache the old rows again before then.
      */
     public static function flushModSections(): void
     {
-        foreach (self::MOD_SECTIONS as $section) {
-            self::forget($section);
-        }
+        DB::afterCommit(function (): void {
+            foreach (self::MOD_SECTIONS as $section) {
+                self::forget($section);
+            }
+        });
     }
 
     /**

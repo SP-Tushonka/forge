@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Validator;
 trait ModeratesAddon
 {
     use IssuesModerationWarnings;
+    use RefusesWhileChecked;
 
     /**
      * Delete the addon. Will automatically synchronize the listing.
@@ -77,6 +78,10 @@ trait ModeratesAddon
     public function deleteAddonVersion(AddonVersion $version, string $reason = '', string $userMessage = '', ?int $reportId = null, bool $resolveReport = false, bool $warn = false, ?int $warnUserId = null): void
     {
         $this->authorize('delete', $version);
+
+        if ($this->refuseWhileChecked($version)) {
+            return;
+        }
 
         // Only flag as moderation action if the current user is a mod/admin acting on someone else's content
         $user = Auth::user();

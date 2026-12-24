@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Models\Scopes\PublishedSptVersionScope;
 use App\Models\SptVersion;
+use App\Services\SptVersionService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,6 +72,9 @@ final class ProcessPinnedModVersionPublishDates implements ShouldBeUnique, Shoul
                     $modVersion->sptVersions()->withoutGlobalScopes()->updateExistingPivot($sptVersion->id, [
                         'pinned_to_spt_publish' => false,
                     ]);
+
+                    // A held build's SPT row only existed for the pin.
+                    resolve(SptVersionService::class)->resolve($modVersion);
 
                     Log::info('Cleared pinning for published SPT version', [
                         'mod_version_id' => $modVersion->id,

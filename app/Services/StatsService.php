@@ -474,6 +474,7 @@ final readonly class StatsService
             ->withoutGlobalScopes()
             ->where($subject->foreignKey(), $id)
             ->where('disabled', false)
+            ->whereNull('held_at')
             ->whereBetween('published_at', [$range->start(), $range->end()->endOfDay()])
             ->where('published_at', '<=', now())
             ->oldest('published_at')
@@ -499,13 +500,14 @@ final readonly class StatsService
     {
         // A version's first build is its own upload, never a late one.
         $lateBuilds = ModVersionBuild::query()
-            ->where('disabled', false)
+            ->available()
             ->whereBetween('created_at', [$range->start(), $range->end()->endOfDay()])
             ->whereNotIn('id', ModVersionBuild::query()->selectRaw('MIN(id)')->groupBy('mod_version_id'))
             ->whereHas('modVersion', fn (Builder $query): Builder => $query
                 ->withoutGlobalScopes()
                 ->where('mod_id', $mod->id)
                 ->where('disabled', false)
+                ->whereNull('held_at')
                 ->whereColumn('mod_version_builds.created_at', '>', 'mod_versions.published_at'))
             ->with(['modVersion', 'latestSptVersion'])
             ->orderBy('created_at')

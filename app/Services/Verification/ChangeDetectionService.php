@@ -57,12 +57,10 @@ final readonly class ChangeDetectionService
             }
 
             $contentLength = $response->header('Content-Length');
-            $etag = $response->header('ETag');
-            $lastModified = $response->header('Last-Modified');
 
             $newContentLength = $contentLength !== '' && is_numeric($contentLength) ? (int) $contentLength : null;
-            $newEtag = $etag !== '' ? $etag : null;
-            $newLastModified = $lastModified !== '' ? $lastModified : null;
+            $newEtag = $this->safetyService->storableHeader($response, 'ETag');
+            $newLastModified = $this->safetyService->storableHeader($response, 'Last-Modified');
 
             $changed = $this->hasChanged($version, $newContentLength, $newEtag, $newLastModified);
 

@@ -77,6 +77,16 @@ final class AddonVersionFactory extends Factory
     }
 
     /**
+     * Indicate that the addon version is hidden until its file passes the check.
+     */
+    public function held(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'held_at' => Date::now(),
+        ]);
+    }
+
+    /**
      * Indicate that the addon version should not have any VirusTotal links.
      */
     public function withoutVirusTotalLinks(): static

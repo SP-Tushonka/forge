@@ -223,7 +223,7 @@ new #[Layout('layouts::base')] class extends Component
                         $query->select(DB::raw(1))->from('mod_version_spt_version')->join('spt_versions', 'mod_version_spt_version.spt_version_id', '=', 'spt_versions.id')->whereColumn('mod_version_spt_version.mod_version_id', 'latest_version.id')->unless($viewDisabled, fn (Illuminate\Database\Query\Builder $q) => $q->where('spt_versions.version', '!=', '0.0.0')->whereNotNull('spt_versions.publish_date')->where('spt_versions.publish_date', '<=', now()));
                     })
                     ->where('latest_version.latest_build_at', '=', function (Illuminate\Database\Query\Builder $query): void {
-                        $query->select(DB::raw('MAX(mv2.latest_build_at)'))->from('mod_versions as mv2')->whereColumn('mv2.mod_id', 'mods.id')->whereNotNull('mv2.published_at')->where('mv2.disabled', false);
+                        $query->select(DB::raw('MAX(mv2.latest_build_at)'))->from('mod_versions as mv2')->whereColumn('mv2.mod_id', 'mods.id')->whereNotNull('mv2.published_at')->where('mv2.disabled', false)->whereNull('mv2.held_at');
                     });
             })
             ->unless($viewDisabled, fn (Builder $q): Builder => $q->where('mods.disabled', false))

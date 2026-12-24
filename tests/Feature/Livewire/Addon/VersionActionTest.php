@@ -275,3 +275,44 @@ describe('an owner blocked from addons', function (): void {
             ->assertDontSeeHtml('addon-version-action-delete-');
     });
 });
+
+describe('a version being checked', function (): void {
+    it("can't be deleted by the addon owner", function (): void {
+        $owner = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $owner->id]);
+        $version = AddonVersion::factory()->create(['addon_id' => $addon->id]);
+        VerificationResult::factory()->forAddonVersion($version)->create(['trigger' => VerificationTrigger::Upload]);
+
+        Livewire::actingAs($owner)
+            ->test('addon.version-action', addonVersionActionParams($version))
+            ->call('loadMenu')
+            ->assertSee('Being checked, try again in a moment.')
+            ->assertSee('Edit Version')
+            ->assertDontSee('Delete Version');
+
+        Livewire::actingAs($owner)
+            ->test('pages::addon.show', ['addonId' => $addon->id, 'slug' => $addon->slug])
+            ->call('deleteAddonVersion', $version)
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'Being checked, try again in a moment.');
+
+        expect($version->fresh())->not->toBeNull();
+    });
+
+    it('unlocks a loaded menu when the check ends', function (): void {
+        $owner = User::factory()->withMfa()->create();
+        $addon = Addon::factory()->create(['owner_id' => $owner->id]);
+        $version = AddonVersion::factory()->for($addon)->create();
+        $result = VerificationResult::factory()->forAddonVersion($version)->create(['trigger' => VerificationTrigger::Upload]);
+
+        $component = Livewire::actingAs($owner)
+            ->test('addon.version-action', addonVersionActionParams($version))
+            ->call('loadMenu')
+            ->assertSee('Being checked, try again in a moment.');
+
+        $result->delete();
+
+        $component->dispatch('mod-builds-updated')
+            ->assertDontSee('Being checked, try again in a moment.')
+            ->assertSee('Delete Version');
+    });
+});

@@ -53,24 +53,7 @@ trait ManagesBuildFields
      */
     public function getModGuidRequiredProperty(): bool
     {
-        if ($this->sptVersionConstraint === '' || $this->sptVersionConstraint === '0') {
-            return false;
-        }
-
-        try {
-            $validSptVersions = SptVersion::allValidVersions(includeUnpublished: true);
-            $compatibleSptVersions = VersionMatcher::satisfiedBy($validSptVersions, $this->sptVersionConstraint);
-
-            foreach ($compatibleSptVersions as $version) {
-                if (VersionMatcher::satisfies($version, '>=4.0.0')) {
-                    return true;
-                }
-            }
-        } catch (Exception) {
-            return false;
-        }
-
-        return false;
+        return ModVersionBuild::canCheckRange($this->sptVersionConstraint);
     }
 
     /**
@@ -168,20 +151,27 @@ trait ManagesBuildFields
     }
 
     /**
+     * The link is only tested when it changes, so $downloadLinkRule stays null for an unchanged one.
+     *
      * @return array<string, mixed>
      */
-    protected function buildFieldRules(): array
+    protected function buildFieldRules(?ModVersionBuild $editing = null): array
     {
-        $this->downloadLinkRule = new DirectDownloadLink();
+        // Capped at the link column size (varchar 255): an over-long signed asset URL would otherwise pass
+        // validation and 500 at insert. bail skips the network HEAD check once a cheaper rule fails.
+        $linkRules = ['bail', 'required', 'string', 'max:255', 'url', 'starts_with:https://,http://'];
+        $this->downloadLinkRule = $editing?->link === $this->link ? null : new DirectDownloadLink();
+
+        if ($this->downloadLinkRule instanceof DirectDownloadLink) {
+            $linkRules[] = $this->downloadLinkRule;
+        }
 
         return [
             'virusTotalLinks' => 'required|array|min:1',
             'virusTotalLinks.*.url' => 'required|string|url|starts_with:https://www.virustotal.com/',
             'virusTotalLinks.*.label' => 'nullable|string|max:255',
             'sptVersionConstraint' => ['required', 'string', 'max:75', new SemverConstraintRule(), new SingleMinorVersionRange()],
-            // Capped at the link column size (varchar 255): an over-long signed asset URL would otherwise pass
-            // validation and 500 at insert. bail skips the network HEAD check once a cheaper rule fails.
-            'link' => ['bail', 'required', 'string', 'max:255', 'url', 'starts_with:https://,http://', $this->downloadLinkRule],
+            'link' => $linkRules,
         ];
     }
 

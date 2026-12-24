@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Enums\CollaboratorPermission;
 use App\Enums\TrackingEventType;
+use App\Enums\VerificationTrigger;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\PublishingBlock;
 use App\Models\TrackingEvent;
 use App\Models\User;
+use App\Models\VerificationResult;
 use Livewire\Livewire;
 
 /**
@@ -90,5 +92,58 @@ describe('an owner blocked from mods', function (): void {
             ->test('mod.show.versions-tab', ['modId' => $mod->id])
             ->assertSee('Released')
             ->assertDontSeeHtml('mod-version-action-delete-');
+    });
+});
+
+describe('a version being checked', function (): void {
+    beforeEach(function (): void {
+        $this->owner = User::factory()->create();
+        $this->mod = Mod::factory()->create(['owner_id' => $this->owner->id, 'published_at' => now()->subDay()]);
+        $this->version = ModVersion::factory()->recycle($this->mod)->create([
+            'disabled' => false,
+            'published_at' => now()->subDay(),
+            'spt_version_constraint' => '>=4.0.0',
+        ]);
+        VerificationResult::factory()->forBuild($this->version->builds()->sole())->create(['trigger' => VerificationTrigger::Upload]);
+    });
+
+    it("can't be deleted by its owner", function (): void {
+        Livewire::actingAs($this->owner)
+            ->test('mod.version-action', versionActionParams($this->version))
+            ->call('loadMenu')
+            ->assertSee('Being checked, try again in a moment.')
+            ->assertSee('Edit Version')
+            ->assertDontSee('Delete Version');
+
+        Livewire::withoutLazyLoading()
+            ->actingAs($this->owner)
+            ->test('mod.show.versions-tab', ['modId' => $this->mod->id])
+            ->call('deleteModVersion', $this->version->id)
+            ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'Being checked, try again in a moment.');
+
+        expect($this->version->fresh())->not->toBeNull();
+    });
+
+    it('unlocks a loaded menu when the check ends', function (): void {
+        $component = Livewire::actingAs($this->owner)
+            ->test('mod.version-action', versionActionParams($this->version))
+            ->call('loadMenu')
+            ->assertSee('Being checked, try again in a moment.');
+
+        VerificationResult::query()->sole()->delete();
+
+        $component->dispatch('mod-builds-updated')
+            ->assertDontSee('Being checked, try again in a moment.')
+            ->assertSee('Delete Version');
+    });
+
+    it('can still be deleted by staff', function (): void {
+        Livewire::withoutLazyLoading()
+            ->actingAs(User::factory()->admin()->create())
+            ->test('mod.show.versions-tab', ['modId' => $this->mod->id])
+            ->call('deleteModVersion', $this->version->id, 'Malware report', 'We removed this version.')
+            ->assertHasNoErrors();
+
+        expect(ModVersion::query()->withoutGlobalScopes()->find($this->version->id))->toBeNull();
     });
 });

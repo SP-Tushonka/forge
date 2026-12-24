@@ -203,12 +203,10 @@ new #[Layout('layouts::base')] class extends Component
      */
     public function getVersionCount(): int
     {
-        $canViewAny =
-            auth()
-                ->user()
-                ?->can('viewAny', [ModVersion::class, $this->mod]) ?? false;
+        $user = auth()->user();
 
-        if ($canViewAny) {
+        // The same rule as the versions tab.
+        if ($user !== null && ($user->isModOrAdmin() || $this->mod->isCollaborator($user))) {
             return $this->mod->versions()->count();
         }
 
@@ -239,9 +237,7 @@ new #[Layout('layouts::base')] class extends Component
 
         return $this->mod
             ->addons()
-            ->when(! $user?->isModOrAdmin(), function (Builder $query): void {
-                $query->where('disabled', false)->whereNotNull('published_at')->where('published_at', '<=', now());
-            })
+            ->when(! $user?->isModOrAdmin(), fn (Builder $query): Builder => $query->publiclyListed())
             ->unless(IgnoredContent::isHidden($this->mod, $user), fn (Builder $query): Builder => $query->withoutIgnoredBy($user))
             ->whereNull('detached_at')
             ->count();

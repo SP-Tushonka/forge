@@ -62,9 +62,7 @@ new #[Lazy] class extends Component
 
         return $this->mod
             ->addons()
-            ->when(! $user?->isModOrAdmin(), function (Builder $query): void {
-                $query->where('disabled', false)->whereNotNull('published_at')->where('published_at', '<=', now());
-            })
+            ->when(! $user?->isModOrAdmin(), fn (Builder $query): Builder => $query->publiclyListed())
             ->unless(IgnoredContent::isHidden($this->mod, $user), fn (Builder $query): Builder => $query->withoutIgnoredBy($user))
             ->whereNull('detached_at')
             ->count();
@@ -163,9 +161,7 @@ new #[Lazy] class extends Component
             })
             // The action cog checks the parent mod's team on every card, for signed-in viewers only.
             ->when($user !== null, fn (Builder $query): Builder => $query->with('mod.memberships.grants'))
-            ->when(! $user?->isModOrAdmin(), function (Builder $query): void {
-                $query->where('disabled', false)->whereNotNull('published_at')->where('published_at', '<=', now());
-            })
+            ->when(! $user?->isModOrAdmin(), fn (Builder $query): Builder => $query->publiclyListed())
             ->unless(IgnoredContent::isHidden($mod, $user), fn (Builder $query): Builder => $query->withoutIgnoredBy($user))
             ->whereNull('detached_at')
             ->orderBy('downloads', 'desc')

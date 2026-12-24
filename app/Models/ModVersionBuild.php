@@ -10,6 +10,7 @@ use App\Models\Scopes\PublishedScope;
 use App\Models\Scopes\PublishedSptVersionScope;
 use App\Observers\ModVersionBuildObserver;
 use App\Support\VersionMatcher;
+use App\Traits\HeldUntilChecked;
 use Carbon\CarbonImmutable;
 use Database\Factories\ModVersionBuildFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -43,6 +44,7 @@ use Override;
  * @property CarbonImmutable|null $last_verified_at
  * @property int $downloads
  * @property bool $disabled
+ * @property CarbonImmutable|null $held_at
  * @property CarbonImmutable|null $subscribers_notified_at
  * @property bool $discord_notification_sent
  * @property CarbonImmutable|null $created_at
@@ -64,6 +66,15 @@ final class ModVersionBuild extends Model implements Trackable
     /** @use HasFactory<ModVersionBuildFactory> */
     use HasFactory;
 
+    use HeldUntilChecked;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'spt_version_constraint' => '',
+    ];
+
     /**
      * Order builds newest SPT first, builds no player can see yet after the released ones, legacy last. Eager load
      * latestSptVersion.
@@ -82,6 +93,14 @@ final class ModVersionBuild extends Model implements Trackable
                 $build->id,
             ])
             ->values();
+    }
+
+    /**
+     * Check if the file check covers any SPT version this range can match.
+     */
+    public static function canCheckRange(string $constraint): bool
+    {
+        return VersionMatcher::intersects($constraint, '>='.config()->string('verification.min_spt_version', '4.0.0'));
     }
 
     /**
@@ -226,13 +245,23 @@ final class ModVersionBuild extends Model implements Trackable
      */
     public function isEligibleForVerification(): bool
     {
-        if ($this->modVersion->modGuid() === '') {
-            return false;
-        }
+        return $this->modVersion->modGuid() !== '' && self::canCheckRange($this->spt_version_constraint);
+    }
 
-        $minimumSptVersion = config()->string('verification.min_spt_version', '4.0.0');
+    /**
+     * Which SPT folder rules the file is checked against: SPT 4.1 moved the server mod folder.
+     */
+    public function sptGeneration(): string
+    {
+        $targets40 = VersionMatcher::intersects($this->spt_version_constraint, '>=4.0.0 <4.1.0');
+        $targets41 = VersionMatcher::intersects($this->spt_version_constraint, '>=4.1.0');
 
-        return VersionMatcher::intersects($this->spt_version_constraint, '>='.$minimumSptVersion);
+        return match (true) {
+            $targets40 && $targets41 => 'mixed',
+            $targets40 => '4.0',
+            $targets41 => '4.1',
+            default => 'unknown',
+        };
     }
 
     /**
@@ -288,7 +317,7 @@ final class ModVersionBuild extends Model implements Trackable
      */
     public function isVisible(): bool
     {
-        return ! $this->disabled && ($this->isLegacy() || $this->latestSptVersion !== null);
+        return ! $this->disabled && ! $this->isHeld() && ($this->isLegacy() || $this->latestSptVersion !== null);
     }
 
     public function getTrackingUrl(): string
@@ -330,6 +359,7 @@ final class ModVersionBuild extends Model implements Trackable
             'content_length' => 'integer',
             'downloads' => 'integer',
             'disabled' => 'boolean',
+            'held_at' => 'datetime',
             'discord_notification_sent' => 'boolean',
             'verification_status' => VerificationStatus::class,
             'last_verified_at' => 'datetime',
@@ -352,7 +382,7 @@ final class ModVersionBuild extends Model implements Trackable
     }
 
     /**
-     * Query scope for builds a player can see: enabled, and either legacy or covering a visible SPT version.
+     * Query scope for builds a player can see: available, and either legacy or covering a visible SPT version.
      *
      * @param  Builder<ModVersionBuild>  $query
      * @return Builder<ModVersionBuild>
@@ -360,7 +390,7 @@ final class ModVersionBuild extends Model implements Trackable
     #[Scope]
     protected function visible(Builder $query): Builder
     {
-        return $query->where('disabled', false)
+        return $query->available()
             ->where(function (Builder $query): void {
                 $query->where('spt_version_constraint', '')
                     ->orWhereHas('latestSptVersion');

@@ -179,6 +179,19 @@ it('marks a late build release as "1.0.0 (SPT 3.11.4)"', function (): void {
         ->and($traffic->firstWhere('date', '2026-09-15')['release'])->toBe('1.0.0 (SPT 3.11.4)');
 });
 
+it('leaves held versions and held late builds off the release markers', function (): void {
+    $version = ModVersion::factory()->for($this->mod)->create(['version' => '1.0.0', 'published_at' => '2026-09-10 10:00:00']);
+    ModVersionBuild::factory()->held()->for($version, 'modVersion')->create(['created_at' => '2026-09-15 10:00:00']);
+    ModVersion::factory()->for($this->mod)->create(['version' => '2.0.0', 'published_at' => '2026-09-12 10:00:00'])
+        ->builds()->sole()->update(['held_at' => now()]);
+
+    $traffic = collect($this->service->forMod($this->mod, StatsRange::make(30, 'daily'))['traffic']);
+
+    expect($traffic->firstWhere('date', '2026-09-10')['release'])->toBe('1.0.0')
+        ->and($traffic->firstWhere('date', '2026-09-12')['release'])->toBeNull()
+        ->and($traffic->firstWhere('date', '2026-09-15')['release'])->toBeNull();
+});
+
 it('groups small countries into other and never exposes them', function (): void {
     foreach (['DE' => 50, 'FR' => 12, 'IS' => 3, 'XX' => 5] as $code => $downloads) {
         ModCountryDailyDownload::factory()->create(['mod_id' => $this->mod->id, 'date' => '2026-09-17', 'country_code' => $code, 'downloads' => $downloads]);

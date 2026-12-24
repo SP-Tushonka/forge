@@ -1,4 +1,4 @@
-@props(['version', 'builds', 'modalName', 'verificationModalName', 'canManage'])
+@props(['version', 'builds', 'modalName', 'isDownloadable', 'verificationModalName', 'canManage'])
 
 <div class="mt-4 overflow-x-auto">
     <table class="w-full min-w-[40rem] text-left text-sm">
@@ -40,7 +40,7 @@
                             @endif
                         </div>
                     </td>
-                    <td class="py-2 pr-4 text-gray-400">{{ $build->formatted_file_size ?? '—' }}</td>
+                    <td class="whitespace-nowrap py-2 pr-4 text-gray-400">{{ $build->formatted_file_size ?? '—' }}</td>
                     <td class="py-2 pr-4 text-gray-300">
                         <flux:tooltip position="top">
                             <span class="cursor-help">{{ Number::downloads($build->downloads) }}</span>
@@ -49,7 +49,7 @@
                     </td>
                     <td class="py-2 pr-4">
                         <livewire:verification-status
-                            wire:key="verification-status-build-{{ $build->id }}"
+                            wire:key="verification-status-build-{{ $build->id }}-{{ $build->updated_at?->timestamp }}"
                             :verifiable-id="$build->id"
                             :verifiable-type="\App\Models\ModVersionBuild::class"
                             :modal-name="$verificationModalName($build)"
@@ -92,7 +92,7 @@
                         @endif
                     </td>
                     <td class="py-2 text-right">
-                        @if ($build->isVisible())
+                        @if ($isDownloadable($build))
                             <flux:modal.trigger name="{{ $modalName($build) }}">
                                 <flux:button
                                     size="sm"

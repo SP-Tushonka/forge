@@ -134,6 +134,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Background Queue Name
+    |--------------------------------------------------------------------------
+    |
+    | Re-checks of live builds that the Forge starts on its own, about 5,200 at
+    | once after a checker update. The worker takes them only when the queue
+    | above is empty, so its --queue option must name this one second.
+    |
+    */
+
+    'background_queue' => env('VERIFICATION_BACKGROUND_QUEUE', 'verification-background'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Queue Connection
     |--------------------------------------------------------------------------
     |

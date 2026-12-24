@@ -326,7 +326,7 @@ final class ModVersionController extends Controller
             return ApiResponse::error('Resource not found.', Response::HTTP_NOT_FOUND, ApiErrorCode::NOT_FOUND);
         }
 
-        $verification = $modVersion->defaultBuild?->verificationResults()
+        $verification = $modVersion->visibleBuilds->first()?->verificationResults()
             ->where('status', VerificationStatus::Passed)
             ->whereNotNull('file_tree')
             ->latest('id')

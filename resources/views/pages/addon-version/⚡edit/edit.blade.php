@@ -34,10 +34,13 @@
                             {{-- Version --}}
                             <flux:field class="col-span-6">
                                 <flux:label>{{ __('Version Number') }}</flux:label>
-                                <flux:description>{!! __('The version number for this release. Must follow semantic versioning.') !!}</flux:description>
+                                <flux:description>
+                                    {{ $this->lockedByCheck ? __('Being checked, try again in a moment.') : __('The version number for this release. Must follow semantic versioning.') }}
+                                </flux:description>
                                 <flux:input
                                     type="text"
                                     wire:model.blur="version"
+                                    :disabled="$this->lockedByCheck && ! in_array('version', $this->changedLockedFields(), true)"
                                     placeholder="1.0.0"
                                     maxlength="50"
                                 />
@@ -63,11 +66,12 @@
                             <flux:field class="col-span-6">
                                 <flux:label>{{ __('Download Link') }}</flux:label>
                                 <flux:description>
-                                    {{ __('Provide a direct download link to the addon file. The addon archive must follow the structure specified in the file submission guidelines or the launcher will not support automatic installs or updates for your addon.') }}
+                                    {{ $this->lockedByCheck ? __('Being checked, try again in a moment.') : __('Provide a direct download link to the addon file. The addon archive must follow the structure specified in the file submission guidelines or the launcher will not support automatic installs or updates for your addon.') }}
                                 </flux:description>
                                 <flux:input
                                     type="url"
                                     wire:model.blur="link"
+                                    :disabled="$this->lockedByCheck && ! in_array('link', $this->changedLockedFields(), true)"
                                     placeholder="https://www.example.com/your-addon-archive.7zip"
                                 />
                                 <flux:error name="link" />

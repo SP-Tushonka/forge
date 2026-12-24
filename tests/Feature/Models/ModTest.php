@@ -694,6 +694,7 @@ describe('Addon Toggle', function (): void {
                 ->for($mod)
                 ->for($owner, 'owner')
                 ->published()
+                ->withVersions()
                 ->count(3)
                 ->create();
 

@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Observers;
 
 use App\Contracts\DependencyResolver;
+use App\Enums\VerificationTrigger;
 use App\Jobs\TombstoneModInListsJob;
 use App\Models\Mod;
 use App\Models\ModIssue;
 use App\Models\ModListItem;
+use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Services\ThumbnailService;
+use App\Services\Verification\BuildHoldService;
 use App\Support\HomepageSectionCache;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
@@ -20,6 +24,7 @@ final readonly class ModObserver
     public function __construct(
         private DependencyResolver $dependencyVersionService,
         private ThumbnailService $thumbnailService,
+        private BuildHoldService $buildHoldService,
     ) {}
 
     /**
@@ -57,6 +62,10 @@ final readonly class ModObserver
         // non-Favourites list via a queued job.
         if ($mod->wasChanged('lists_disabled') && $mod->lists_disabled === true) {
             dispatch(new TombstoneModInListsJob($mod->id));
+        }
+
+        if ($mod->wasChanged('guid')) {
+            $this->recheckHeldBuilds($mod);
         }
 
         if ($mod->wasChanged(['featured', 'disabled', 'published_at'])) {
@@ -102,6 +111,22 @@ final readonly class ModObserver
         ModIssue::withTrashed()->where('mod_id', $mod->id)->each(function (ModIssue $issue): void {
             $issue->forceDelete();
         });
+    }
+
+    /**
+     * Check held builds against the new GUID. Live ones stay as they are: their files were made with the old GUID.
+     */
+    private function recheckHeldBuilds(Mod $mod): void
+    {
+        $builds = ModVersionBuild::query()
+            ->whereNotNull('held_at')
+            ->whereHas('modVersion', fn (Builder $query): Builder => $query->where('mod_id', $mod->id))
+            ->with('modVersion')
+            ->get();
+
+        foreach ($builds as $build) {
+            $this->buildHoldService->queueCheck($build, VerificationTrigger::DetailsUpdated);
+        }
     }
 
     /**

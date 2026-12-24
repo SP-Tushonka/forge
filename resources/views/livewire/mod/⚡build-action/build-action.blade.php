@@ -13,7 +13,13 @@
         />
         <flux:menu>
             @if ($this->menuOpen)
-                @if ($this->permissions['update'] ?? false)
+                @if ((($this->permissions['update'] ?? false) || ($this->permissions['delete'] ?? false)) && $this->lockedByCheck)
+                    <flux:menu.item
+                        icon="lock-closed"
+                        disabled
+                    >{{ __('Being checked, try again in a moment.') }}</flux:menu.item>
+                @endif
+                @if (($this->permissions['update'] ?? false) && !$this->lockedByCheck)
                     <flux:menu.item
                         icon="pencil"
                         x-on:click="$dispatch('open-build-form', { versionId: {{ $this->versionId }}, buildId: {{ $this->buildId }} })"
@@ -38,7 +44,7 @@
                         </flux:modal.trigger>
                     @endif
                 @endif
-                @if ($this->permissions['delete'] ?? false)
+                @if (($this->permissions['delete'] ?? false) && !$this->lockedByCheck)
                     <flux:modal.trigger name="mod-build-action-remove-{{ $this->buildId }}">
                         <flux:menu.item
                             x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"

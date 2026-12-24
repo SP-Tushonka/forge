@@ -10,7 +10,155 @@ use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
+use App\Services\Verification\BuildHoldService;
 use Livewire\Livewire;
+
+/**
+ * @return array{User, ModVersionBuild}
+ */
+function heldBuildWithOwner(): array
+{
+    $owner = User::factory()->create();
+    $mod = Mod::factory()->create(['owner_id' => $owner->id]);
+    $version = ModVersion::factory()->recycle($mod)->create(['spt_version_constraint' => '>=4.0.0']);
+    $build = $version->builds()->sole();
+    $build->updateQuietly(['held_at' => now()]);
+
+    return [$owner, $build];
+}
+
+function heldStatusParams(ModVersionBuild $build): array
+{
+    return [
+        'verifiableId' => $build->id,
+        'verifiableType' => ModVersionBuild::class,
+        'modalName' => 'build-verification-'.$build->id,
+    ];
+}
+
+function heldBuildResult(ModVersionBuild $build, string $state): VerificationResult
+{
+    $factory = VerificationResult::factory()->forBuild($build);
+
+    return match ($state) {
+        'pending' => $factory->create(),
+        'failed' => $factory->failed()->create([
+            'completed_at' => now(),
+            'details' => ['checked' => resolve(BuildHoldService::class)->fingerprint($build)],
+        ]),
+        'errored' => $factory->errored()->create(['completed_at' => now()]),
+    };
+}
+
+describe('held builds', function (): void {
+    it('tells the team why a held build is hidden', function (string $state, string $expected, bool $seeWhy): void {
+        [$owner, $build] = heldBuildWithOwner();
+        heldBuildResult($build, $state);
+
+        $component = Livewire::actingAs($owner)
+            ->test('verification-status', heldStatusParams($build))
+            ->assertSee($expected);
+
+        $seeWhy ? $component->assertSee('See why') : $component->assertDontSee('See why');
+    })->with([
+        'pending' => ['pending', 'Being checked. Goes public when it passes.', false],
+        'failed' => ['failed', 'Hidden: failed the file check.', true],
+        'error' => ['errored', "Hidden: the check couldn't finish. Trying again within the hour.", false],
+    ]);
+
+    it('ignores a failure from before the hold', function (): void {
+        [$owner, $build] = heldBuildWithOwner();
+        heldBuildResult($build, 'failed')->update(['completed_at' => now()->subHour()]);
+
+        Livewire::actingAs($owner)
+            ->test('verification-status', heldStatusParams($build))
+            ->assertSee("Hidden: the check couldn't finish.")
+            ->assertDontSee('Hidden: failed the file check.');
+    });
+
+    it('ignores a failure of the file behind an older link', function (): void {
+        [$owner, $build] = heldBuildWithOwner();
+        heldBuildResult($build, 'failed');
+        $build->updateQuietly(['link' => 'https://example.com/replaced.zip']);
+
+        Livewire::actingAs($owner)
+            ->test('verification-status', heldStatusParams($build))
+            ->assertSee("Hidden: the check couldn't finish.")
+            ->assertDontSee('Hidden: failed the file check.');
+    });
+
+    it('tells the addon team, and nobody else, why a held addon version is hidden', function (): void {
+        $owner = User::factory()->create();
+        $addon = Addon::factory()->create(['owner_id' => $owner->id]);
+        $version = AddonVersion::factory()->for($addon)->held()->create();
+        $params = [
+            'verifiableId' => $version->id,
+            'verifiableType' => AddonVersion::class,
+            'modalName' => 'addon-version-verification-'.$version->id,
+        ];
+
+        Livewire::actingAs(User::factory()->create())
+            ->test('verification-status', $params)
+            ->assertDontSee('Hidden:');
+
+        Livewire::actingAs($owner)
+            ->test('verification-status', $params)
+            ->assertSee("Hidden: the check couldn't finish. Trying again within the hour.");
+    });
+
+    it('promises no retry for a disabled build', function (): void {
+        [$owner, $build] = heldBuildWithOwner();
+        $build->updateQuietly(['disabled' => true]);
+
+        Livewire::actingAs($owner)
+            ->test('verification-status', heldStatusParams($build))
+            ->assertDontSee('Trying again within the hour.');
+    });
+
+    it("shows nothing extra to someone who can't manage the build", function (): void {
+        [, $build] = heldBuildWithOwner();
+        heldBuildResult($build, 'failed');
+
+        Livewire::test('verification-status', heldStatusParams($build))
+            ->assertDontSee('Hidden:')
+            ->assertDontSee('See why');
+
+        Livewire::actingAs(User::factory()->create())
+            ->test('verification-status', heldStatusParams($build))
+            ->assertDontSee('Hidden:')
+            ->assertDontSee('See why');
+    });
+
+    it('refreshes the versions list when the build is released', function (): void {
+        [$owner, $build] = heldBuildWithOwner();
+        $result = heldBuildResult($build, 'pending');
+
+        $component = Livewire::actingAs($owner)
+            ->test('verification-status', heldStatusParams($build))
+            ->call('refreshStatus')
+            ->assertNotDispatched('mod-builds-updated');
+
+        $build->updateQuietly(['held_at' => null]);
+        $result->update(['status' => VerificationStatus::Passed, 'completed_at' => now()]);
+
+        $component->call('refreshStatus')
+            ->assertDispatched('mod-builds-updated')
+            ->assertDontSee('Being checked.');
+    });
+
+    it('refreshes the versions list when a check ends without releasing the build', function (): void {
+        [$owner, $build] = heldBuildWithOwner();
+        $result = heldBuildResult($build, 'pending');
+
+        $component = Livewire::actingAs($owner)->test('verification-status', heldStatusParams($build));
+
+        $result->update(['status' => VerificationStatus::Error, 'completed_at' => now()]);
+
+        $component->call('refreshStatus')
+            ->assertDispatched('mod-builds-updated')
+            ->assertSee("Hidden: the check couldn't finish.");
+    });
+});
 
 describe('verification status badge', function (): void {
     it('shows an unverified badge to the mod owner when no results exist', function (): void {

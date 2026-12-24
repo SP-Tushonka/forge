@@ -43,21 +43,25 @@ final class PublishedScope implements Scope
             return;
         }
 
-        $builder->where(function (Builder $query) use ($model, $forcePublic): void {
-            // Show published models to everyone.
-            $query->where(function (Builder $publishedQuery) use ($model): void {
+        $canBeHeld = $model instanceof ModVersion || $model instanceof AddonVersion;
+
+        $builder->where(function (Builder $query) use ($model, $forcePublic, $canBeHeld): void {
+            // Show published models that aren't held to everyone.
+            $query->where(function (Builder $publishedQuery) use ($model, $canBeHeld): void {
                 $publishedQuery->whereNotNull($model->getTable().'.published_at')
-                    ->where($model->getTable().'.published_at', '<=', now());
+                    ->where($model->getTable().'.published_at', '<=', now())
+                    ->when($canBeHeld, fn (Builder $q): Builder => $q->whereNull($model->getTable().'.held_at'));
             });
 
-            // Show unpublished and future-published models to owners and authors.
+            // Show unpublished, future-published and held models to owners and authors.
             // Uses cached ID sets instead of whereHas('collaborators') subqueries
             // to avoid expensive EXISTS joins on every query for authenticated users.
             if (! $forcePublic && Auth::check()) {
-                $query->orWhere(function (Builder $unpublishedQuery) use ($model): void {
-                    $unpublishedQuery->where(function (Builder $dateQuery) use ($model): void {
+                $query->orWhere(function (Builder $unpublishedQuery) use ($model, $canBeHeld): void {
+                    $unpublishedQuery->where(function (Builder $dateQuery) use ($model, $canBeHeld): void {
                         $dateQuery->whereNull($model->getTable().'.published_at')
-                            ->orWhere($model->getTable().'.published_at', '>', now());
+                            ->orWhere($model->getTable().'.published_at', '>', now())
+                            ->when($canBeHeld, fn (Builder $q): Builder => $q->orWhereNotNull($model->getTable().'.held_at'));
                     });
 
                     if ($model instanceof Mod) {

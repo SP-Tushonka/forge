@@ -9,6 +9,7 @@ use App\Models\ModVersion;
 use App\Services\ModeratorChatService;
 use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
+use App\Traits\Livewire\RefreshesCheckLock;
 use App\Traits\Livewire\WarnsResponsibleUser;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -26,6 +27,7 @@ new class extends Component
 {
     use LinksModerationReport;
     use ModerationActionMenu;
+    use RefreshesCheckLock;
     use WarnsResponsibleUser;
 
     /**
@@ -97,9 +99,15 @@ new class extends Component
     public function version(): ModVersion
     {
         return ModVersion::query()
-            ->select(['id', 'version', 'description', 'link', 'verification_status', 'disabled', 'published_at', 'mod_id', 'spt_version_constraint'])
+            ->select(['id', 'version', 'description', 'link', 'verification_status', 'disabled', 'held_at', 'published_at', 'mod_id', 'spt_version_constraint'])
             ->with(['mod', 'mod.owner:id', 'mod.memberships.grants'])
             ->findOrFail($this->versionId);
+    }
+
+    #[Computed]
+    public function lockedByCheck(): bool
+    {
+        return $this->version->isLockedFor(Auth::user());
     }
 
     /**

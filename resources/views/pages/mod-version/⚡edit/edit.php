@@ -14,6 +14,7 @@ use App\Models\Scopes\PublishedScope;
 use App\Models\SptVersion;
 use App\Rules\Semver as SemverRule;
 use App\Rules\SemverConstraint as SemverConstraintRule;
+use App\Services\SptVersionService;
 use App\Support\VersionMatcher;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
@@ -145,6 +146,20 @@ new #[Layout('layouts::base')] class extends Component
     public function canEditMod(): bool
     {
         return Gate::allows('update', $this->mod);
+    }
+
+    #[Computed]
+    public function lockedByCheck(): bool
+    {
+        return $this->modVersion->isLockedFor(auth()->user());
+    }
+
+    /**
+     * Whether the typed number differs from the stored one, in the form the model saves it.
+     */
+    public function versionChanged(): bool
+    {
+        return mb_ltrim(mb_trim($this->version), 'vV') !== $this->modVersion->version;
     }
 
     /**
@@ -325,6 +340,14 @@ new #[Layout('layouts::base')] class extends Component
             return;
         }
 
+        $versionChanged = $this->versionChanged();
+
+        if ($versionChanged && $this->modVersion->isLockedFor(auth()->user())) {
+            $this->addError('version', __('Being checked, try again in a moment.'));
+
+            return;
+        }
+
         // Combine date and time into a single published_at value, converting from user timezone to UTC.
         $publishedAtCarbon = null;
         if ($this->publishedAtDate !== null && $this->publishedAtDate !== '') {
@@ -343,6 +366,9 @@ new #[Layout('layouts::base')] class extends Component
             $this->modVersion->save();
 
             $this->syncPins();
+
+            // A held build's SPT row only exists for the pin.
+            resolve(SptVersionService::class)->resolve($this->modVersion);
 
             // Update dependencies
             $this->modVersion->dependencies()->delete();
@@ -363,7 +389,16 @@ new #[Layout('layouts::base')] class extends Component
 
         Track::event(TrackingEventType::VERSION_EDIT, $this->modVersion);
 
-        Flux::toast(heading: 'Version Updated', text: 'Mod version has been successfully updated.', variant: 'success');
+        // Not the version's held_at: an older build that stays public would leave it empty.
+        $held = $versionChanged && $this->modVersion->builds()->where('disabled', false)->whereNotNull('held_at')->exists();
+
+        Flux::toast(
+            heading: 'Version Updated',
+            text: $held
+                ? __('It goes public once it passes the file check.')
+                : 'Mod version has been successfully updated.',
+            variant: 'success',
+        );
 
         $this->redirect($this->modVersion->mod->detail_url, navigate: true);
     }

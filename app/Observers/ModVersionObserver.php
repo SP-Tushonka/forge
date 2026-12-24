@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace App\Observers;
 
 use App\Contracts\DependencyResolver;
+use App\Enums\VerificationTrigger;
 use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
+use App\Models\Scopes\PublishedScope;
 use App\Models\VirusTotalLink;
 use App\Services\AddonVersionService;
 use App\Services\ModVersionBuildService;
 use App\Services\SptVersionService;
+use App\Services\Verification\BuildHoldService;
 use App\Support\HomepageSectionCache;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final readonly class ModVersionObserver
 {
@@ -40,6 +44,7 @@ final readonly class ModVersionObserver
         private SptVersionService $sptVersionService,
         private AddonVersionService $addonVersionService,
         private ModVersionBuildService $modVersionBuildService,
+        private BuildHoldService $buildHoldService,
     ) {}
 
     /**
@@ -61,6 +66,10 @@ final readonly class ModVersionObserver
      */
     public function updated(ModVersion $modVersion): void
     {
+        if ($modVersion->wasChanged('version') && config()->boolean('verification.auto_enabled')) {
+            $this->holdCheckableBuilds($modVersion);
+        }
+
         $changes = array_intersect_key($modVersion->getChanges(), array_flip(self::FACADE_COLUMNS));
 
         if ($changes === []) {
@@ -82,6 +91,7 @@ final readonly class ModVersionObserver
         $this->dependencyVersionService->resolve($modVersion);
 
         $this->sptVersionService->resolve($modVersion);
+        $this->modVersionBuildService->refreshHeldAt($modVersion);
         $this->modVersionBuildService->syncLegacyColumns($modVersion);
         $this->modVersionBuildService->refreshLatestBuildAt($modVersion);
 
@@ -89,7 +99,8 @@ final readonly class ModVersionObserver
         $this->updateRelatedMod($modVersion);
         $this->resolveRelatedAddonVersions($modVersion);
 
-        if ($modVersion->wasChanged(['published_at', 'disabled'])) {
+        // A new version number can hold every build.
+        if ($modVersion->wasChanged(['published_at', 'disabled', 'version'])) {
             HomepageSectionCache::flushModSections();
         }
     }
@@ -117,6 +128,24 @@ final readonly class ModVersionObserver
         $this->resolveRelatedAddonVersions($modVersion);
 
         HomepageSectionCache::flushModSections();
+    }
+
+    /**
+     * Hold the builds whose files are compared with the version number, disabled ones included: they would otherwise
+     * come back unchecked once staff enable them.
+     */
+    private function holdCheckableBuilds(ModVersion $modVersion): void
+    {
+        foreach ($modVersion->builds()->get() as $build) {
+            $build->setRelation('modVersion', $modVersion);
+
+            if (! $build->isEligibleForVerification()) {
+                continue;
+            }
+
+            $build->markHeld()->saveQuietly(self::NO_TOUCH);
+            $this->buildHoldService->queueCheck($build, VerificationTrigger::DetailsUpdated);
+        }
     }
 
     /**
@@ -155,8 +184,13 @@ final readonly class ModVersionObserver
         }
 
         // Find all addon versions for addons that belong to this mod
+        // Unscoped, so a save without a signed-in user still reaches unpublished and held addon versions.
         $addonVersions = AddonVersion::query()
-            ->whereHas('addon', fn (Builder $query): Builder => $query->where('mod_id', $modVersion->mod_id))
+            ->withoutGlobalScope(PublishedScope::class)
+            ->whereHas('addon', fn (Builder $query): Builder => $query
+                ->withoutGlobalScope(PublishedScope::class)
+                ->where('mod_id', $modVersion->mod_id))
+            ->with(['addon' => fn (Relation $query): Relation => $query->withoutGlobalScope(PublishedScope::class)])
             ->get();
 
         foreach ($addonVersions as $addonVersion) {

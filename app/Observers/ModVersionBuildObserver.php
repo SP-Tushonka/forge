@@ -6,29 +6,53 @@ namespace App\Observers;
 
 use App\Enums\VerificationTrigger;
 use App\Models\ModVersionBuild;
-use App\Models\VerificationResult;
+use App\Services\Verification\BuildHoldService;
 use App\Support\HomepageSectionCache;
 use Illuminate\Support\Facades\DB;
 
-final class ModVersionBuildObserver
+final readonly class ModVersionBuildObserver
 {
+    public function __construct(private BuildHoldService $buildHoldService) {}
+
+    /**
+     * Handle the ModVersionBuild "creating" event.
+     */
+    public function creating(ModVersionBuild $build): void
+    {
+        if (config()->boolean('verification.auto_enabled') && ModVersionBuild::canCheckRange($build->spt_version_constraint)) {
+            $build->markHeld();
+        }
+    }
+
     /**
      * Handle the ModVersionBuild "created" event.
      */
     public function created(ModVersionBuild $build): void
     {
-        $this->dispatchVerification($build, VerificationTrigger::Upload);
+        $this->buildHoldService->queueCheck($build, VerificationTrigger::Upload);
     }
 
     /**
-     * Handle the ModVersionBuild "updating" event. The stale verification status is cleared in the same write, because
-     * a nested quiet save here would sync the original and stop the build from touching its version.
+     * Handle the ModVersionBuild "updating" event. The build is held in the same write, because a nested quiet save here
+     * would sync the original and stop the build from touching its version.
      */
     public function updating(ModVersionBuild $build): void
     {
-        if ($build->isDirty('link')) {
-            $build->verification_status = null;
-            $build->last_verified_at = null;
+        $linkChanged = $build->isDirty('link');
+
+        if ($linkChanged) {
+            $build->forgetFile();
+        }
+
+        if (! $linkChanged && ! $this->folderRulesChanged($build)) {
+            return;
+        }
+
+        if (! ModVersionBuild::canCheckRange($build->spt_version_constraint)) {
+            // No check covers it any more, so nothing else would release it.
+            $build->fill(['held_at' => null, 'verification_status' => null, 'last_verified_at' => null]);
+        } elseif (config()->boolean('verification.auto_enabled')) {
+            $build->markHeld();
         }
     }
 
@@ -38,7 +62,9 @@ final class ModVersionBuildObserver
     public function updated(ModVersionBuild $build): void
     {
         if ($build->wasChanged('link')) {
-            $this->dispatchVerification($build, VerificationTrigger::LinkUpdated);
+            $this->buildHoldService->queueCheck($build, VerificationTrigger::LinkUpdated);
+        } elseif ($build->wasChanged('held_at') && $build->isHeld()) {
+            $this->buildHoldService->queueCheck($build, VerificationTrigger::DetailsUpdated);
         }
     }
 
@@ -47,7 +73,7 @@ final class ModVersionBuildObserver
      */
     public function saved(ModVersionBuild $build): void
     {
-        if ($build->wasRecentlyCreated || $build->wasChanged('disabled')) {
+        if ($build->wasRecentlyCreated || $build->wasChanged(['disabled', 'held_at'])) {
             HomepageSectionCache::flushModSections();
         }
     }
@@ -77,19 +103,16 @@ final class ModVersionBuildObserver
     }
 
     /**
-     * Dispatch a file verification for the build when automatic verification is enabled and the build has a
-     * downloadable link and neither it nor its version is disabled.
+     * Whether the new SPT range has the file checked against other folder rules than the old one.
      */
-    private function dispatchVerification(ModVersionBuild $build, VerificationTrigger $trigger): void
+    private function folderRulesChanged(ModVersionBuild $build): bool
     {
-        if (! config()->boolean('verification.auto_enabled')) {
-            return;
+        if (! $build->isDirty('spt_version_constraint')) {
+            return false;
         }
 
-        if ($build->link === '' || $build->disabled || $build->modVersion->disabled) {
-            return;
-        }
+        $before = new ModVersionBuild(['spt_version_constraint' => $build->getOriginal('spt_version_constraint')]);
 
-        VerificationResult::dispatchFor($build, $trigger);
+        return $before->sptGeneration() !== $build->sptGeneration();
     }
 }

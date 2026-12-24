@@ -118,6 +118,22 @@ it('ignores a disabled or unpublished build of the target line', function (): vo
     Notification::assertNothingSent();
 });
 
+it('waits for a held build of the target line to be released', function (): void {
+    $version = shipVersion($this);
+    $this->issue->update(['fixed_spt_line' => 3]);
+    $held = ModVersionBuild::factory()->held()->for($version, 'modVersion')->create(['spt_version_constraint' => '~3.11.0']);
+    $held->sptVersions()->sync([SptVersion::factory()->create(['version' => '3.11.4'])->id]);
+
+    new NotifyReleasedIssueFixes()->handle();
+
+    Notification::assertNothingSent();
+
+    $held->update(['held_at' => null]);
+    new NotifyReleasedIssueFixes()->handle();
+
+    Notification::assertSentTo($this->follower, ModIssueFixReleasedNotification::class);
+});
+
 it('behaves as today without a line', function (): void {
     SptVersion::factory()->create(['version' => '4.1.2']);
     shipVersion($this, ['spt_version_constraint' => '~4.1.0']);

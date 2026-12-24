@@ -40,7 +40,12 @@
                                 </flux:modal.trigger>
                             @endif
                         @endif
-                        @if ($this->permissions['delete'] ?? false)
+                        @if (($this->permissions['delete'] ?? false) && $this->lockedByCheck)
+                            <flux:menu.item
+                                icon="lock-closed"
+                                disabled
+                            >{{ __('Being checked, try again in a moment.') }}</flux:menu.item>
+                        @elseif ($this->permissions['delete'] ?? false)
                             <flux:modal.trigger name="mod-version-action-delete-{{ $this->versionId }}">
                                 <flux:menu.item
                                     x-on:click="$wire.moderationReportId = null; $wire.moderationResolveReport = false; {{ App\View\Components\Moderation\WarnPicker::RESET_JS }}"

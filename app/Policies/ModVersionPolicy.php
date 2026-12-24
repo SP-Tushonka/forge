@@ -28,7 +28,8 @@ final class ModVersionPolicy
             return true;
         }
 
-        return ! $modVersion->disabled;
+        return ! $modVersion->disabled
+            && (! $modVersion->isHeld() || ($user instanceof User && $modVersion->mod->isCollaborator($user)));
     }
 
     /**
@@ -120,13 +121,14 @@ final class ModVersionPolicy
             return true;
         }
 
-        // Deny if the mod is unpublished or disabled, or the version is unpublished, scheduled or disabled.
+        // Deny if the mod is unpublished or disabled, or the version is unpublished, scheduled, disabled or held.
         $versionPublished = $modVersion->published_at !== null && ! $modVersion->published_at->isFuture();
 
         return $modVersion->mod->isPublished()
             && ! $modVersion->mod->disabled
             && $versionPublished
-            && ! $modVersion->disabled;
+            && ! $modVersion->disabled
+            && ! $modVersion->isHeld();
     }
 
     /**

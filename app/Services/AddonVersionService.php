@@ -7,8 +7,10 @@ namespace App\Services;
 use App\Models\Addon;
 use App\Models\AddonVersion;
 use App\Models\ModVersion;
+use App\Models\Scopes\PublishedScope;
 use App\Support\VersionMatcher;
 use Exception;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class AddonVersionService
 {
@@ -18,8 +20,9 @@ final class AddonVersionService
     public function resolve(AddonVersion $addonVersion): void
     {
         // Load the addon to check if it has a parent mod
+        // Unscoped: without a signed-in user an unpublished addon would load as null and lose its compatibility.
         if (! $addonVersion->relationLoaded('addon')) {
-            $addonVersion->load('addon');
+            $addonVersion->load(['addon' => fn (Relation $query): Relation => $query->withoutGlobalScope(PublishedScope::class)]);
         }
 
         // Check if addon relationship exists by checking the foreign key
@@ -70,8 +73,10 @@ final class AddonVersionService
             return [];
         }
 
-        // Get all published mod versions for the parent mod
-        $modVersions = ModVersion::query()->where('mod_id', $addon->mod_id)
+        // Unscoped so the result doesn't depend on who saved: readers apply PublishedScope through the relation.
+        $modVersions = ModVersion::query()
+            ->withoutGlobalScope(PublishedScope::class)
+            ->where('mod_id', $addon->mod_id)
             ->where('disabled', false)
             ->whereNotNull('published_at')
             ->get();

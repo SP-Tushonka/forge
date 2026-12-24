@@ -3,12 +3,17 @@
 declare(strict_types=1);
 
 use App\Enums\FikaCompatibility;
+use App\Enums\VerificationStatus;
+use App\Enums\VerificationTrigger;
 use App\Models\Mod;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
 use App\Models\User;
+use App\Models\VerificationResult;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 describe('Mod Version Edit Form', function (): void {
@@ -384,6 +389,20 @@ describe('Mod Version Edit Form', function (): void {
                 ->and($this->modVersion->sptVersions()->pluck('spt_versions.id')->all())->toBe([$this->sptV42->id]);
         });
 
+        it("drops a held version's SPT row when its pin is unticked", function (): void {
+            $this->modVersion->sptVersions()->updateExistingPivot($this->sptV42->id, ['pinned_to_spt_publish' => true]);
+            $this->modVersion->builds()->sole()->update(['held_at' => now()]);
+
+            expect($this->modVersion->sptVersions()->pluck('spt_versions.id')->all())->toBe([$this->sptV42->id]);
+
+            Livewire::test('pages::mod-version.edit', ['mod' => $this->mod, 'modVersion' => $this->modVersion->fresh()])
+                ->set('pinToSptVersions', false)
+                ->call('save')
+                ->assertHasNoErrors();
+
+            expect($this->modVersion->sptVersions()->exists())->toBeFalse();
+        });
+
         it('pins the unpublished SPT versions of the enabled builds when ticked with no pin set', function (): void {
             ModVersionBuild::factory()->for($this->modVersion, 'modVersion')->disabled()->create(['spt_version_constraint' => '~5.0.0']);
 
@@ -394,6 +413,97 @@ describe('Mod Version Edit Form', function (): void {
 
             expect($this->modVersion->sptVersions()->wherePivot('pinned_to_spt_publish', true)->pluck('spt_versions.id')->all())
                 ->toBe([$this->sptV42->id]);
+        });
+    });
+
+    describe('File checks', function (): void {
+        beforeEach(function (): void {
+            $this->user = User::factory()->withMfa()->create();
+            $this->actingAs($this->user);
+
+            SptVersion::factory()->create(['version' => '4.0.0']);
+            $this->mod = Mod::factory()->create(['owner_id' => $this->user->id, 'guid' => 'com.test.mod']);
+            $this->modVersion = ModVersion::factory()->create([
+                'mod_id' => $this->mod->id,
+                'version' => '1.0.0',
+                'spt_version_constraint' => '~4.0.0',
+            ]);
+        });
+
+        it('keeps the changelog editable but refuses a new version number', function (): void {
+            VerificationResult::factory()
+                ->forBuild($this->modVersion->builds()->sole())
+                ->create(['trigger' => VerificationTrigger::Upload]);
+
+            Livewire::test('pages::mod-version.edit', ['mod' => $this->mod, 'modVersion' => $this->modVersion])
+                ->assertSee('Being checked, try again in a moment.')
+                ->set('description', 'Fixed a typo in the changelog.')
+                ->call('save')
+                ->assertHasNoErrors();
+
+            Livewire::test('pages::mod-version.edit', ['mod' => $this->mod, 'modVersion' => $this->modVersion->fresh()])
+                ->set('version', '1.0.1')
+                ->call('save')
+                ->assertHasErrors(['version' => 'Being checked, try again in a moment.'])
+                ->assertNoRedirect();
+
+            expect($this->modVersion->refresh())
+                ->description->toBe('Fixed a typo in the changelog.')
+                ->version->toBe('1.0.0');
+        });
+
+        it('keeps a number typed before the check editable, so it can be put back', function (): void {
+            $disabled = function (Testable $component): int {
+                preg_match('/<input[^>]*wire:model\.blur="version"[^>]*>/', $component->html(), $input);
+
+                return preg_match('/\sdisabled[\s=>]/', $input[0]);
+            };
+
+            $component = Livewire::test('pages::mod-version.edit', ['mod' => $this->mod, 'modVersion' => $this->modVersion])
+                ->set('version', '1.0.1')
+                ->set('description', 'Fixed a typo in the changelog.');
+
+            VerificationResult::factory()
+                ->forBuild($this->modVersion->builds()->sole())
+                ->create(['trigger' => VerificationTrigger::Upload]);
+
+            $component->call('save')->assertHasErrors(['version' => 'Being checked, try again in a moment.']);
+
+            expect($disabled($component))->toBe(0);
+
+            $component->set('version', '1.0.0');
+
+            expect($disabled($component))->toBe(1);
+
+            $component->call('save')->assertHasNoErrors();
+
+            expect($this->modVersion->refresh())
+                ->description->toBe('Fixed a typo in the changelog.')
+                ->version->toBe('1.0.0');
+        });
+
+        it("doesn't promise a release when only the changelog changed", function (): void {
+            $this->modVersion->builds()->sole()->updateQuietly([
+                'held_at' => now(),
+                'verification_status' => VerificationStatus::Failed,
+            ]);
+
+            Livewire::test('pages::mod-version.edit', ['mod' => $this->mod, 'modVersion' => $this->modVersion])
+                ->set('description', 'Fixed a typo in the changelog.')
+                ->call('save')
+                ->assertHasNoErrors()
+                ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'Mod version has been successfully updated.');
+        });
+
+        it('says a new version number goes public once it passes', function (): void {
+            Queue::fake();
+            config()->set('verification.auto_enabled', true);
+
+            Livewire::test('pages::mod-version.edit', ['mod' => $this->mod, 'modVersion' => $this->modVersion])
+                ->set('version', '1.0.1')
+                ->call('save')
+                ->assertHasNoErrors()
+                ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'It goes public once it passes the file check.');
         });
     });
 });

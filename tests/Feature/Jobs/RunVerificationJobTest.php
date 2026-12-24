@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Contracts\DnsResolver;
 use App\Enums\VerificationStatus;
 use App\Enums\VerificationTrigger;
 use App\Exceptions\DownloadSizeExceededException;
+use App\Exceptions\VerificationInterruptedException;
 use App\Jobs\RunVerificationJob;
 use App\Models\AddonVersion;
 use App\Models\Mod;
@@ -12,8 +14,12 @@ use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
+use App\Services\Verification\BuildHoldService;
 use App\Services\Verification\DownloadSafetyService;
 use Carbon\CarbonInterface;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Psr7\Request;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -56,6 +62,37 @@ function failingContainerOutput(string $message = 'Failed to extract ZIP archive
         ],
         'error' => null,
     ]);
+}
+
+/**
+ * Serve a 24-byte archive for every link, and let the container answer with this output or closure.
+ *
+ * @param  array<string, string>  $downloadHeaders
+ */
+function fakeArchiveCheck(string|Closure $container, array $downloadHeaders = []): void
+{
+    Http::fake(fn ($request) => $request->method() === 'HEAD'
+        ? Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000'])
+        : Http::response("PK\x03\x04fake-archive-content", 200, $downloadHeaders)
+    );
+
+    Process::fake([
+        'docker run *' => $container instanceof Closure ? $container : Process::result(output: $container),
+        'docker rm *' => Process::result(output: ''),
+    ]);
+}
+
+/**
+ * The only build of a new version. It is held when automatic checks are on.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function onlyBuild(array $attributes = []): ModVersionBuild
+{
+    return ModVersion::factory()
+        ->create(['link' => 'https://example.com/mod.zip', 'version' => '1.0.0', 'spt_version_constraint' => '~4.0.0', ...$attributes])
+        ->builds()
+        ->sole();
 }
 
 it('marks result as failed when safety check rejects the url', function (): void {
@@ -109,7 +146,7 @@ it('marks result as failed when download returns non-200', function (): void {
         ->and($result->failure_reason)->toContain('HTTP 404');
 });
 
-it('marks result as failed when docker container fails', function (): void {
+it('marks result as errored when docker container fails', function (): void {
     Http::fake(fn ($request) => $request->method() === 'HEAD'
         ? Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000'])
         : Http::response("PK\x03\x04fake-archive-content", 200)
@@ -133,14 +170,102 @@ it('marks result as failed when docker container fails', function (): void {
         'status' => VerificationStatus::Pending,
     ]);
 
+    expect(fn () => new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class)))
+        ->toThrow(VerificationInterruptedException::class);
+
+    $result->refresh();
+
+    expect($result->status)->toBe(VerificationStatus::Error)
+        ->and($result->download_ok)->toBeTrue()
+        ->and($result->archive_ok)->toBeNull()
+        ->and($result->failure_reason)->toContain('Docker container failed')
+        ->and($result->build->verification_status)->toBe(VerificationStatus::Error);
+});
+
+it('marks result as errored when the host cannot be reached for now', function (Closure $head, Closure $download): void {
+    Http::fake(fn ($request) => $request->method() === 'HEAD' ? $head() : $download());
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
+
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
+        'status' => VerificationStatus::Pending,
+    ]);
+
+    expect(fn () => new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class)))
+        ->toThrow(VerificationInterruptedException::class);
+
+    $result->refresh();
+
+    expect($result->status)->toBe(VerificationStatus::Error)
+        ->and($result->download_ok)->toBeFalse()
+        ->and($result->failure_reason)->not->toBeEmpty()
+        ->and($result->build->verification_status)->toBe(VerificationStatus::Error);
+})->with(function (): array {
+    $ok = fn () => Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000']);
+    $unused = fn () => Http::response('', 200);
+    $request = new Request('GET', 'https://example.com/mod.zip');
+
+    return [
+        'timeout on the safety check' => [fn (): never => throw new ConnectException('cURL error 28: Resolving timed out', $request, null, ['errno' => 28]), $unused],
+        'server error on the safety check' => [fn () => Http::response('', 503), $unused],
+        'rate limited on the safety check' => [fn () => Http::response('', 429), $unused],
+        'empty reply on the download' => [$ok, fn (): never => throw new ConnectException('cURL error 52: Empty reply from server', $request, null, ['errno' => 52])],
+        'transfer cut short on the download' => [$ok, fn (): never => throw new RequestException('cURL error 18: transfer closed', $request, null, null, ['errno' => 18])],
+        'server error on the download' => [$ok, fn () => Http::response('', 502)],
+    ];
+});
+
+it('marks result as errored when the hostname does not resolve', function (): void {
+    resolve(DnsResolver::class)->set('example.com', []);
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
+
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
+        'status' => VerificationStatus::Pending,
+    ]);
+
+    expect(fn () => new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class)))
+        ->toThrow(VerificationInterruptedException::class, 'Could not resolve hostname')
+        ->and($result->refresh()->status)->toBe(VerificationStatus::Error);
+});
+
+it('clears the interruption when the next attempt passes', function (): void {
+    $headRequests = 0;
+
+    Http::fake(function ($request) use (&$headRequests) {
+        if ($request->method() === 'GET') {
+            return Http::response("PK\x03\x04fake-archive-content", 200);
+        }
+
+        return ++$headRequests === 1
+            ? Http::response('', 503)
+            : Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000']);
+    });
+
+    Process::fake([
+        'docker run *' => Process::result(output: passingContainerOutput()),
+        'docker rm *' => Process::result(output: ''),
+    ]);
+
+    $mod = Mod::factory()->for(User::factory(), 'owner')->create();
+    $modVersion = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip']);
+
+    $result = VerificationResult::factory()->forBuild($modVersion->builds()->first())->create([
+        'status' => VerificationStatus::Pending,
+    ]);
+
+    expect(fn () => new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class)))
+        ->toThrow(VerificationInterruptedException::class);
+
     new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
 
     $result->refresh();
 
-    expect($result->status)->toBe(VerificationStatus::Failed)
+    expect($result->status)->toBe(VerificationStatus::Passed)
         ->and($result->download_ok)->toBeTrue()
-        ->and($result->archive_ok)->toBeFalse()
-        ->and($result->failure_reason)->toContain('Docker container failed');
+        ->and($result->failure_reason)->toBeNull();
 });
 
 it('marks result as passed when container reports success', function (): void {
@@ -621,7 +746,7 @@ it('builds the local image and runs it with pull never when local builds are ena
     expect($result->refresh()->status)->toBe(VerificationStatus::Passed);
 });
 
-it('marks result as failed when the local image build fails', function (): void {
+it('marks result as errored when the local image build fails', function (): void {
     config()->set('verification.build_local_image', true);
 
     Http::fake(fn ($request) => $request->method() === 'HEAD'
@@ -641,12 +766,13 @@ it('marks result as failed when the local image build fails', function (): void 
         'status' => VerificationStatus::Pending,
     ]);
 
-    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+    expect(fn () => new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class)))
+        ->toThrow(VerificationInterruptedException::class);
 
     $result->refresh();
 
-    expect($result->status)->toBe(VerificationStatus::Failed)
-        ->and($result->archive_ok)->toBeFalse()
+    expect($result->status)->toBe(VerificationStatus::Error)
+        ->and($result->archive_ok)->toBeNull()
         ->and($result->failure_reason)->toContain('Docker image build failed')
         ->toContain('dockerfile parse error');
 
@@ -1084,7 +1210,7 @@ it('fails the verification for a failing enforcing check alongside a passing one
         ->and($result->failure_reason)->toContain('forbidden_files: Contains an executable');
 });
 
-it('marks result as failed for an unsupported container schema version', function (): void {
+it('marks result as errored for an unsupported container schema version', function (): void {
     Http::fake(fn ($request) => $request->method() === 'HEAD'
         ? Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000'])
         : Http::response("PK\x03\x04fake-archive-content", 200)
@@ -1105,12 +1231,13 @@ it('marks result as failed for an unsupported container schema version', functio
         'status' => VerificationStatus::Pending,
     ]);
 
-    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+    expect(fn () => new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class)))
+        ->toThrow(VerificationInterruptedException::class);
 
     $result->refresh();
 
-    expect($result->status)->toBe(VerificationStatus::Failed)
-        ->and($result->archive_ok)->toBeFalse()
+    expect($result->status)->toBe(VerificationStatus::Error)
+        ->and($result->archive_ok)->toBeNull()
         ->and($result->failure_reason)->toContain('schema version');
 });
 
@@ -1395,8 +1522,8 @@ it('verifies two builds of one version independently', function (): void {
 
     expect($firstResult->download_url)->toBe($first->link)
         ->and($secondResult->download_url)->toBe($second->link)
-        ->and(new RunVerificationJob($firstResult)->uniqueId())->toBe('build:'.$first->id)
-        ->and(new RunVerificationJob($secondResult)->uniqueId())->toBe('build:'.$second->id);
+        ->and(new RunVerificationJob($firstResult)->uniqueId())->toBe('result:'.$firstResult->id)
+        ->and(new RunVerificationJob($secondResult)->uniqueId())->toBe('result:'.$secondResult->id);
 
     Queue::assertPushed(RunVerificationJob::class, 2);
 });
@@ -1471,14 +1598,299 @@ it('still completes a result created without a build', function (): void {
     $version = ModVersion::factory()->for($mod)->create(['link' => 'https://example.com/mod.zip', 'spt_version_constraint' => '~4.1.0']);
     $result = VerificationResult::factory()->forModVersion($version)->create(['mod_version_build_id' => null]);
 
-    $job = new RunVerificationJob($result);
-    $job->handle(resolve(DownloadSafetyService::class));
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
 
-    expect($job->uniqueId())->toBe(ModVersion::class.':'.$version->id)
-        ->and($result->refresh()->status)->toBe(VerificationStatus::Passed)
+    expect($result->refresh()->status)->toBe(VerificationStatus::Passed)
         ->and($version->refresh()->verification_status)->toBe(VerificationStatus::Passed)
         ->and($version->builds()->first()->verification_status)->toBeNull();
 
     Process::assertRan(fn ($process): bool => is_string($process->command)
         && str_contains($process->command, "-e SPT_GENERATION='4.1'"));
+});
+
+it('releases a held build when it passes', function (): void {
+    config()->set('verification.auto_enabled', true);
+    Queue::fake([RunVerificationJob::class]);
+    fakeArchiveCheck(passingContainerOutput());
+
+    $build = onlyBuild();
+    $result = VerificationResult::query()->sole();
+
+    expect($build->isHeld())->toBeTrue();
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    expect($build->fresh())
+        ->held_at->toBeNull()
+        ->verification_status->toBe(VerificationStatus::Passed)
+        ->and(ModVersion::query()->whereKey($build->mod_version_id)->exists())->toBeTrue()
+        ->and($result->fresh()->details['checked'])->toEqual([
+            'link' => 'https://example.com/mod.zip',
+            'version' => '1.0.0',
+            'guid' => $build->modVersion->mod->guid,
+            'spt_generation' => '4.0',
+        ]);
+});
+
+it('records what it compares the file with before every download', function (): void {
+    config()->set('verification.auto_enabled', true);
+    Queue::fake([RunVerificationJob::class]);
+    Process::fake([
+        'docker run *' => Process::result(output: passingContainerOutput()),
+        'docker rm *' => Process::result(output: ''),
+    ]);
+
+    $build = onlyBuild();
+    $oldGuid = $build->modVersion->mod->guid;
+    $result = VerificationResult::query()->sole();
+
+    /** @var list<VerificationResult> $atRequest */
+    $atRequest = [];
+
+    Http::fake(function ($request) use ($result, &$atRequest) {
+        if ($request->method() === 'GET') {
+            return Http::response("PK\x03\x04fake-archive-content", 200);
+        }
+
+        $atRequest[] = $result->fresh();
+
+        return count($atRequest) === 1
+            ? Http::response('', 503)
+            : Http::response('', 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => '1000']);
+    });
+
+    expect(fn () => new RunVerificationJob($result)->withFakeQueueInteractions()->handle(resolve(DownloadSafetyService::class)))
+        ->toThrow(VerificationInterruptedException::class);
+
+    $build->modVersion->mod->update(['guid' => 'com.example.renamed']);
+
+    new RunVerificationJob($result->fresh())->handle(resolve(DownloadSafetyService::class));
+
+    expect($atRequest)->toHaveCount(2)
+        ->and($atRequest[0]->status)->toBe(VerificationStatus::Running)
+        ->and($atRequest[0]->details['checked']['guid'])->toBe($oldGuid)
+        ->and($atRequest[1]->details['checked']['guid'])->toBe('com.example.renamed')
+        ->and($build->fresh()->isHeld())->toBeFalse()
+        ->and(VerificationResult::query()->count())->toBe(1);
+});
+
+it('does not publish a new link when the old file passes', function (): void {
+    config()->set('verification.auto_enabled', true);
+    Queue::fake([RunVerificationJob::class]);
+
+    $build = onlyBuild();
+    $oldResult = VerificationResult::query()->sole();
+
+    fakeArchiveCheck(function () use ($build) {
+        $build->fresh()->update(['link' => 'https://example.com/v2.zip']);
+
+        return Process::result(output: passingContainerOutput());
+    });
+
+    new RunVerificationJob($oldResult)->handle(resolve(DownloadSafetyService::class));
+
+    $newResult = VerificationResult::query()->whereKeyNot($oldResult->id)->sole();
+
+    expect($oldResult->fresh()->status)->toBe(VerificationStatus::Passed)
+        ->and($build->fresh())
+        ->held_at->not->toBeNull()
+        ->verification_status->toBeNull()
+        ->and($newResult)
+        ->status->toBe(VerificationStatus::Pending)
+        ->download_url->toBe('https://example.com/v2.zip');
+
+    Queue::assertPushed(RunVerificationJob::class, fn (RunVerificationJob $job): bool => $job->verificationResult->is($newResult));
+});
+
+it('hides a live build when its file was replaced by one that fails', function (): void {
+    $build = onlyBuild();
+    VerificationResult::factory()->forBuild($build)->passed()->create(['downloaded_sha256' => str_repeat('a', 64)]);
+    $result = VerificationResult::factory()->forBuild($build)->create();
+
+    config()->set('verification.auto_enabled', true);
+    fakeArchiveCheck(failingContainerOutput());
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    expect($build->fresh())
+        ->held_at->not->toBeNull()
+        ->verification_status->toBe(VerificationStatus::Failed)
+        ->and(ModVersion::query()->whereKey($build->mod_version_id)->exists())->toBeFalse();
+});
+
+it('hides a live addon version when its file was replaced by one that fails', function (): void {
+    $addonVersion = AddonVersion::factory()->create(['link' => 'https://example.com/addon.zip']);
+    VerificationResult::factory()->forAddonVersion($addonVersion)->passed()->create(['downloaded_sha256' => str_repeat('a', 64)]);
+    $result = VerificationResult::factory()->forAddonVersion($addonVersion)->create();
+
+    config()->set('verification.auto_enabled', true);
+    fakeArchiveCheck(failingContainerOutput(), ['ETag' => '"get"']);
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    expect($addonVersion->fresh())
+        ->held_at->not->toBeNull()
+        ->verification_status->toBe(VerificationStatus::Failed)
+        ->etag->toBe('"get"')
+        ->and(AddonVersion::query()->whereKey($addonVersion->id)->exists())->toBeFalse();
+});
+
+it('publishes a build again when its replaced file passes', function (): void {
+    $build = onlyBuild();
+    VerificationResult::factory()->forBuild($build)->failed()->create(['downloaded_sha256' => str_repeat('a', 64)]);
+    $result = VerificationResult::factory()->forBuild($build)->create();
+    $heldDuringCheck = null;
+
+    config()->set('verification.auto_enabled', true);
+    fakeArchiveCheck(function () use ($build, &$heldDuringCheck) {
+        $heldDuringCheck = $build->fresh()->isHeld();
+
+        return Process::result(output: passingContainerOutput());
+    });
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    expect($heldDuringCheck)->toBeTrue()
+        ->and($build->fresh())
+        ->held_at->toBeNull()
+        ->verification_status->toBe(VerificationStatus::Passed)
+        ->and(ModVersion::query()->whereKey($build->mod_version_id)->exists())->toBeTrue();
+});
+
+it('keeps a live build public when the file is the same', function (): void {
+    $build = onlyBuild(['etag' => '"old"']);
+    VerificationResult::factory()->forBuild($build)->passed()->create([
+        'downloaded_sha256' => hash('sha256', "PK\x03\x04fake-archive-content"),
+    ]);
+    $result = VerificationResult::factory()->forBuild($build)->create();
+    $heldDuringCheck = null;
+
+    config()->set('verification.auto_enabled', true);
+    fakeArchiveCheck(function () use ($build, &$heldDuringCheck) {
+        $heldDuringCheck = $build->fresh()->isHeld();
+
+        return Process::result(output: failingContainerOutput());
+    }, ['ETag' => '"new"']);
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    expect($heldDuringCheck)->toBeFalse()
+        ->and($build->fresh())
+        ->held_at->toBeNull()
+        ->verification_status->toBe(VerificationStatus::Failed)
+        ->and(ModVersion::query()->whereKey($build->mod_version_id)->exists())->toBeTrue();
+});
+
+it('does not hold a live build with no earlier file to compare', function (): void {
+    $build = onlyBuild();
+    VerificationResult::factory()->forBuild($build)->errored()->create();
+    $result = VerificationResult::factory()->forBuild($build)->create();
+
+    config()->set('verification.auto_enabled', true);
+    fakeArchiveCheck(failingContainerOutput());
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    expect($build->fresh())
+        ->held_at->toBeNull()
+        ->verification_status->toBe(VerificationStatus::Failed);
+});
+
+it('does not hold a replaced file while automatic checks are off', function (): void {
+    $build = onlyBuild();
+    VerificationResult::factory()->forBuild($build)->passed()->create(['downloaded_sha256' => str_repeat('a', 64)]);
+    $result = VerificationResult::factory()->forBuild($build)->create();
+
+    fakeArchiveCheck(failingContainerOutput());
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    expect($build->fresh())
+        ->held_at->toBeNull()
+        ->verification_status->toBe(VerificationStatus::Failed);
+});
+
+it('remembers the size, ETag and date of the first file it downloads', function (array $known, array $headers, array $stored): void {
+    $build = onlyBuild($known);
+    $result = VerificationResult::factory()->forBuild($build)->create();
+    fakeArchiveCheck(passingContainerOutput(), $headers);
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    expect($build->fresh()->only(['content_length', 'etag', 'last_modified_header']))->toBe($stored)
+        ->and($build->modVersion->fresh()->only(['content_length', 'etag', 'last_modified_header']))->toBe($stored);
+})->with([
+    'nothing known yet' => [
+        ['content_length' => 1000],
+        ['ETag' => '"get"', 'Last-Modified' => 'Tue, 01 Dec 2026 10:00:00 GMT'],
+        ['content_length' => 24, 'etag' => '"get"', 'last_modified_header' => 'Tue, 01 Dec 2026 10:00:00 GMT'],
+    ],
+    'already known' => [
+        ['content_length' => 1000, 'etag' => '"head"'],
+        ['ETag' => '"get"', 'Last-Modified' => 'Tue, 01 Dec 2026 10:00:00 GMT'],
+        ['content_length' => 1000, 'etag' => '"head"', 'last_modified_header' => null],
+    ],
+    'host sends neither header, size unknown' => [
+        [],
+        [],
+        ['content_length' => 24, 'etag' => null, 'last_modified_header' => null],
+    ],
+    'host sends neither header, size known' => [
+        ['content_length' => 1000],
+        [],
+        ['content_length' => 1000, 'etag' => null, 'last_modified_header' => null],
+    ],
+    'header too long to store' => [
+        [],
+        ['ETag' => '"'.str_repeat('x', 300).'"'],
+        ['content_length' => 24, 'etag' => null, 'last_modified_header' => null],
+    ],
+]);
+
+it('stays running until the last attempt fails', function (): void {
+    Http::fake(['*' => Http::response('', 503)]);
+
+    $build = onlyBuild();
+    $result = VerificationResult::factory()->forBuild($build)->create();
+
+    $attempt = function (int $number) use ($result): void {
+        $job = new RunVerificationJob($result->fresh())->withFakeQueueInteractions();
+        $job->job->attempts = $number;
+        $job->handle(resolve(DownloadSafetyService::class));
+    };
+
+    expect(fn () => $attempt(1))->toThrow(VerificationInterruptedException::class)
+        ->and($result->fresh())
+        ->status->toBe(VerificationStatus::Running)
+        ->completed_at->toBeNull()
+        ->and($build->fresh()->verification_status)->toBeNull()
+        ->and(fn () => $attempt(2))->toThrow(VerificationInterruptedException::class)
+        ->and($result->fresh())->status->toBe(VerificationStatus::Error)->failure_reason->toContain('HTTP 503')
+        ->and($build->fresh()->verification_status)->toBe(VerificationStatus::Error);
+});
+
+it('records the error on the build when the job fails in another process', function (): void {
+    $build = onlyBuild();
+    $checked = resolve(BuildHoldService::class)->fingerprint($build);
+    $result = VerificationResult::factory()->forBuild($build)->running()->create(['details' => ['checked' => $checked]]);
+
+    new RunVerificationJob($result->fresh())->failed(new RuntimeException('Worker killed'));
+
+    expect($result->fresh())
+        ->status->toBe(VerificationStatus::Error)
+        ->failure_reason->toBe('Worker killed')
+        ->details->toEqual(['checked' => $checked])
+        ->and($build->fresh()->verification_status)->toBe(VerificationStatus::Error);
+});
+
+it('can queue a new check while an earlier job waits for its retry', function (): void {
+    Queue::fake([RunVerificationJob::class]);
+    $build = onlyBuild();
+
+    VerificationResult::dispatchFor($build, VerificationTrigger::Manual)
+        ->update(['status' => VerificationStatus::Error]);
+
+    expect(VerificationResult::dispatchFor($build, VerificationTrigger::Manual))->toBeInstanceOf(VerificationResult::class);
+
+    Queue::assertPushed(RunVerificationJob::class, 2);
 });

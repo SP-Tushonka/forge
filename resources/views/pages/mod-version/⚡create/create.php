@@ -334,28 +334,18 @@ new #[Layout('layouts::base')] class extends Component
             $build = $modVersion->builds()->firstOrFail();
             $this->saveVirusTotalLinks($build);
 
-            // Attach SPT versions with pinning information
-            if ($this->matchingSptVersions !== []) {
-                $sptVersions = SptVersion::query()
+            // The observer linked the SPT versions; a pin is the one thing it can't know about.
+            if ($this->pinToSptVersions) {
+                $unreleased = SptVersion::query()
                     ->withoutGlobalScope(PublishedSptVersionScope::class)
-                    ->whereIn('version', array_column($this->matchingSptVersions, 'version'))
-                    ->get();
+                    ->whereIn('version', array_column($this->getUnpublishedSptVersions(), 'version'))
+                    ->get(['id', 'publish_date'])
+                    // The matches are client state, which can name a version that has been released since.
+                    ->reject(fn (SptVersion $sptVersion): bool => $sptVersion->is_published);
 
-                $pivotData = [];
-                foreach ($sptVersions as $sptVersion) {
-                    $isPinned = false;
-
-                    // Only pin if the user opted in AND the SPT version is unpublished
-                    if ($this->pinToSptVersions && ! $sptVersion->is_published) {
-                        $isPinned = true;
-                    }
-
-                    $pivotData[$sptVersion->id] = [
-                        'pinned_to_spt_publish' => $isPinned,
-                    ];
-                }
-
-                $modVersion->sptVersions()->sync($pivotData);
+                $modVersion->sptVersions()->syncWithoutDetaching(
+                    $unreleased->mapWithKeys(fn (SptVersion $sptVersion): array => [$sptVersion->id => ['pinned_to_spt_publish' => true]])->all(),
+                );
             }
 
             // Create dependencies if any were specified
@@ -380,7 +370,13 @@ new #[Layout('layouts::base')] class extends Component
 
         Track::event(TrackingEventType::VERSION_CREATE, $modVersion);
 
-        Flux::toast(heading: 'Version Created', text: 'Mod version has been successfully created.', variant: 'success');
+        Flux::toast(
+            heading: 'Version Created',
+            text: $modVersion->builds()->firstOrFail()->isHeld()
+                ? __('It goes public once it passes the file check.')
+                : 'Mod version has been successfully created.',
+            variant: 'success',
+        );
 
         // Redirect to the mod version page.
         $this->redirect(route('mod.show', [$this->mod->id, $this->mod->slug]), navigate: true);
