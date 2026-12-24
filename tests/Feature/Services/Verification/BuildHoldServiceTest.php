@@ -107,7 +107,7 @@ it('releases a held build when the check that passed still applies', function ()
     );
 });
 
-it('ignores a passed check for an older link, version number, GUID or range', function (Closure $change): void {
+it('ignores a passed check for older details', function (Closure $change): void {
     $build = buildOfNewVersion();
     $result = checkOf($build);
 
@@ -123,6 +123,7 @@ it('ignores a passed check for an older link, version number, GUID or range', fu
     'version number' => [fn (ModVersionBuild $build): bool => $build->modVersion->update(['version' => '1.0.1'])],
     'GUID' => [fn (ModVersionBuild $build): bool => $build->modVersion->mod->update(['guid' => 'com.example.renamed'])],
     'range' => [fn (ModVersionBuild $build): bool => $build->update(['spt_version_constraint' => '~4.1.0'])],
+    'VirusTotal links' => [fn (ModVersionBuild $build): int => $build->virusTotalLinks()->update(['url' => 'https://www.virustotal.com/gui/file/'.str_repeat('a', 64)])],
 ]);
 
 it('ignores a check that never recorded what it checked', function (): void {

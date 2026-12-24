@@ -380,6 +380,9 @@ public override SemanticVersioning.Range SptVersion { get; } = new("4.0.0");</co
     <h4 id="security-verification">Security Verification:</h4>
     <ul>
         <li>VirusTotal scan links are required for all executable content to provide initial security screening</li>
+        <li>The scan must be of the exact archive behind the download link, or of every <code>.dll</code> and
+            <code>.exe</code> inside it. For SPT 4.0 and newer, the file stays hidden until the scans match
+        </li>
         <li>False positives (1-2 detections) are evaluated on a case-by-case basis considering the detection engines and
             threat classifications</li>
         <li>VirusTotal links must be updated for each version released to ensure current security assessment</li>

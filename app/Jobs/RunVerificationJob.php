@@ -14,6 +14,7 @@ use App\Models\ModVersionBuild;
 use App\Models\VerificationResult;
 use App\Services\Verification\BuildHoldService;
 use App\Services\Verification\DownloadSafetyService;
+use App\Services\Verification\VirusTotalMatchService;
 use App\Support\DataTransferObjects\VerificationCheck;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -66,12 +67,20 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     private const int MAX_CHECKS = 100;
 
     /**
+     * How long asking VirusTotal about the 25 links a build can have takes, at 4 requests a minute.
+     */
+    private const int VIRUS_TOTAL_SECONDS = 360;
+
+    /**
      * The number of seconds the job may run before timing out.
      */
     public int $timeout;
 
     /** @var array<string, mixed> */
     private array $details = [];
+
+    /** @var list<string> */
+    private array $linkedScans = [];
 
     private ?string $tempFilePath = null;
 
@@ -88,7 +97,8 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
 
     /**
      * The maximum number of seconds a verification job may run: every stage timeout, including the image build when
-     * local image builds are enabled, plus slack for URL validation, archive hashing, and status updates.
+     * local image builds are enabled, the wait for VirusTotal, plus slack for URL validation, archive hashing, and
+     * status updates.
      */
     public static function maxRuntime(): int
     {
@@ -99,6 +109,7 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
         return config()->integer('verification.timeouts.download', 900)
             + config()->integer('verification.timeouts.container', 1800)
             + $buildTimeout
+            + self::VIRUS_TOTAL_SECONDS
             + 120;
     }
 
@@ -167,7 +178,10 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
         $target = $this->verificationResult->target();
 
         if ($target !== null) {
-            $this->details['checked'] = resolve(BuildHoldService::class)->fingerprint($target);
+            $fingerprint = resolve(BuildHoldService::class)->fingerprint($target);
+
+            $this->details['checked'] = $fingerprint;
+            $this->linkedScans = array_values(array_filter(explode(',', $fingerprint['virus_total'])));
         }
 
         $this->verificationResult->update([
@@ -266,7 +280,7 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     }
 
     /**
-     * Whether the last file another run downloaded for this target was a different one.
+     * Whether the last file another run downloaded from this target's link was a different one.
      *
      * @param  array<string, mixed>  $outcome
      */
@@ -274,6 +288,7 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
     {
         $previousSha256 = $target->verificationResults()
             ->whereKeyNot($this->verificationResult->id)
+            ->where('download_url', $target->link)
             ->whereNotNull('downloaded_sha256')
             ->reorder('id', 'desc')
             ->value('downloaded_sha256');
@@ -360,11 +375,27 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
         /** @var array<string, mixed> $containerData */
         $containerData = $outcome['data'] ?? [];
 
-        $checks = $this->sanitizeChecks($containerData);
-        $archiveOk = $this->checksPass($checks);
-
         /** @var array<string, mixed> $archiveData */
         $archiveData = is_array($containerData['archive'] ?? null) ? $containerData['archive'] : [];
+
+        $checks = $this->sanitizeChecks($containerData);
+
+        $archiveOk = $this->checksPass($checks);
+
+        // A live build keeps its links. Read again here, because the download can have hidden it. Without an extracted
+        // archive there is nothing to compare, unless everything passed.
+        if (($archiveOk || $archiveData !== []) && $this->verificationResult->target()?->isHeld() === true) {
+            $checks[] = resolve(VirusTotalMatchService::class)->check(
+                $this->linkedScans,
+                (string) $this->verificationResult->downloaded_sha256,
+                $archiveSize,
+                $archiveData,
+                $archiveOk,
+            );
+
+            $archiveOk = $this->checksPass($checks);
+        }
+
         $fileTreeResult = $this->sanitizeFileTree($archiveData);
         $fileTree = $fileTreeResult['tree'];
         $this->details['file_tree_truncated'] = $fileTreeResult['truncated'];

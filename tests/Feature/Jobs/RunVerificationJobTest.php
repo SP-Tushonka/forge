@@ -28,8 +28,10 @@ use Illuminate\Support\Facades\Queue;
 
 /**
  * Build a v2 container output carrying a single passing archive_extraction check.
+ *
+ * @param  list<array{path: string, sha256: string}>  $runnableFiles
  */
-function passingContainerOutput(mixed $fileTree = [], bool $fileTreeTruncated = false, string $sha256 = 'abc', string $checksVersion = '1'): string
+function passingContainerOutput(mixed $fileTree = [], bool $fileTreeTruncated = false, string $sha256 = 'abc', string $checksVersion = '1', array $runnableFiles = []): string
 {
     return (string) json_encode([
         'schema_version' => 2,
@@ -38,6 +40,8 @@ function passingContainerOutput(mixed $fileTree = [], bool $fileTreeTruncated = 
         'archive' => [
             'file_tree' => $fileTree,
             'file_tree_truncated' => $fileTreeTruncated,
+            'runnable_files' => $runnableFiles,
+            'runnable_files_truncated' => false,
             'symlinks_removed' => 0,
         ],
         'checks' => [
@@ -83,16 +87,23 @@ function fakeArchiveCheck(string|Closure $container, array $downloadHeaders = []
 }
 
 /**
- * The only build of a new version. It is held when automatic checks are on.
+ * The only build of a new version. It is held when automatic checks are on. Its VirusTotal link is the scan of the
+ * archive that fakeArchiveCheck() serves, unless another hash is given.
  *
  * @param  array<string, mixed>  $attributes
  */
-function onlyBuild(array $attributes = []): ModVersionBuild
+function onlyBuild(array $attributes = [], ?string $linkedScan = null): ModVersionBuild
 {
-    return ModVersion::factory()
+    $build = ModVersion::factory()
         ->create(['link' => 'https://example.com/mod.zip', 'version' => '1.0.0', 'spt_version_constraint' => '~4.0.0', ...$attributes])
         ->builds()
         ->sole();
+
+    $build->virusTotalLinks()->update([
+        'url' => 'https://www.virustotal.com/gui/file/'.($linkedScan ?? hash('sha256', "PK\x03\x04fake-archive-content")),
+    ]);
+
+    return $build;
 }
 
 it('marks result as failed when safety check rejects the url', function (): void {
@@ -1062,7 +1073,7 @@ it('computes its timeout from the stage timeouts plus slack', function (): void 
 
     $result = VerificationResult::factory()->create();
 
-    expect(new RunVerificationJob($result)->timeout)->toBe(1620);
+    expect(new RunVerificationJob($result)->timeout)->toBe(1980);
 });
 
 it('rejects file exceeding content-length before downloading', function (): void {
@@ -1624,8 +1635,10 @@ it('releases a held build when it passes', function (): void {
         ->held_at->toBeNull()
         ->verification_status->toBe(VerificationStatus::Passed)
         ->and(ModVersion::query()->whereKey($build->mod_version_id)->exists())->toBeTrue()
+        ->and(array_column($result->fresh()->checks, 'status', 'name'))->toHaveKey('virustotal_match', 'passed')
         ->and($result->fresh()->details['checked'])->toEqual([
             'link' => 'https://example.com/mod.zip',
+            'virus_total' => hash('sha256', "PK\x03\x04fake-archive-content"),
             'version' => '1.0.0',
             'guid' => $build->modVersion->mod->guid,
             'spt_generation' => '4.0',
@@ -1781,6 +1794,22 @@ it('keeps a live build public when the file is the same', function (): void {
         ->and(ModVersion::query()->whereKey($build->mod_version_id)->exists())->toBeTrue();
 });
 
+it('does not mistake the file of an older link for a replaced one', function (): void {
+    $build = onlyBuild();
+    VerificationResult::factory()->forBuild($build)->passed()->create([
+        'download_url' => 'https://example.com/old.zip',
+        'downloaded_sha256' => str_repeat('a', 64),
+    ]);
+    $result = VerificationResult::factory()->forBuild($build)->create();
+
+    config()->set('verification.auto_enabled', true);
+    fakeArchiveCheck(failingContainerOutput());
+
+    new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+    expect($build->fresh()->isHeld())->toBeFalse();
+});
+
 it('does not hold a live build with no earlier file to compare', function (): void {
     $build = onlyBuild();
     VerificationResult::factory()->forBuild($build)->errored()->create();
@@ -1893,4 +1922,103 @@ it('can queue a new check while an earlier job waits for its retry', function ()
     expect(VerificationResult::dispatchFor($build, VerificationTrigger::Manual))->toBeInstanceOf(VerificationResult::class);
 
     Queue::assertPushed(RunVerificationJob::class, 2);
+});
+
+describe('VirusTotal links', function (): void {
+    beforeEach(function (): void {
+        Queue::fake([RunVerificationJob::class]);
+    });
+
+    it('keeps a build held when its links do not match', function (): void {
+        config()->set('verification.auto_enabled', true);
+        fakeArchiveCheck(passingContainerOutput(runnableFiles: [['path' => 'mod.dll', 'sha256' => str_repeat('a', 64)]]));
+
+        $build = onlyBuild(linkedScan: str_repeat('b', 64));
+        $result = VerificationResult::query()->sole();
+
+        new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+        expect($build->fresh())
+            ->held_at->not->toBeNull()
+            ->verification_status->toBe(VerificationStatus::Failed)
+            ->and($result->fresh())
+            ->status->toBe(VerificationStatus::Failed)
+            ->failure_reason->toBe('virustotal_match: None of the links is a scan of this file. Scan the archive your download link serves, or link a scan of every DLL and EXE in it.')
+            ->and(array_column($result->fresh()->checks, 'status', 'name'))->toBe(['archive_extraction' => 'passed', 'virustotal_match' => 'failed']);
+    });
+
+    it('keeps an addon version held when its links do not match', function (): void {
+        config()->set('verification.auto_enabled', true);
+        fakeArchiveCheck(passingContainerOutput());
+
+        $addonVersion = AddonVersion::factory()->create(['link' => 'https://example.com/addon.zip']);
+        $result = VerificationResult::query()->where('verifiable_type', AddonVersion::class)->sole();
+
+        new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+        expect($addonVersion->fresh())
+            ->held_at->not->toBeNull()
+            ->verification_status->toBe(VerificationStatus::Failed)
+            ->and($result->fresh()->failure_reason)->toContain('None of the links is a scan of this file.');
+    });
+
+    it('does not compare the links of a live build', function (): void {
+        $build = onlyBuild(linkedScan: str_repeat('b', 64));
+        $result = VerificationResult::factory()->forBuild($build)->create();
+
+        config()->set('verification.auto_enabled', true);
+        fakeArchiveCheck(passingContainerOutput());
+
+        new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+        expect($build->fresh())
+            ->held_at->toBeNull()
+            ->verification_status->toBe(VerificationStatus::Passed)
+            ->and(array_column($result->fresh()->checks, 'name'))->toBe(['archive_extraction']);
+    });
+
+    it('hides a live build whose replaced file no longer matches its links', function (): void {
+        $build = onlyBuild(linkedScan: str_repeat('a', 64));
+        VerificationResult::factory()->forBuild($build)->passed()->create(['downloaded_sha256' => str_repeat('a', 64)]);
+        $result = VerificationResult::factory()->forBuild($build)->create();
+
+        config()->set('verification.auto_enabled', true);
+        fakeArchiveCheck(passingContainerOutput());
+
+        new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class));
+
+        expect($build->fresh())
+            ->held_at->not->toBeNull()
+            ->verification_status->toBe(VerificationStatus::Failed)
+            ->and($result->fresh()->failure_reason)->toContain('None of the links is a scan of this file.');
+    });
+
+    it('retries when VirusTotal is down', function (): void {
+        config()->set('verification.auto_enabled', true);
+        config()->set('services.virustotal.api_key', 'test-key');
+        Http::fake(['www.virustotal.com/*' => Http::response('', 503)]);
+        fakeArchiveCheck(passingContainerOutput());
+
+        $build = onlyBuild();
+        $result = VerificationResult::query()->sole();
+
+        expect(fn () => new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class)))
+            ->toThrow(VerificationInterruptedException::class, 'VirusTotal answered HTTP 503')
+            ->and($build->fresh())
+            ->held_at->not->toBeNull()
+            ->verification_status->toBe(VerificationStatus::Error)
+            ->and($result->fresh()->status)->toBe(VerificationStatus::Error);
+    });
+
+    it('keeps a build held when the container passes it without reporting its archive', function (): void {
+        config()->set('verification.auto_enabled', true);
+        fakeArchiveCheck((string) json_encode([...json_decode(passingContainerOutput(), true), 'archive' => null]));
+
+        $build = onlyBuild(linkedScan: str_repeat('b', 64));
+        $result = VerificationResult::query()->sole();
+
+        expect(fn () => new RunVerificationJob($result)->handle(resolve(DownloadSafetyService::class)))
+            ->toThrow(VerificationInterruptedException::class)
+            ->and($build->fresh()->isHeld())->toBeTrue();
+    });
 });

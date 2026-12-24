@@ -125,12 +125,13 @@ public static class ArchiveExtractor
     }
 
     /// <summary>
-    /// Fails fast when an entry declares a path traversal or the declared uncompressed total exceeds the extraction
-    /// cap. Returns an error message or null when the declared entries are acceptable.
+    /// Fails fast when an entry declares a path traversal, two files share a path, or the declared uncompressed total
+    /// exceeds the extraction cap. Returns an error message or null when the declared entries are acceptable.
     /// </summary>
     private static string? PrecheckDeclaredEntries(IArchive archive, long maxExtractedSize)
     {
         long declaredTotal = 0;
+        HashSet<string> filePaths = [];
 
         foreach (IArchiveEntry entry in archive.Entries)
         {
@@ -142,6 +143,12 @@ public static class ArchiveExtractor
             if (ContainsPathTraversal(entry.Key))
             {
                 return $"Archive contains path traversal entry: {entry.Key}";
+            }
+
+            // Only the last copy would be checked, while a player's archive tool may keep the first.
+            if (!entry.IsDirectory && !filePaths.Add(Path.GetFullPath("/" + NormalizeEntryKey(entry.Key))))
+            {
+                return $"Archive contains the same file twice: {entry.Key}";
             }
 
             declaredTotal += entry.Size;

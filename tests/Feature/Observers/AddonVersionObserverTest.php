@@ -113,6 +113,17 @@ describe('link change verification', function (): void {
             ->last_modified_header->toBeNull();
     });
 
+    it('checks an addon version that is hidden without a new link', function (): void {
+        config()->set('verification.auto_enabled', true);
+        Queue::fake();
+
+        $this->version->markHeld()->save();
+
+        expect(VerificationResult::query()->sole())
+            ->verifiable_id->toBe($this->version->id)
+            ->trigger->toBe(VerificationTrigger::DetailsUpdated);
+    });
+
     it('does not hold an addon version when its number changes', function (): void {
         config()->set('verification.auto_enabled', true);
         Queue::fake();

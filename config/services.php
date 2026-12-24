@@ -59,6 +59,10 @@ return [
         'requests_per_minute' => (int) env('ANTHROPIC_REQUESTS_PER_MINUTE', 45),
     ],
 
+    'virustotal' => [
+        'api_key' => env('VT_KEY', ''),
+    ],
+
     'cloudflare' => [
         'analytics_token' => env('CF_ANALYTICS_TOKEN'),
         'zone_id' => env('CF_ZONE_ID'),

@@ -29,6 +29,30 @@ final class VirusTotalLink extends Model
     use HasFactory;
 
     /**
+     * The SHA-256 hash of the file a link is the scan of, or null when the link doesn't name one.
+     */
+    public static function sha256FromUrl(string $url): ?string
+    {
+        return preg_match('~^https://www\.virustotal\.com/gui/file/([0-9a-f]{64})(?:[/?#]|$)~i', $url, $matches) === 1
+            ? mb_strtolower($matches[1])
+            : null;
+    }
+
+    /**
+     * The hashes of the files these links are scans of. Sorted, so two lists can be compared.
+     *
+     * @param  array<string>  $urls
+     * @return list<string>
+     */
+    public static function scansIn(array $urls): array
+    {
+        $scans = array_unique(array_filter(array_map(self::sha256FromUrl(...), $urls)));
+        sort($scans);
+
+        return $scans;
+    }
+
+    /**
      * The polymorphic relationship to the parent model (ModVersion or AddonVersion).
      *
      * @return MorphTo<Model, $this>

@@ -32,7 +32,7 @@ function newVersionForm(Mod $mod, string $sptConstraint, bool $pin = false): Tes
         ->set('description', 'First release')
         ->set('link', 'https://example.com/download.zip')
         ->set('sptVersionConstraint', $sptConstraint)
-        ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/one')
+        ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/'.str_repeat('a', 64))
         ->set('publishedAtDate', $pin ? null : now()->subDay()->toDateString())
         ->set('pinToSptVersions', $pin);
 }
@@ -1147,7 +1147,7 @@ describe('Mod Version Create Form', function (): void {
                 ->set('description', 'First release')
                 ->set('link', 'https://example.com/download.zip')
                 ->set('sptVersionConstraint', '~4.0.0')
-                ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/one')
+                ->set('virusTotalLinks.0.url', 'https://www.virustotal.com/gui/file/'.str_repeat('a', 64))
                 ->call('save')
                 ->assertHasNoErrors()
                 ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'It goes public once it passes the file check.');

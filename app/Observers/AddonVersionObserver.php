@@ -70,6 +70,8 @@ final readonly class AddonVersionObserver
 
         if ($addonVersion->wasChanged('link')) {
             $this->buildHoldService->queueCheck($addonVersion, VerificationTrigger::LinkUpdated);
+        } elseif ($addonVersion->wasChanged('held_at') && $addonVersion->isHeld()) {
+            $this->buildHoldService->queueCheck($addonVersion, VerificationTrigger::DetailsUpdated);
         }
     }
 

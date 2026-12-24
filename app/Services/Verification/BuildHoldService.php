@@ -47,17 +47,19 @@ final readonly class BuildHoldService
     /**
      * Everything a check compares the file with. A result counts only while this is still the same.
      *
-     * @return array{link: string, version: string, guid: string, spt_generation: string}
+     * @return array{link: string, virus_total: string, version: string, guid: string, spt_generation: string}
      */
     public function fingerprint(ModVersionBuild|AddonVersion $target): array
     {
+        $file = ['link' => $target->link, 'virus_total' => implode(',', $target->linkedScans())];
+
         // An addon's number and mod aren't checked.
         if ($target instanceof AddonVersion) {
-            return ['link' => $target->link, 'version' => '', 'guid' => '', 'spt_generation' => 'unknown'];
+            return [...$file, 'version' => '', 'guid' => '', 'spt_generation' => 'unknown'];
         }
 
         return [
-            'link' => $target->link,
+            ...$file,
             'version' => $target->modVersion->version,
             'guid' => $target->modVersion->modGuid(),
             'spt_generation' => $target->sptGeneration(),

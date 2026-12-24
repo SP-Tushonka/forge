@@ -186,7 +186,8 @@ new class extends Component
         Flux::toast(
             heading: $editing ? __('Build Saved') : __('Build Added'),
             text: match (true) {
-                $saved->fresh()?->isHeld() === true => __('It goes public once it passes the file check.'),
+                // A held build whose links stayed the same isn't checked again.
+                $saved->fresh()?->isHeld() === true && (! $editing || $saved->isBeingChecked()) => __('It goes public once it passes the file check.'),
                 $editing => __('Your changes to this build are saved.'),
                 default => __('The build is now listed under version :version.', ['version' => $version->version]),
             },
