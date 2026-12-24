@@ -179,7 +179,9 @@ it('keeps the staff panel optional for a staff manager and the refused cell stag
 
     $component->set($mira.P::ViewStats->value, true)
         ->call('save')
-        ->assertHasNoErrors()
+        ->assertHasErrors('cells')
+        ->assertSee('Nothing was saved')
+        ->assertSee('Staff changes to a team need a reason and a message to the user.')
         ->assertSet($mira.P::ViewStats->value, true);
 
     expect($this->miraRow->fresh()->holds(P::ViewStats))->toBeFalse();
@@ -187,7 +189,8 @@ it('keeps the staff panel optional for a staff manager and the refused cell stag
     $component->set('moderationReason', 'Restoring stats access')
         ->set('moderationUserMessage', 'Mira can see the stats again.')
         ->call('save')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertDontSee('Nothing was saved');
 
     $event = TrackingEvent::query()->where('event_name', TrackingEventType::COLLABORATOR_PERMISSIONS->value)
         ->where('is_moderation_action', true)
@@ -196,6 +199,25 @@ it('keeps the staff panel optional for a staff manager and the refused cell stag
     expect($this->miraRow->fresh()->holds(P::ViewStats))->toBeTrue()
         ->and($event->reason)->toBe('Restoring stats access')
         ->and($event->event_data['granted'])->toBe([P::ViewStats->value]);
+});
+
+it('keeps a refused save on the page until the next save', function (): void {
+    $mira = 'cells.m'.$this->miraRow->id.'.';
+
+    Livewire::actingAs($this->ricky)
+        ->test('collaborators.matrix', matrixProps($this->mod))
+        ->set($mira.P::ViewStats->value, true)
+        ->set($mira.P::EditDetails->value, true)
+        ->call('save')
+        ->assertSee('Nothing was saved')
+        ->set($mira.P::ManageCollaborators->value, true)
+        ->assertSee('Nothing was saved')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertDontSee('Nothing was saved');
+
+    expect($this->miraRow->fresh()->holds(P::EditDetails))->toBeTrue()
+        ->and($this->miraRow->fresh()->holds(P::ViewStats))->toBeFalse();
 });
 
 it('is read-only for a member without manage collaborators', function (): void {

@@ -283,6 +283,8 @@ new class extends Component
 
     public function save(): void
     {
+        $this->resetErrorBag('cells');
+
         $changes = $this->changes();
 
         if ($changes === []) {
@@ -297,6 +299,7 @@ new class extends Component
             fn () => resolve(UpdateCollaboratorPermissions::class)
                 ->execute($this->freshSubject(), $this->viewer(), $changes, $this->moderation()),
             __('Permissions saved.'),
+            errorField: 'cells',
         );
 
         if ($saved) {
@@ -633,20 +636,25 @@ new class extends Component
     /**
      * Runs a team action. A refusal, including a policy denial on a page that went stale, becomes a toast rather than
      * an error page. Either way the cached team is dropped, so the caller reloads what's stored now.
+     *
+     * @param  string|null  $errorField  Also keeps the refusal on the page. Livewire drops it on the next request unless this names a property.
      */
-    private function attempt(Closure $action, string $success): bool
+    private function attempt(Closure $action, string $success, ?string $errorField = null): bool
     {
         try {
             $this->withModerationReport($this->moderationReason, $action);
         } catch (CollaboratorActionException|AuthorizationException $exception) {
             $this->forgetTeam();
 
-            Flux::toast(
-                text: $exception instanceof CollaboratorActionException
-                    ? $exception->getMessage()
-                    : __("You're no longer allowed to make that change."),
-                variant: 'danger',
-            );
+            $refusal = $exception instanceof CollaboratorActionException
+                ? $exception->getMessage()
+                : __("You're no longer allowed to make that change.");
+
+            Flux::toast(text: $refusal, variant: 'danger');
+
+            if ($errorField !== null) {
+                $this->addError($errorField, $refusal);
+            }
 
             return false;
         }

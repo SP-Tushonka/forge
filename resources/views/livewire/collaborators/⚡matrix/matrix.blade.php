@@ -354,6 +354,17 @@
                     </flux:callout>
                 @endif
 
+                @error('cells')
+                    <flux:callout
+                        variant="danger"
+                        icon="x-circle"
+                        data-test="save-refused"
+                    >
+                        <flux:callout.heading>{{ __('Nothing was saved') }}</flux:callout.heading>
+                        <flux:callout.text>{{ $message }}</flux:callout.text>
+                    </flux:callout>
+                @enderror
+
                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <flux:text size="sm">
                         {{ $staffRequired
