@@ -382,16 +382,20 @@ final class RunVerificationJob implements ShouldBeUnique, ShouldQueue
 
         $archiveOk = $this->checksPass($checks);
 
-        // A live build keeps its links. Read again here, because the download can have hidden it. Without an extracted
-        // archive there is nothing to compare, unless everything passed.
-        if (($archiveOk || $archiveData !== []) && $this->verificationResult->target()?->isHeld() === true) {
-            $checks[] = resolve(VirusTotalMatchService::class)->check(
-                $this->linkedScans,
-                (string) $this->verificationResult->downloaded_sha256,
-                $archiveSize,
-                $archiveData,
-                $archiveOk,
-            );
+        // Without an extracted archive there is nothing to compare, unless everything passed.
+        if ($archiveOk || $archiveData !== []) {
+            $virusTotalMatchService = resolve(VirusTotalMatchService::class);
+
+            // A live build keeps its links. Read again here, because the download can have hidden it.
+            $checks[] = $this->verificationResult->target()?->isHeld() === true
+                ? $virusTotalMatchService->check(
+                    $this->linkedScans,
+                    (string) $this->verificationResult->downloaded_sha256,
+                    $archiveSize,
+                    $archiveData,
+                    $archiveOk,
+                )
+                : $virusTotalMatchService->skipped();
 
             $archiveOk = $this->checksPass($checks);
         }
