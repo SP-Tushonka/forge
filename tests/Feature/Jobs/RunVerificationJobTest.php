@@ -307,7 +307,7 @@ it('marks result as passed when container reports success', function (): void {
         ->and($result->download_ok)->toBeTrue()
         ->and($result->archive_ok)->toBeTrue()
         ->and($result->file_tree)->toBe(['package.json', 'src/mod.ts', 'README.md'])
-        ->and($result->checks)->toHaveCount(1)
+        ->and($result->checks)->toHaveCount(2)
         ->and($result->checks[0])->toMatchArray(['name' => 'archive_extraction', 'status' => 'passed'])
         ->and($result->checks_version)->toBe('1')
         ->and($result->failure_reason)->toBeNull();
@@ -1138,7 +1138,7 @@ it('does not fail the verification for a failing report-only check', function ()
 
     expect($result->status)->toBe(VerificationStatus::Passed)
         ->and($result->archive_ok)->toBeTrue()
-        ->and($result->checks)->toHaveCount(2)
+        ->and($result->checks)->toHaveCount(3)
         ->and($result->checks[1])->toMatchArray(['name' => 'manifest_present', 'status' => 'failed'])
         ->and($result->checks[1]['report_only'])->toBeTrue()
         ->and($result->checks_version)->toBe('2');
@@ -1288,7 +1288,7 @@ it('sanitizes malformed and unknown-status checks from the container', function 
     $result->refresh();
 
     // The string entry is dropped; the unknown status resolves to a failure, but it is report-only so the run passes.
-    expect($result->checks)->toHaveCount(2);
+    expect($result->checks)->toHaveCount(3);
     expect($result->checks[1])->toMatchArray(['name' => 'mystery', 'status' => 'failed'])
         ->and($result->status)->toBe(VerificationStatus::Passed);
 });
@@ -1393,7 +1393,7 @@ it('stores the dll guid and version check results and fails the run', function (
 
     expect($result->status)->toBe(VerificationStatus::Failed)
         ->and($result->archive_ok)->toBeFalse()
-        ->and($result->checks)->toHaveCount(3)
+        ->and($result->checks)->toHaveCount(4)
         ->and($result->checks[1])->toMatchArray(['name' => 'dll_guid_match', 'status' => 'failed'])
         ->and($result->checks[1]['report_only'])->toBeFalse()
         ->and($result->checks[1]['data']['expected_guid'])->toBe('com.example.testmod')
@@ -1962,7 +1962,7 @@ describe('VirusTotal links', function (): void {
             ->and($result->fresh()->failure_reason)->toContain('None of the links is a scan of this file.');
     });
 
-    it('does not compare the links of a live build', function (): void {
+    it('skips the comparison for a live build and says why', function (): void {
         $build = onlyBuild(linkedScan: str_repeat('b', 64));
         $result = VerificationResult::factory()->forBuild($build)->create();
 
@@ -1974,7 +1974,11 @@ describe('VirusTotal links', function (): void {
         expect($build->fresh())
             ->held_at->toBeNull()
             ->verification_status->toBe(VerificationStatus::Passed)
-            ->and(array_column($result->fresh()->checks, 'name'))->toBe(['archive_extraction']);
+            ->and(array_column($result->fresh()->checks, 'message', 'name'))->toBe([
+                'archive_extraction' => null,
+                'virustotal_match' => 'Only new or changed uploads are compared with their VirusTotal links, before they go public.',
+            ])
+            ->and(array_column($result->fresh()->checks, 'status', 'name'))->toHaveKey('virustotal_match', 'skipped');
     });
 
     it('hides a live build whose replaced file no longer matches its links', function (): void {

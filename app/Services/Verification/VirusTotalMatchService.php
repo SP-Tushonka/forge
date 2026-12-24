@@ -53,6 +53,14 @@ final readonly class VirusTotalMatchService
     }
 
     /**
+     * The outcome for a file that isn't waiting to go public.
+     */
+    public function skipped(): VerificationCheck
+    {
+        return $this->outcome(VerificationCheckStatus::Skipped, 'Only new or changed uploads are compared with their VirusTotal links, before they go public.');
+    }
+
+    /**
      * @param  list<string>  $linkedScans
      * @param  array<string, mixed>  $archive
      */
