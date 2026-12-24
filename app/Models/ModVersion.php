@@ -61,6 +61,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property string $spt_version_constraint
  * @property int $downloads
  * @property bool $disabled
+ * @property CarbonImmutable|null $held_at
  * @property FikaCompatibility $fika_compatibility
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $subscribers_notified_at
@@ -172,6 +173,7 @@ final class ModVersion extends Model implements Trackable
                         WHERE rd.dependable_id = dependencies_resolved.dependable_id
                         AND rd.dependable_type = ?
                         AND mv.mod_id = mod_versions.mod_id
+                        AND mv.held_at IS NULL
                         ORDER BY mv.version_major DESC, mv.version_minor DESC, mv.version_patch DESC, CASE WHEN mv.version_labels = '' THEN 0 ELSE 1 END, mv.version_labels
                         LIMIT 1)
                     ", [self::class]);
@@ -389,12 +391,12 @@ final class ModVersion extends Model implements Trackable
     /**
      * Check if this mod version is publicly visible.
      *
-     * A version is considered publicly visible if it's published, enabled, and has SPT compatibility tags. If the
-     * version is pinned to an SPT version's publish date, it waits for that SPT version to be published.
+     * A version is considered publicly visible if it's published, enabled, not held, and has SPT compatibility tags. If
+     * the version is pinned to an SPT version's publish date, it waits for that SPT version to be published.
      */
     public function isPubliclyVisible(): bool
     {
-        if (is_null($this->published_at) || $this->disabled || is_null($this->latestSptVersion)) {
+        if (is_null($this->published_at) || $this->disabled || $this->isHeld() || is_null($this->latestSptVersion)) {
             return false;
         }
 
@@ -420,7 +422,7 @@ final class ModVersion extends Model implements Trackable
 
     /**
      * Check if this legacy mod version is publicly visible.
-     * Legacy versions must be published and enabled, but don't require SPT versions.
+     * Legacy versions must be published, enabled and not held, but don't require SPT versions.
      */
     public function isLegacyPubliclyVisible(): bool
     {
@@ -430,7 +432,26 @@ final class ModVersion extends Model implements Trackable
 
         return ! is_null($this->published_at)
             && $this->published_at <= now()
-            && ! $this->disabled;
+            && ! $this->disabled
+            && ! $this->isHeld();
+    }
+
+    public function isHeld(): bool
+    {
+        return $this->held_at !== null;
+    }
+
+    /**
+     * Whether any of its builds is being checked.
+     */
+    public function isBeingChecked(): bool
+    {
+        return $this->builds()->get()->contains(fn (ModVersionBuild $build): bool => $build->isBeingChecked());
+    }
+
+    public function isLockedFor(?User $user): bool
+    {
+        return ! ($user?->isModOrAdmin() ?? false) && $this->isBeingChecked();
     }
 
     /**
@@ -512,6 +533,7 @@ final class ModVersion extends Model implements Trackable
             'version_patch' => 'integer',
             'downloads' => 'integer',
             'disabled' => 'boolean',
+            'held_at' => 'datetime',
             'fika_compatibility' => FikaCompatibility::class,
             'verification_status' => VerificationStatus::class,
             'last_verified_at' => 'datetime',
@@ -563,7 +585,7 @@ final class ModVersion extends Model implements Trackable
 
     /**
      * Query scope for mod versions that are publicly visible.
-     * These are versions that are published, enabled, and have SPT compatibility tags.
+     * These are versions that are published, enabled, not held, and have SPT compatibility tags.
      *
      * @param  Builder<ModVersion>  $query
      * @return Builder<ModVersion>
@@ -574,12 +596,13 @@ final class ModVersion extends Model implements Trackable
         return $query->whereNotNull('published_at')
             ->where('published_at', '<=', now())
             ->where('disabled', false)
+            ->whereNull('held_at')
             ->whereHas('latestSptVersion');
     }
 
     /**
      * Query scope for legacy mod versions that are publicly visible.
-     * These are versions that have an empty SPT version constraint, are published, and are enabled.
+     * These are versions that have an empty SPT version constraint, are published and enabled, and are not held.
      *
      * @param  Builder<ModVersion>  $query
      * @return Builder<ModVersion>
@@ -590,6 +613,7 @@ final class ModVersion extends Model implements Trackable
         return $query->whereNotNull('published_at')
             ->where('published_at', '<=', now())
             ->where('disabled', false)
+            ->whereNull('held_at')
             ->where('spt_version_constraint', '');
     }
 }

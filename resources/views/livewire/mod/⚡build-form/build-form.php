@@ -9,9 +9,11 @@ use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\Scopes\PublishedScope;
 use App\Models\VirusTotalLink;
+use App\Rules\DirectDownloadLink;
 use App\Rules\NoBuildOverlap;
 use App\Services\ModVersionBuildService;
 use App\Traits\Livewire\ManagesBuildFields;
+use App\Traits\Livewire\RefusesWhileChecked;
 use Flux\Flux;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +31,7 @@ new class extends Component
     use ManagesBuildFields {
         updatedSptVersionConstraint as protected refreshMatchingSptVersions;
     }
+    use RefusesWhileChecked;
 
     #[Locked]
     public int $modId;
@@ -67,6 +70,10 @@ new class extends Component
         $build = $buildId === null ? null : $version->builds()->with('virusTotalLinks')->findOrFail($buildId);
 
         $this->authorizeBuild($version, $build);
+
+        if ($build instanceof ModVersionBuild && $this->refuseWhileChecked($build)) {
+            return;
+        }
 
         $this->resetValidation();
         $this->reset('link', 'sptVersionConstraint', 'newModGuid', 'guidSaved');
@@ -123,6 +130,10 @@ new class extends Component
 
         $this->authorizeBuild($version, $build);
 
+        if ($build instanceof ModVersionBuild && $this->refuseWhileChecked($build)) {
+            return;
+        }
+
         $needsGuid = $this->modGuidRequired && ($this->modGuid === '' || $this->modGuid === '0') && ! $this->guidSaved;
 
         if ($needsGuid && ! $this->canEditMod) {
@@ -131,7 +142,7 @@ new class extends Component
             return;
         }
 
-        $rules = $this->buildFieldRules();
+        $rules = $this->buildFieldRules($build);
         $rules['sptVersionConstraint'] = [...Arr::wrap($rules['sptVersionConstraint'] ?? []), new NoBuildOverlap($version, $build?->id)];
 
         if ($needsGuid) {
@@ -140,7 +151,7 @@ new class extends Component
 
         $this->validate($rules, $this->buildFieldMessages());
 
-        DB::transaction(function () use ($version, $build, $needsGuid): void {
+        $saved = DB::transaction(function () use ($version, $build, $needsGuid): ModVersionBuild {
             if ($needsGuid && $this->newModGuid !== '' && $this->newModGuid !== '0') {
                 $this->mod->guid = $this->newModGuid;
                 $this->mod->save();
@@ -148,9 +159,13 @@ new class extends Component
 
             $attributes = [
                 'link' => $this->link,
-                'content_length' => $this->downloadLinkRule?->contentLength,
                 'spt_version_constraint' => $this->sptVersionConstraint,
             ];
+
+            // An untested link has no new size, so the stored one stays.
+            if ($this->downloadLinkRule instanceof DirectDownloadLink) {
+                $attributes['content_length'] = $this->downloadLinkRule->contentLength;
+            }
 
             if ($build instanceof ModVersionBuild) {
                 $build->update($attributes);
@@ -161,6 +176,8 @@ new class extends Component
             $this->saveVirusTotalLinks($build);
 
             resolve(ModVersionBuildService::class)->syncLegacyColumns($version);
+
+            return $build;
         });
 
         Track::event(TrackingEventType::VERSION_EDIT, $version);
@@ -168,9 +185,12 @@ new class extends Component
         $this->showBuildForm = false;
         Flux::toast(
             heading: $editing ? __('Build Saved') : __('Build Added'),
-            text: $editing
-                ? __('Your changes to this build are saved.')
-                : __('The build is now listed under version :version.', ['version' => $version->version]),
+            text: match (true) {
+                // A held build whose links stayed the same isn't checked again.
+                $saved->fresh()?->isHeld() === true && (! $editing || $saved->isBeingChecked()) => __('It goes public once it passes the file check.'),
+                $editing => __('Your changes to this build are saved.'),
+                default => __('The build is now listed under version :version.', ['version' => $version->version]),
+            },
             variant: 'success',
         );
 

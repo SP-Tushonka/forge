@@ -6,6 +6,8 @@ namespace App\Services\Verification;
 
 use App\Contracts\DnsResolver;
 use App\Exceptions\DownloadSizeExceededException;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -52,15 +54,30 @@ final readonly class DownloadSafetyService
         '::ffff:0:0/96',      // IPv4-mapped IPv6
     ];
 
+    /**
+     * curl errors caused by the network or a struggling host, so the same link may work on the next attempt.
+     *
+     * @var list<int>
+     */
+    private const array TEMPORARY_CURL_ERRORS = [
+        CURLE_COULDNT_RESOLVE_HOST,
+        CURLE_COULDNT_CONNECT,
+        CURLE_PARTIAL_FILE,
+        CURLE_OPERATION_TIMEOUTED,
+        CURLE_GOT_NOTHING,
+        CURLE_SEND_ERROR,
+        CURLE_RECV_ERROR,
+    ];
+
     public function __construct(
         private DnsResolver $dnsResolver,
     ) {}
 
     /**
      * Validate a URL is safe to download from and within size limits. On success the returned `resolved_ip` is the
-     * validated address the download must be pinned to.
+     * validated address the download must be pinned to. A rejection marked `temporary` may succeed on a later attempt.
      *
-     * @return array{safe: bool, error?: string, content_length?: int|null, resolved_ip?: string|null}
+     * @return array{safe: bool, error?: string, temporary?: bool, content_length?: int|null, resolved_ip?: string|null}
      */
     public function validate(string $url, int $maxFileSize): array
     {
@@ -83,7 +100,7 @@ final readonly class DownloadSafetyService
      * Validate a destination's structure, scheme, port, and resolved host IP without making any request. On success
      * the returned `resolved_ip` is the validated address the caller must pin its connection to.
      *
-     * @return array{safe: bool, error?: string, resolved_ip?: string|null}
+     * @return array{safe: bool, error?: string, temporary?: bool, resolved_ip?: string|null}
      */
     public function validateDestination(string $url): array
     {
@@ -97,10 +114,43 @@ final readonly class DownloadSafetyService
 
         $hostCheck = $this->resolveAndValidateHost($host);
         if ($hostCheck['error'] !== null) {
-            return ['safe' => false, 'error' => $hostCheck['error']];
+            return ['safe' => false, 'error' => $hostCheck['error'], 'temporary' => $hostCheck['temporary'] ?? false];
         }
 
         return ['safe' => true, 'resolved_ip' => $hostCheck['ip']];
+    }
+
+    /**
+     * Whether an HTTP status means the host is busy or down for now.
+     */
+    public function isTemporaryStatus(int $status): bool
+    {
+        return in_array($status, [408, 429], true) || $status >= 500;
+    }
+
+    /**
+     * Whether a request failed because of the network or a struggling host.
+     */
+    public function isTemporaryError(Throwable $throwable): bool
+    {
+        $cause = $throwable->getPrevious();
+
+        if (! $cause instanceof ConnectException && ! $cause instanceof RequestException) {
+            return false;
+        }
+
+        return in_array($cause->getHandlerContext()['errno'] ?? null, self::TEMPORARY_CURL_ERRORS, true);
+    }
+
+    /**
+     * Read a header that is kept to notice a changed file, or null when it is missing or doesn't fit its column. The host
+     * controls it, and a value the database refuses would break every check of the build.
+     */
+    public function storableHeader(Response $response, string $name): ?string
+    {
+        $value = $response->header($name);
+
+        return preg_match('/^[\x20-\x7E]{1,255}$/D', $value) === 1 ? $value : null;
     }
 
     /**
@@ -260,7 +310,7 @@ final readonly class DownloadSafetyService
     /**
      * Perform a HEAD request to verify the URL serves a direct archive download within size limits.
      *
-     * @return array{safe: bool, error?: string, content_length?: int|null}
+     * @return array{safe: bool, error?: string, temporary?: bool, content_length?: int|null}
      */
     private function validateWithHeadRequest(string $url, int $maxFileSize, ?string $validatedIp): array
     {
@@ -272,7 +322,11 @@ final readonly class DownloadSafetyService
                 ->head($url);
 
             if (! $response->successful()) {
-                return ['safe' => false, 'error' => 'HEAD request returned HTTP '.$response->status()];
+                return [
+                    'safe' => false,
+                    'error' => 'HEAD request returned HTTP '.$response->status(),
+                    'temporary' => $this->isTemporaryStatus($response->status()),
+                ];
             }
 
             $contentTypeError = $this->validateContentType($response);
@@ -295,7 +349,11 @@ final readonly class DownloadSafetyService
                 'error' => $e->getMessage(),
             ]);
 
-            return ['safe' => false, 'error' => 'Failed to validate download URL: '.$e->getMessage()];
+            return [
+                'safe' => false,
+                'error' => 'Failed to validate download URL: '.$e->getMessage(),
+                'temporary' => $this->isTemporaryError($e),
+            ];
         }
     }
 
@@ -355,9 +413,10 @@ final readonly class DownloadSafetyService
 
     /**
      * Resolve a hostname once, reject it if any resulting address falls in a blocked range, and return the first
-     * validated address so the caller can pin the connection to it.
+     * validated address so the caller can pin the connection to it. An unresolvable host counts as temporary because
+     * the resolver cannot tell a missing host from a nameserver that did not answer.
      *
-     * @return array{error: string|null, ip: string|null}
+     * @return array{error: string|null, ip: string|null, temporary?: bool}
      */
     private function resolveAndValidateHost(string $host): array
     {
@@ -373,7 +432,7 @@ final readonly class DownloadSafetyService
 
         $addresses = $this->dnsResolver->resolve($host);
         if ($addresses === []) {
-            return ['error' => 'Could not resolve hostname: '.$host, 'ip' => null];
+            return ['error' => 'Could not resolve hostname: '.$host, 'ip' => null, 'temporary' => true];
         }
 
         $firstIp = null;

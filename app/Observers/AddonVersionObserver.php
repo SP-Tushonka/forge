@@ -7,12 +7,25 @@ namespace App\Observers;
 use App\Enums\VerificationTrigger;
 use App\Models\Addon;
 use App\Models\AddonVersion;
-use App\Models\VerificationResult;
 use App\Services\AddonVersionService;
+use App\Services\Verification\BuildHoldService;
 
 final readonly class AddonVersionObserver
 {
-    public function __construct(private AddonVersionService $addonVersionService) {}
+    public function __construct(
+        private AddonVersionService $addonVersionService,
+        private BuildHoldService $buildHoldService,
+    ) {}
+
+    /**
+     * Handle the AddonVersion "creating" event.
+     */
+    public function creating(AddonVersion $addonVersion): void
+    {
+        if (config()->boolean('verification.auto_enabled')) {
+            $addonVersion->markHeld();
+        }
+    }
 
     /**
      * Handle the AddonVersion "created" event.
@@ -23,7 +36,24 @@ final readonly class AddonVersionObserver
 
         $this->updateRelatedAddon($addonVersion);
 
-        $this->dispatchVerification($addonVersion);
+        $this->buildHoldService->queueCheck($addonVersion, VerificationTrigger::Upload);
+    }
+
+    /**
+     * Handle the AddonVersion "updating" event. The version is held in the same write, because a nested quiet save here
+     * would sync the original and stop the version from touching its addon.
+     */
+    public function updating(AddonVersion $addonVersion): void
+    {
+        if (! $addonVersion->isDirty('link')) {
+            return;
+        }
+
+        $addonVersion->forgetFile();
+
+        if (config()->boolean('verification.auto_enabled')) {
+            $addonVersion->markHeld();
+        }
     }
 
     /**
@@ -38,7 +68,11 @@ final readonly class AddonVersionObserver
 
         $this->updateRelatedAddon($addonVersion);
 
-        $this->handleLinkChange($addonVersion);
+        if ($addonVersion->wasChanged('link')) {
+            $this->buildHoldService->queueCheck($addonVersion, VerificationTrigger::LinkUpdated);
+        } elseif ($addonVersion->wasChanged('held_at') && $addonVersion->isHeld()) {
+            $this->buildHoldService->queueCheck($addonVersion, VerificationTrigger::DetailsUpdated);
+        }
     }
 
     /**
@@ -57,36 +91,5 @@ final readonly class AddonVersionObserver
         /** @var Addon|null $addon */
         $addon = $addonVersion->addon;
         $addon?->calculateDownloads();
-    }
-
-    /**
-     * Clear the denormalized verification status when the download link changes and queue a new verification run.
-     */
-    private function handleLinkChange(AddonVersion $addonVersion): void
-    {
-        if (! $addonVersion->wasChanged('link')) {
-            return;
-        }
-
-        $addonVersion->updateQuietly(['verification_status' => null, 'last_verified_at' => null]);
-
-        $this->dispatchVerification($addonVersion, VerificationTrigger::LinkUpdated);
-    }
-
-    /**
-     * Dispatch a file verification for the version when automatic verification is enabled and the version has a
-     * downloadable link and is not disabled.
-     */
-    private function dispatchVerification(AddonVersion $addonVersion, VerificationTrigger $trigger = VerificationTrigger::Upload): void
-    {
-        if (! config()->boolean('verification.auto_enabled')) {
-            return;
-        }
-
-        if ($addonVersion->link === '' || $addonVersion->disabled) {
-            return;
-        }
-
-        VerificationResult::dispatchFor($addonVersion, $trigger);
     }
 }

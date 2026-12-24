@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\VerificationStatus;
+use App\Enums\VerificationTrigger;
 use App\Facades\CachedGate;
 use App\Models\AddonVersion;
 use App\Models\ModVersionBuild;
@@ -174,9 +175,11 @@ new #[Lazy] class extends Component
             return null;
         }
 
+        // Background re-checks wait on their own queue, so they are only ahead of each other.
         return 1 + VerificationResult::query()
             ->where('status', VerificationStatus::Pending)
             ->where('id', '<', $active->id)
+            ->unless($active->trigger->isBackground(), fn (Builder $query): Builder => $query->whereNotIn('trigger', VerificationTrigger::background()))
             ->count();
     }
 

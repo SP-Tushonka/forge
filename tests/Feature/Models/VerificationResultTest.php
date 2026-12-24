@@ -7,8 +7,10 @@ use App\Enums\VerificationCheckType;
 use App\Enums\VerificationStatus;
 use App\Enums\VerificationTrigger;
 use App\Jobs\RunVerificationJob;
+use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\ModVersionBuild;
 use App\Models\User;
 use App\Models\VerificationResult;
 use Illuminate\Support\Facades\Queue;
@@ -191,6 +193,117 @@ it('dispatches when only completed verifications exist', function (): void {
 
     expect($result)->toBeInstanceOf(VerificationResult::class);
     Queue::assertPushed(RunVerificationJob::class, 1);
+});
+
+it('replaces a waiting background check with a newer one', function (): void {
+    Queue::fake();
+    $build = ModVersionBuild::factory()->create();
+    $waiting = VerificationResult::factory()->forBuild($build)->create(['trigger' => VerificationTrigger::ChecksUpdated]);
+    $otherBuild = VerificationResult::factory()
+        ->forBuild(ModVersionBuild::factory()->create())
+        ->create(['trigger' => VerificationTrigger::ChecksUpdated]);
+
+    $result = VerificationResult::dispatchFor($build, VerificationTrigger::Manual);
+
+    $this->assertModelMissing($waiting);
+    $this->assertModelExists($otherBuild);
+    expect($result)->toBeInstanceOf(VerificationResult::class);
+    Queue::assertPushedOn('verification', RunVerificationJob::class);
+});
+
+it('replaces a waiting check for an old link', function (): void {
+    Queue::fake();
+    $addonVersion = AddonVersion::factory()->create();
+    $waiting = VerificationResult::factory()->forAddonVersion($addonVersion)->create(['trigger' => VerificationTrigger::Upload]);
+    $otherAddonVersion = VerificationResult::factory()->forAddonVersion(AddonVersion::factory()->create())->create();
+
+    $addonVersion->update(['link' => 'https://example.com/v2.7z']);
+    $result = VerificationResult::dispatchFor($addonVersion, VerificationTrigger::LinkUpdated);
+
+    $this->assertModelMissing($waiting);
+    $this->assertModelExists($otherAddonVersion);
+    expect($result?->download_url)->toBe('https://example.com/v2.7z');
+    Queue::assertPushedOn('verification', RunVerificationJob::class);
+});
+
+it('never deletes a running check', function (): void {
+    Queue::fake();
+    $build = ModVersionBuild::factory()->create();
+    $running = VerificationResult::factory()->forBuild($build)->running()->create([
+        'trigger' => VerificationTrigger::ChecksUpdated,
+        'download_url' => 'https://example.com/old.7z',
+    ]);
+
+    expect(VerificationResult::dispatchFor($build, VerificationTrigger::LinkUpdated))->toBeNull();
+
+    $this->assertModelExists($running);
+    Queue::assertNotPushed(RunVerificationJob::class);
+});
+
+it('leaves the waiting retry of a held build in place', function (): void {
+    Queue::fake();
+    $build = ModVersionBuild::factory()->held()->create();
+    $waiting = VerificationResult::factory()->forBuild($build)->create(['trigger' => VerificationTrigger::Retry]);
+
+    expect(VerificationResult::dispatchFor($build, VerificationTrigger::Retry))->toBeNull();
+
+    $this->assertModelExists($waiting);
+});
+
+it('sends background re-checks of live builds to their own queue', function (VerificationTrigger $trigger, bool $held, string $queue): void {
+    Queue::fake();
+    $build = ModVersionBuild::factory()->create(['held_at' => $held ? now() : null]);
+
+    VerificationResult::dispatchFor($build, $trigger);
+
+    Queue::assertPushedOn($queue, RunVerificationJob::class);
+})->with([
+    'checks updated, live' => [VerificationTrigger::ChecksUpdated, false, 'verification-background'],
+    'retry, live' => [VerificationTrigger::Retry, false, 'verification-background'],
+    'retry, held' => [VerificationTrigger::Retry, true, 'verification'],
+    'changed file, live' => [VerificationTrigger::ChangeDetected, false, 'verification'],
+]);
+
+it('moves a held build to the background queue once its retries repeat', function (array $earlier, string $queue): void {
+    Queue::fake();
+    $build = ModVersionBuild::factory()->held()->create();
+
+    foreach ($earlier as [$trigger, $status, $daysAgo]) {
+        VerificationResult::factory()->forBuild($build)->create([
+            'trigger' => $trigger,
+            'status' => $status,
+            'completed_at' => now()->subDays($daysAgo),
+        ]);
+    }
+
+    VerificationResult::dispatchFor($build, VerificationTrigger::Retry);
+
+    Queue::assertPushedOn($queue, RunVerificationJob::class);
+})->with([
+    'after a retry that errored' => [[[VerificationTrigger::Retry, VerificationStatus::Error, 0]], 'verification-background'],
+    'after another check' => [[
+        [VerificationTrigger::Retry, VerificationStatus::Error, 0],
+        [VerificationTrigger::LinkUpdated, VerificationStatus::Error, 0],
+    ], 'verification'],
+    'after a retry that passed' => [[[VerificationTrigger::Retry, VerificationStatus::Passed, 0]], 'verification'],
+    'after a retry from before the hold' => [[[VerificationTrigger::Retry, VerificationStatus::Error, 1]], 'verification'],
+]);
+
+it('still replaces a waiting check of an old link when a repeated retry is queued', function (): void {
+    Queue::fake();
+    $build = ModVersionBuild::factory()->held()->create();
+    VerificationResult::factory()->forBuild($build)->create([
+        'trigger' => VerificationTrigger::Retry,
+        'status' => VerificationStatus::Error,
+        'completed_at' => now(),
+    ]);
+    $waiting = VerificationResult::factory()->forBuild($build)->create([
+        'trigger' => VerificationTrigger::LinkUpdated,
+        'download_url' => 'https://example.com/old.7z',
+    ]);
+
+    expect(VerificationResult::dispatchFor($build, VerificationTrigger::Retry))->not->toBeNull();
+    $this->assertModelMissing($waiting);
 });
 
 it('does not dispatch for a mod version only compatible with SPT versions below the minimum', function (): void {

@@ -219,16 +219,17 @@ return [
             'memory' => 256,
         ],
 
-        // The verification queue is deliberately absent above: it is consumed by the
+        // The verification queues are deliberately absent above: they are consumed by the
         // forge-queue-verification systemd unit, running
         //
-        //   php artisan queue:work redis-verification --queue=verification --tries=1 --timeout=3300
+        //   php artisan queue:work redis-verification --queue=verification,verification-background --tries=1 --timeout=3300
         //
         // Not being a Horizon supervisor, horizon:terminate does not reach it; the deploy
         // uses queue:restart so it picks up new code.
         //
-        // RunVerificationJob computes its own timeout (download + container timeouts + 120s slack), which overrides the
-        // worker --timeout flag; the flag only applies to jobs without their own timeout, such as the cleanup jobs.
+        // RunVerificationJob computes its own timeout (download, container and VirusTotal time + 120s slack), which
+        // overrides the worker --timeout flag; the flag only applies to jobs without their own timeout, such as the
+        // cleanup jobs.
     ],
 
     'environments' => [

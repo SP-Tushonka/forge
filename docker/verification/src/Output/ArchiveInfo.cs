@@ -4,4 +4,6 @@ namespace Verifier.Output;
 public sealed record ArchiveInfo(
     List<string> FileTree,
     bool FileTreeTruncated,
-    int SymlinksRemoved);
+    int SymlinksRemoved,
+    List<HashedFile> RunnableFiles,
+    bool RunnableFilesTruncated);

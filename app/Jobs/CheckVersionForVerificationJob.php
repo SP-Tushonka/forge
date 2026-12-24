@@ -8,6 +8,7 @@ use App\Enums\VerificationStatus;
 use App\Enums\VerificationTrigger;
 use App\Models\AddonVersion;
 use App\Models\ModVersionBuild;
+use App\Models\Scopes\PublishedScope;
 use App\Models\VerificationResult;
 use App\Services\ModVersionBuildService;
 use App\Services\Verification\ChangeDetectionService;
@@ -22,8 +23,8 @@ use Throwable;
 
 /**
  * Checks a single build or addon version's download link via a HEAD request and queues verification when the file has
- * changed or the latest completed verification ran under an older checks version. Dispatched in bulk by
- * VerificationSweepJob and processed concurrently by Horizon.
+ * changed, or when the latest completed verification errored or ran under an older checks version. Dispatched in bulk
+ * by VerificationSweepJob and processed concurrently by Horizon.
  */
 #[Timeout(60)]
 #[Backoff([5, 10])]
@@ -42,7 +43,7 @@ final class CheckVersionForVerificationJob implements ShouldQueue
 
     public function handle(ChangeDetectionService $changeDetectionService): void
     {
-        $version = ($this->modelClass)::query()->find($this->versionId);
+        $version = ($this->modelClass)::query()->withoutGlobalScope(PublishedScope::class)->find($this->versionId);
 
         // Payloads queued before builds existed name ModVersion; the next sweep checks that version's builds instead.
         if (! $version instanceof ModVersionBuild && ! $version instanceof AddonVersion) {
@@ -59,17 +60,15 @@ final class CheckVersionForVerificationJob implements ShouldQueue
             return;
         }
 
-        $this->updateFingerprintIfChanged($version, $result);
+        $trigger = $result->changed ? VerificationTrigger::ChangeDetected : $this->rerunTrigger($version);
+        $queued = $trigger instanceof VerificationTrigger ? VerificationResult::dispatchFor($version, $trigger) : null;
 
-        if ($result->changed) {
-            VerificationResult::dispatchFor($version, VerificationTrigger::ChangeDetected);
-
+        // An active check may have downloaded the old file, so the next sweep has to see this change again.
+        if ($result->changed && ! $queued instanceof VerificationResult) {
             return;
         }
 
-        if ($this->hasOutdatedChecksVersion($version)) {
-            VerificationResult::dispatchFor($version, VerificationTrigger::ChecksUpdated);
-        }
+        $this->updateFingerprintIfChanged($version, $result);
     }
 
     /**
@@ -116,15 +115,20 @@ final class CheckVersionForVerificationJob implements ShouldQueue
     }
 
     /**
-     * Whether the version's latest completed verification result was produced under an older checks version.
+     * Why an unchanged file needs another run: its latest completed verification errored, or was produced under an older
+     * checks version. Null when it doesn't.
      */
-    private function hasOutdatedChecksVersion(ModVersionBuild|AddonVersion $version): bool
+    private function rerunTrigger(ModVersionBuild|AddonVersion $version): ?VerificationTrigger
     {
-        $checksVersion = $version->verificationResults()
+        $latest = $version->verificationResults()
             ->whereIn('status', [VerificationStatus::Passed, VerificationStatus::Failed, VerificationStatus::Error])
             ->latest('id')
-            ->value('checks_version');
+            ->first(['status', 'checks_version']);
 
-        return is_string($checksVersion) && $checksVersion !== RunVerificationJob::LATEST_CHECKS_VERSION;
+        return match (true) {
+            $latest?->status === VerificationStatus::Error => VerificationTrigger::Retry,
+            $latest?->checks_version !== null && $latest->checks_version !== RunVerificationJob::LATEST_CHECKS_VERSION => VerificationTrigger::ChecksUpdated,
+            default => null,
+        };
     }
 }

@@ -6,7 +6,9 @@ use App\Enums\VerificationStatus;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\SptVersion;
+use App\Models\User;
 use App\Services\ModVersionBuildService;
+use App\Services\SptVersionService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -200,4 +202,104 @@ it('moves latest_build_at only when a late build is released', function (): void
     $spt50->update(['publish_date' => now()->subMinute()]);
 
     expect($version->refresh()->latest_build_at->toDateTimeString())->toBe($lateBuild->created_at->toDateTimeString());
+});
+
+it('leaves held builds out of the version list', function (): void {
+    $spt40 = SptVersion::factory()->create(['version' => '4.0.13']);
+    $spt41 = SptVersion::factory()->create(['version' => '4.1.0']);
+
+    $version = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0']);
+    $held = ModVersionBuild::factory()->held()->for($version, 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
+
+    expect(versionPivot($version))->toBe([$spt40->id => false])
+        ->and(buildPivot($held))->toBe([$spt41->id])
+        ->and($version->refresh()->held_at)->toBeNull();
+});
+
+it('marks a version held when every enabled build is held', function (): void {
+    $this->freezeSecond();
+
+    $version = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0']);
+    $first = $version->builds()->sole();
+    $first->update(['held_at' => now()->subHour()]);
+    ModVersionBuild::factory()->held()->for($version, 'modVersion')->create();
+    ModVersionBuild::factory()->disabled()->for($version, 'modVersion')->create();
+
+    expect($version->refresh()->held_at)->toEqual(now()->subHour());
+
+    $first->update(['held_at' => null]);
+
+    expect($version->refresh()->held_at)->toBeNull();
+});
+
+it('does not list a held build again when every version is re-resolved', function (): void {
+    $spt40 = SptVersion::factory()->create(['version' => '4.0.13']);
+    $version = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0', 'published_at' => now()->subDay()]);
+    $build = $version->builds()->sole();
+    $build->update(['held_at' => now()]);
+
+    // For guests PublishedScope already keeps resolveAll() away from held versions.
+    $this->actingAs(User::factory()->moderator()->create());
+    $this->withoutDefer();
+    $released = SptVersion::factory()->create(['version' => '4.0.14']);
+
+    expect(buildPivot($build))->toBe([$spt40->id, $released->id])
+        ->and(versionPivot($version))->toBeEmpty();
+});
+
+it('keeps a pinned SPT row while the build is held', function (): void {
+    $pinned = SptVersion::factory()->scheduled()->create(['version' => '4.2.0']);
+    SptVersion::factory()->scheduled()->create(['version' => '4.2.1']);
+
+    $version = ModVersion::factory()->create(['spt_version_constraint' => '~4.2.0', 'published_at' => null]);
+    $version->sptVersions()->updateExistingPivot($pinned->id, ['pinned_to_spt_publish' => true]);
+
+    $version->builds()->sole()->update(['held_at' => now()]);
+
+    expect(versionPivot($version))->toBe([$pinned->id => true]);
+
+    $this->actingAs(User::factory()->moderator()->create());
+    resolve(SptVersionService::class)->resolveAll();
+
+    expect(versionPivot($version))->toBe([$pinned->id => true]);
+
+    $version->builds()->sole()->update(['spt_version_constraint' => '~4.1.0']);
+
+    expect(versionPivot($version))->toBeEmpty();
+});
+
+it('ignores held builds in latest_build_at and the legacy columns', function (): void {
+    $this->freezeSecond();
+
+    SptVersion::factory()->create(['version' => '4.0.13']);
+    SptVersion::factory()->create(['version' => '4.1.0']);
+    SptVersion::factory()->create(['version' => '4.2.0']);
+
+    $version = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0', 'created_at' => now()->subMonth()]);
+    $version->builds()->sole()->update(['held_at' => now()]);
+    $live = ModVersionBuild::factory()->for($version, 'modVersion')->create([
+        'spt_version_constraint' => '~4.1.0',
+        'created_at' => now()->subWeeks(2),
+    ]);
+    ModVersionBuild::factory()->held()->for($version, 'modVersion')->create([
+        'spt_version_constraint' => '~4.2.0',
+        'created_at' => now()->subDay(),
+    ]);
+
+    expect($version->refresh())
+        ->latest_build_at->toEqual(now()->subWeeks(2))
+        ->link->toBe($live->link)
+        ->spt_version_constraint->toBe('~4.1.0');
+});
+
+it('mirrors the enabled builds onto the legacy columns while all of them are held', function (): void {
+    $version = ModVersion::factory()->create(['spt_version_constraint' => '~4.0.0']);
+    $first = $version->builds()->sole();
+    $first->update(['held_at' => now()]);
+    ModVersionBuild::factory()->held()->for($version, 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
+    ModVersionBuild::factory()->disabled()->for($version, 'modVersion')->create(['spt_version_constraint' => '~4.2.0']);
+
+    expect($version->refresh())
+        ->link->toBe($first->link)
+        ->spt_version_constraint->toBe('~4.0.0 || ~4.1.0');
 });

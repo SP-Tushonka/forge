@@ -124,7 +124,7 @@ final class NotifyModSubscribers implements ShouldBeUnique, ShouldQueue
     {
         $builds = ModVersionBuild::query()
             ->whereNull('subscribers_notified_at')
-            ->where('disabled', false)
+            ->available()
             ->whereHas('latestSptVersion')
             ->whereHas('modVersion', function (Builder $version): void {
                 $version->whereNotNull('subscribers_notified_at')->scopes('publiclyVisible');

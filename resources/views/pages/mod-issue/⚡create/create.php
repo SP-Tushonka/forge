@@ -105,7 +105,7 @@ new #[Layout('layouts::base')] class extends Component
     /**
      * Versions the reporter can see, newest first, keyed "{versionId}" or, for a version with several visible builds,
      * "{versionId}:{buildId}" per build. Staff and the mod's team may file against versions that are not public yet,
-     * and see every enabled build.
+     * and see every enabled build that isn't held.
      *
      * @return array<int|string, string>
      */
@@ -124,7 +124,7 @@ new #[Layout('layouts::base')] class extends Component
                 });
             })
             ->with($isTeamOrStaff
-                ? ['builds' => fn (Relation $builds) => $builds->where('disabled', false), 'builds.latestSptVersion']
+                ? ['builds' => fn (Relation $builds) => $builds->scopes('available'), 'builds.latestSptVersion']
                 : ['visibleBuilds.latestSptVersion'])
             ->get(['id', 'version']);
 

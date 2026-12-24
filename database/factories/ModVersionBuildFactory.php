@@ -37,6 +37,16 @@ final class ModVersionBuildFactory extends Factory
     }
 
     /**
+     * Indicate that the build is hidden until its file passes the check.
+     */
+    public function held(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'held_at' => Date::now(),
+        ]);
+    }
+
+    /**
      * Indicate that the build has no SPT range.
      */
     public function legacy(): static

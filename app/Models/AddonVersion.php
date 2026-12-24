@@ -9,6 +9,7 @@ use App\Exceptions\InvalidVersionNumberException;
 use App\Models\Scopes\PublishedScope;
 use App\Observers\AddonVersionObserver;
 use App\Support\Version;
+use App\Traits\HeldUntilChecked;
 use Carbon\CarbonImmutable;
 use Database\Factories\AddonVersionFactory;
 use GrahamCampbell\Markdown\Facades\Markdown;
@@ -50,6 +51,7 @@ use Stevebauman\Purify\Facades\Purify;
  * @property bool $disabled
  * @property bool $discord_notification_sent
  * @property CarbonImmutable|null $published_at
+ * @property CarbonImmutable|null $held_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read string $description_html
@@ -71,6 +73,8 @@ final class AddonVersion extends Model
 {
     /** @use HasFactory<AddonVersionFactory> */
     use HasFactory;
+
+    use HeldUntilChecked;
 
     /**
      * The relationship between an addon version and addon.
@@ -202,6 +206,7 @@ final class AddonVersion extends Model
                         WHERE rd.dependable_id = dependencies_resolved.dependable_id
                         AND rd.dependable_type = ?
                         AND mv.mod_id = mod_versions.mod_id
+                        AND mv.held_at IS NULL
                         ORDER BY mv.version_major DESC, mv.version_minor DESC, mv.version_patch DESC, CASE WHEN mv.version_labels = '' THEN 0 ELSE 1 END, mv.version_labels
                         LIMIT 1)
                     ", [self::class]);
@@ -328,6 +333,7 @@ final class AddonVersion extends Model
             'last_verified_at' => 'datetime',
             'discord_notification_sent' => 'boolean',
             'published_at' => 'datetime',
+            'held_at' => 'datetime',
         ];
     }
 }

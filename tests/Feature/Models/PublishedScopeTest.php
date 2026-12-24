@@ -175,6 +175,31 @@ describe('PublishedScope', function (): void {
 
             expect($results->pluck('id'))->toContain($unpublishedVersion->id);
         });
+
+        it('hides a held version from guests and other members but not from its team or staff', function (): void {
+            $mod = Mod::factory()->create([
+                'owner_id' => $this->owner->id,
+                'published_at' => Date::now()->subDay(),
+            ]);
+            $mod->addCollaborator($this->author);
+            $heldVersion = ModVersion::factory()->create([
+                'mod_id' => $mod->id,
+                'published_at' => Date::now()->subDay(),
+            ]);
+            $heldVersion->builds()->sole()->update(['held_at' => Date::now()]);
+
+            $isVisibleTo = function (User $viewer) use ($heldVersion): bool {
+                $this->actingAs($viewer);
+
+                return ModVersion::query()->whereKey($heldVersion->id)->exists();
+            };
+
+            expect(ModVersion::query()->whereKey($heldVersion->id)->exists())->toBeFalse()
+                ->and($isVisibleTo($this->otherUser))->toBeFalse()
+                ->and($isVisibleTo($this->owner))->toBeTrue()
+                ->and($isVisibleTo($this->author))->toBeTrue()
+                ->and($isVisibleTo($this->admin))->toBeTrue();
+        });
     });
 
     describe('Addon model', function (): void {
@@ -333,6 +358,30 @@ describe('PublishedScope', function (): void {
             $results = AddonVersion::all();
 
             expect($results->pluck('id'))->toContain($unpublishedVersion->id);
+        });
+
+        it('hides a held version from guests and other members but not from its team or staff', function (): void {
+            $addon = Addon::factory()->create([
+                'owner_id' => $this->owner->id,
+                'published_at' => Date::now()->subDay(),
+            ]);
+            $addon->addCollaborator($this->author);
+            $heldVersion = AddonVersion::factory()->held()->create([
+                'addon_id' => $addon->id,
+                'published_at' => Date::now()->subDay(),
+            ]);
+
+            $isVisibleTo = function (User $viewer) use ($heldVersion): bool {
+                $this->actingAs($viewer);
+
+                return AddonVersion::query()->whereKey($heldVersion->id)->exists();
+            };
+
+            expect(AddonVersion::query()->whereKey($heldVersion->id)->exists())->toBeFalse()
+                ->and($isVisibleTo($this->otherUser))->toBeFalse()
+                ->and($isVisibleTo($this->owner))->toBeTrue()
+                ->and($isVisibleTo($this->author))->toBeTrue()
+                ->and($isVisibleTo($this->admin))->toBeTrue();
         });
     });
 

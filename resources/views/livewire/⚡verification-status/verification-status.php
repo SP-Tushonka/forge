@@ -6,7 +6,10 @@ use App\Enums\VerificationStatus;
 use App\Facades\CachedGate;
 use App\Models\AddonVersion;
 use App\Models\ModVersionBuild;
+use App\Models\Scopes\PublishedScope;
+use App\Models\User;
 use App\Models\VerificationResult;
+use App\Services\Verification\BuildHoldService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -20,6 +23,7 @@ use Livewire\Component;
  * @property-read VerificationStatus|null $displayStatus
  * @property-read bool $isEligible
  * @property-read bool $isActive
+ * @property-read string|null $holdState
  * @property-read string $tooltip
  * @property-read string $shieldIcon
  * @property-read string $shieldVariant
@@ -52,6 +56,15 @@ new class extends Component
     public string $eventKey;
 
     /**
+     * Whether the build was held, and a check locking it, when last rendered.
+     */
+    #[Locked]
+    public bool $held = false;
+
+    #[Locked]
+    public bool $checking = false;
+
+    /**
      * Initializes the component when it's first mounted.
      */
     public function mount(int $verifiableId, string $verifiableType, string $modalName): void
@@ -62,6 +75,8 @@ new class extends Component
         $this->verifiableType = $verifiableType;
         $this->modalName = $modalName;
         $this->eventKey = ($verifiableType === ModVersionBuild::class ? 'mod-version-build-' : 'addon-version-').$verifiableId;
+        $this->held = $this->version?->isHeld() ?? false;
+        $this->checking = $this->isChecking();
     }
 
     /**
@@ -83,11 +98,21 @@ new class extends Component
     }
 
     /**
-     * Refresh the badge after a verification has been submitted for this version.
+     * Refresh the badge after a check was submitted or moved on. The builds list and action menus follow the hold and the
+     * lock, so they are told when either changes.
      */
     public function refreshStatus(): void
     {
-        unset($this->latestResult, $this->displayStatus, $this->isActive);
+        unset($this->version, $this->latestResult, $this->displayStatus, $this->isActive, $this->holdState);
+
+        $held = $this->version?->isHeld() ?? false;
+        $checking = $this->isChecking();
+
+        if ($held !== $this->held || $checking !== $this->checking) {
+            $this->held = $held;
+            $this->checking = $checking;
+            $this->dispatch('mod-builds-updated');
+        }
     }
 
     /**
@@ -178,6 +203,39 @@ new class extends Component
     }
 
     /**
+     * Why the file is hidden from the public: checking, failed or retrying. Null when it isn't held or the viewer is
+     * neither staff nor on the team.
+     */
+    #[Computed]
+    public function holdState(): ?string
+    {
+        $version = $this->version;
+
+        $heldAt = $version?->held_at;
+
+        if ($version === null || $heldAt === null || ! $this->isTeamOrStaff($version)) {
+            return null;
+        }
+
+        if ($this->isActive) {
+            return 'checking';
+        }
+
+        $latest = $version->latestCompletedVerificationResult;
+
+        if ($latest?->status === VerificationStatus::Failed
+            && $latest->completed_at?->gte($heldAt) === true
+            && resolve(BuildHoldService::class)->appliesTo($latest, $version)) {
+            return 'failed';
+        }
+
+        // The hourly retry skips disabled files, so promising one would be wrong.
+        $disabled = $version->disabled || ($version instanceof ModVersionBuild && $version->modVersion->disabled);
+
+        return $disabled ? null : 'retrying';
+    }
+
+    /**
      * Get the tooltip text for the displayed status, noting an in-progress re-run when a completed status is shown.
      */
     #[Computed]
@@ -237,5 +295,30 @@ new class extends Component
             VerificationStatus::Error => 'text-amber-500 transition hover:text-amber-400',
             null => 'text-gray-500 transition hover:text-gray-400',
         };
+    }
+
+    /**
+     * Only a running check can lock, so the query is skipped for every other row.
+     */
+    private function isChecking(): bool
+    {
+        return $this->isActive && $this->version?->isBeingChecked() === true;
+    }
+
+    private function isTeamOrStaff(ModVersionBuild|AddonVersion $version): bool
+    {
+        $user = Auth::user();
+
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        if ($user->isModOrAdmin()) {
+            return true;
+        }
+
+        $owner = $version instanceof ModVersionBuild ? $version->modVersion->mod() : $version->addon();
+
+        return $owner->withoutGlobalScope(PublishedScope::class)->first()?->isCollaborator($user) === true;
     }
 };

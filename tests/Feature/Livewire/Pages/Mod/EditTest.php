@@ -597,6 +597,23 @@ describe('GUID Requirements for Mod Editing', function (): void {
             ->assertHasErrors(['guid' => 'required']);
     });
 
+    it('requires a GUID when a build targets an unreleased SPT 4 range', function (): void {
+        $this->actingAs($this->user);
+
+        $mod = Mod::factory()->create([
+            'owner_id' => $this->user->id,
+            'guid' => '',
+            'license_id' => $this->license->id,
+            'category_id' => $this->category->id,
+        ]);
+        ModVersion::factory()->create(['mod_id' => $mod->id, 'spt_version_constraint' => '~4.9.0']);
+
+        Livewire::test('pages::mod.edit', ['modId' => $mod->id])
+            ->set('guid', '')
+            ->call('save')
+            ->assertHasErrors(['guid' => 'required']);
+    });
+
     it('shows appropriate badge in edit form based on GUID requirement', function (): void {
         $this->actingAs($this->user);
 

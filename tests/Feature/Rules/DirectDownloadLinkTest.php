@@ -46,6 +46,41 @@ describe('DirectDownloadLink validation rule', function (): void {
             ->and($rule->contentLength)->toBe(2097152);
     });
 
+    it('refuses a file above the size limit', function (): void {
+        Http::fake([
+            'https://example.com/mod.7z' => Http::response('', 200, [
+                'content-length' => (string) (5 * 1024 * 1024 * 1024 + 1),
+            ]),
+        ]);
+
+        $rule = new DirectDownloadLink;
+        $failMessage = null;
+
+        $rule->validate('link', 'https://example.com/mod.7z', function ($message) use (&$failMessage): void {
+            $failMessage = $message;
+        });
+
+        expect($failMessage)->toBe('The file is larger than 5 GB, the most the Forge can check.')
+            ->and($rule->contentLength)->toBeNull();
+    });
+
+    it('accepts a file at the size limit', function (): void {
+        Http::fake([
+            'https://example.com/mod.7z' => Http::response('', 200, [
+                'content-length' => (string) (5 * 1024 * 1024 * 1024),
+            ]),
+        ]);
+
+        $rule = new DirectDownloadLink;
+        $failCalled = false;
+
+        $rule->validate('link', 'https://example.com/mod.7z', function ($message) use (&$failCalled): void {
+            $failCalled = true;
+        });
+
+        expect($failCalled)->toBeFalse();
+    });
+
     it('fails validation for non-string values', function (): void {
         $rule = new DirectDownloadLink;
         $failMessage = null;

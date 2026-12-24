@@ -99,6 +99,113 @@ it('clears the status of a build whose link changed without queueing when automa
     Queue::assertNotPushed(RunVerificationJob::class);
 });
 
+describe('holding builds', function (): void {
+    beforeEach(function (): void {
+        $this->version = ModVersion::factory()->for($this->mod)->create([
+            'spt_version_constraint' => '~4.0.0',
+            'etag' => '"old"',
+            'last_modified_header' => 'Tue, 01 Dec 2026 10:00:00 GMT',
+        ]);
+        $this->build = $this->version->builds()->sole();
+        $this->build->updateQuietly(['verification_status' => VerificationStatus::Passed, 'last_verified_at' => now()]);
+
+        config()->set('verification.auto_enabled', true);
+        Queue::fake();
+    });
+
+    it('holds a new build', function (): void {
+        $version = ModVersion::factory()->for($this->mod)->create(['spt_version_constraint' => '~4.0.0']);
+
+        expect($version->builds()->sole()->isHeld())->toBeTrue()
+            ->and($version->fresh()->held_at)->not->toBeNull()
+            ->and(VerificationResult::query()->sole()->trigger)->toBe(VerificationTrigger::Upload);
+    });
+
+    it('does not hold anything when automatic checks are off', function (): void {
+        config()->set('verification.auto_enabled', false);
+
+        $new = ModVersionBuild::factory()->for($this->version, 'modVersion')->create();
+        $this->build->update(['link' => 'https://example.com/v2.7z']);
+        $this->build->update(['spt_version_constraint' => '~4.1.0']);
+        $this->version->update(['version' => '99.0.0']);
+
+        expect($new->fresh()->isHeld())->toBeFalse()
+            ->and($this->build->fresh())
+            ->held_at->toBeNull()
+            ->etag->toBeNull()
+            ->last_modified_header->toBeNull()
+            ->and(VerificationResult::query()->count())->toBe(0);
+    });
+
+    it('holds a build when its link changes and forgets the old file', function (): void {
+        $this->build->update(['link' => 'https://example.com/v2.7z']);
+
+        expect($this->build->fresh())
+            ->held_at->not->toBeNull()
+            ->etag->toBeNull()
+            ->last_modified_header->toBeNull()
+            ->verification_status->toBeNull()
+            ->and($this->version->fresh()->held_at)->not->toBeNull()
+            ->and(VerificationResult::query()->sole())
+            ->trigger->toBe(VerificationTrigger::LinkUpdated)
+            ->download_url->toBe('https://example.com/v2.7z');
+    });
+
+    it('holds a disabled build when its link changes, without checking it', function (): void {
+        $this->build->updateQuietly(['disabled' => true]);
+
+        $this->build->update(['link' => 'https://example.com/v2.7z']);
+
+        expect($this->build->fresh()->isHeld())->toBeTrue()
+            ->and(VerificationResult::query()->count())->toBe(0);
+    });
+
+    it('holds a build when its folder rules change', function (): void {
+        $this->build->update(['spt_version_constraint' => '~4.1.0']);
+
+        expect($this->build->fresh())
+            ->held_at->not->toBeNull()
+            ->etag->toBe('"old"')
+            ->verification_status->toBeNull()
+            ->and($this->version->fresh()->held_at)->not->toBeNull()
+            ->and(VerificationResult::query()->sole()->trigger)->toBe(VerificationTrigger::DetailsUpdated);
+    });
+
+    it('releases a held build that moves below the minimum SPT version, even when automatic checks are off', function (bool $autoEnabled): void {
+        config()->set('verification.auto_enabled', $autoEnabled);
+        $this->build->updateQuietly(['held_at' => now(), 'verification_status' => VerificationStatus::Failed]);
+
+        $this->build->update(['spt_version_constraint' => '~3.11.0']);
+
+        expect($this->build->fresh())
+            ->held_at->toBeNull()
+            ->verification_status->toBeNull()
+            ->last_verified_at->toBeNull()
+            ->and($this->version->fresh()->held_at)->toBeNull()
+            ->and(VerificationResult::query()->count())->toBe(0);
+    })->with([true, false]);
+
+    it('queues one check when the link and the folder rules change together', function (): void {
+        $this->build->update(['link' => 'https://example.com/v2.7z', 'spt_version_constraint' => '~4.1.0']);
+
+        expect(VerificationResult::query()->sole()->trigger)->toBe(VerificationTrigger::LinkUpdated);
+
+        Queue::assertPushed(RunVerificationJob::class, 1);
+    });
+
+    it('does not hold a build when the range changes within the same folder rules', function (): void {
+        $build = $this->build;
+        $build->updateQuietly(['spt_version_constraint' => '~4.1.0']);
+
+        $build->update(['spt_version_constraint' => '>=4.1.1 <4.2.0']);
+
+        expect($build->fresh())
+            ->held_at->toBeNull()
+            ->verification_status->toBe(VerificationStatus::Passed)
+            ->and(VerificationResult::query()->count())->toBe(0);
+    });
+});
+
 it('takes a removed build downloads off the version and mod totals', function (): void {
     $version = ModVersion::factory()->for($this->mod)->create(['spt_version_constraint' => '~4.0.0', 'downloads' => 15]);
     $first = $version->builds()->sole();

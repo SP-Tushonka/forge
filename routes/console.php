@@ -21,6 +21,7 @@ use App\Jobs\NotifyModSubscribers;
 use App\Jobs\NotifyReleasedIssueFixes;
 use App\Jobs\ProcessPinnedModVersionPublishDates;
 use App\Jobs\PruneModStatsJob;
+use App\Jobs\RetryHeldVerificationsJob;
 use App\Jobs\SearchSyncJob;
 use App\Jobs\SendDiscordNotifications;
 use App\Jobs\SweepAltWatchesJob;
@@ -66,6 +67,7 @@ if (config('verification.auto_enabled')) {
     Schedule::job(new VerificationSweepJob)->twiceDaily(6, 18)->onOneServer()->withoutOverlapping();
     Schedule::job(new CleanupStaleVerificationsJob)->hourly()->onOneServer()->withoutOverlapping();
     Schedule::job(new CleanupVerificationArtifactsJob)->hourly()->onOneServer()->withoutOverlapping();
+    Schedule::job(new RetryHeldVerificationsJob)->hourly()->onOneServer()->withoutOverlapping();
 }
 
 // Drain the API usage counters every minute and roll them up daily. Gated on the same flag that enables recording so

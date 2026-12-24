@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\TrackingEventType;
+use App\Enums\VerificationTrigger;
 use App\Jobs\PostModerationActionToDiscord;
 use App\Models\Message;
 use App\Models\Mod;
@@ -12,6 +13,7 @@ use App\Models\PublishingBlock;
 use App\Models\SptVersion;
 use App\Models\TrackingEvent;
 use App\Models\User;
+use App\Models\VerificationResult;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -99,6 +101,21 @@ it('enables a disabled build and logs the event', function (): void {
 
     expect($build->fresh()->disabled)->toBeFalse()
         ->and(TrackingEvent::query()->where('event_name', TrackingEventType::BUILD_ENABLE->value)->sole()->reason)->toBe('Report dismissed');
+});
+
+it("doesn't promise players a held build when it is enabled", function (): void {
+    Queue::fake();
+    $moderator = User::factory()->moderator()->create();
+    [, , $build] = versionWithTwoBuilds();
+    $build->update(['disabled' => true, 'held_at' => now()]);
+
+    Livewire::actingAs($moderator)
+        ->test('mod.build-action', buildActionParams($build->refresh()))
+        ->set('moderationReason', 'Report dismissed')
+        ->set('moderationUserMessage', 'Your build is back.')
+        ->call('enable')
+        ->assertHasNoErrors()
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'It goes public once it passes the file check.');
 });
 
 it('posts the user message to Moderator Chat', function (): void {
@@ -288,4 +305,60 @@ it('gives a blocked owner no build menu on a single-build version', function ():
         ->test('mod.show.versions-tab', ['modId' => $mod->id])
         ->assertSeeHtml(sprintf('data-modal="mod-version-action-delete-%d"', $version->id))
         ->assertDontSeeHtml('mod-build-action-remove-');
+});
+
+it('refuses to remove a build while it is checked', function (): void {
+    $owner = User::factory()->create();
+    [, , $build] = versionWithTwoBuilds(Mod::factory()->create(['owner_id' => $owner->id, 'published_at' => now()->subDay()]));
+    $modal = 'mod-build-action-remove-'.$build->id;
+
+    $component = Livewire::actingAs($owner)
+        ->test('mod.build-action', buildActionParams($build))
+        ->call('loadMenu')
+        ->assertSee('Edit Build')
+        ->assertSeeHtml(sprintf("name: '%s'", $modal));
+
+    VerificationResult::factory()->forBuild($build)->create(['trigger' => VerificationTrigger::Upload]);
+
+    $component->call('remove')
+        ->assertDispatched('toast-show', fn (string $event, array $params): bool => ($params['slots']['text'] ?? '') === 'Being checked, try again in a moment.')
+        ->assertNotDispatched('mod-builds-updated')
+        ->assertSet('menuOpen', false)
+        ->call('loadMenu')
+        ->assertSee('Being checked, try again in a moment.')
+        ->assertDontSee('Edit Build')
+        ->assertDontSeeHtml(sprintf("name: '%s'", $modal));
+
+    expect($build->fresh())->not->toBeNull();
+});
+
+it('unlocks a loaded menu when the check ends', function (): void {
+    $owner = User::factory()->create();
+    [, , $build] = versionWithTwoBuilds(Mod::factory()->create(['owner_id' => $owner->id, 'published_at' => now()->subDay()]));
+    $result = VerificationResult::factory()->forBuild($build)->create(['trigger' => VerificationTrigger::Upload]);
+
+    $component = Livewire::actingAs($owner)
+        ->test('mod.build-action', buildActionParams($build))
+        ->call('loadMenu')
+        ->assertSee('Being checked, try again in a moment.');
+
+    $result->delete();
+
+    $component->dispatch('mod-builds-updated')
+        ->assertDontSee('Being checked, try again in a moment.')
+        ->assertSee('Edit Build');
+});
+
+it('lets staff remove a build during a check', function (): void {
+    [, , $build] = versionWithTwoBuilds();
+    VerificationResult::factory()->forBuild($build)->create(['trigger' => VerificationTrigger::Upload]);
+
+    Livewire::actingAs(User::factory()->admin()->create())
+        ->test('mod.build-action', buildActionParams($build))
+        ->set('moderationReason', 'Malware report')
+        ->set('moderationUserMessage', 'We removed this build.')
+        ->call('remove')
+        ->assertHasNoErrors();
+
+    expect($build->fresh())->toBeNull();
 });

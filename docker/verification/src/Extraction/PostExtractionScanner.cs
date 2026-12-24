@@ -1,3 +1,5 @@
+using Verifier.Inspection;
+
 namespace Verifier.Extraction;
 
 /// <summary>
@@ -63,12 +65,14 @@ public static class PostExtractionScanner
 
         fileTree.Sort(StringComparer.Ordinal);
 
+        List<string> runnableFiles = fileTree.FindAll(RunnableFileHasher.IsRunnable);
+
         bool truncated = fileTree.Count > options.MaxFileTreeEntries;
         if (truncated)
         {
             fileTree = fileTree.GetRange(0, options.MaxFileTreeEntries);
         }
 
-        return new ScanResult(fileTree, symlinksRemoved, truncated, null);
+        return new ScanResult(fileTree, symlinksRemoved, truncated, null) { RunnableFiles = runnableFiles };
     }
 }

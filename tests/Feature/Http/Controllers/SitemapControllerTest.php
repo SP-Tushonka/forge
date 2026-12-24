@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Addon;
+use App\Models\AddonVersion;
 use App\Models\Mod;
 use App\Models\ModList;
 use App\Models\ModVersion;
@@ -62,13 +63,27 @@ it('includes publicly visible mods and excludes hidden ones', function (): void 
 });
 
 it('includes attached published addons and excludes detached or disabled ones', function (): void {
-    $visible = Addon::factory()->create();
-    $detached = Addon::factory()->create(['detached_at' => now()]);
-    $disabled = Addon::factory()->disabled()->create();
+    $visible = Addon::factory()->withVersions()->create();
+    $detached = Addon::factory()->withVersions()->create(['detached_at' => now()]);
+    $disabled = Addon::factory()->disabled()->withVersions()->create();
 
     $response = $this->get(route('sitemap.addons'));
 
     $response->assertOk()->assertSeeHtml('/addon/'.$visible->id.'/'.$visible->slug)->assertDontSeeHtml('/addon/'.$detached->id.'/'.$detached->slug)->assertDontSeeHtml('/addon/'.$disabled->id.'/'.$disabled->slug);
+});
+
+it('excludes addons without a published, available version', function (): void {
+    $empty = Addon::factory()->create();
+    $held = Addon::factory()->create();
+    AddonVersion::factory()->recycle($held)->held()->create();
+    $scheduled = Addon::factory()->create();
+    AddonVersion::factory()->recycle($scheduled)->create(['published_at' => now()->addWeek()]);
+
+    $response = $this->get(route('sitemap.addons'))->assertOk();
+
+    foreach ([$empty, $held, $scheduled] as $addon) {
+        $response->assertDontSeeHtml('/addon/'.$addon->id.'/'.$addon->slug);
+    }
 });
 
 it('includes owners and additional authors of public content but excludes empty and banned profiles', function (): void {

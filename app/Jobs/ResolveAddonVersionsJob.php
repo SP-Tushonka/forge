@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Models\AddonVersion;
+use App\Models\Scopes\PublishedScope;
 use App\Services\AddonVersionService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Timeout;
@@ -28,7 +30,11 @@ final class ResolveAddonVersionsJob implements ShouldBeUnique, ShouldQueue
      */
     public function handle(AddonVersionService $addonVersionService): void
     {
-        AddonVersion::with('addon')
+        // Unscoped, because the queue has no signed-in user: an unpublished addon would load as null and lose its
+        // compatibility list, and unpublished or held versions would be skipped.
+        AddonVersion::query()
+            ->withoutGlobalScope(PublishedScope::class)
+            ->with(['addon' => fn (Relation $query): Relation => $query->withoutGlobalScope(PublishedScope::class)])
             ->chunk(100, function (Collection $addonVersions) use ($addonVersionService): void {
                 foreach ($addonVersions as $addonVersion) {
                     $addonVersionService->resolve($addonVersion);

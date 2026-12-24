@@ -40,7 +40,15 @@ final class ModVersionBuildPolicy
 
     public function download(?User $user, ModVersionBuild $build): bool
     {
-        return ! $build->disabled && Gate::forUser($user)->allows('download', $build->modVersion);
+        if ($build->disabled) {
+            return false;
+        }
+
+        if ($build->isHeld() && ! $user?->isModOrAdmin() && ! $build->modVersion->mod->isCollaborator($user)) {
+            return false;
+        }
+
+        return Gate::forUser($user)->allows('download', $build->modVersion);
     }
 
     public function submitVerification(User $user, ModVersionBuild $build): bool

@@ -28,7 +28,7 @@
 
         <div class="flex flex-col items-start sm:flex-row sm:justify-between">
             <div class="flex flex-col">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     @if ($showTable)
                         <span class="text-3xl font-extrabold text-gray-200">{{ __('Version') }}
                             {{ $version->version }}</span>
@@ -43,7 +43,7 @@
                         </flux:modal.trigger>
                         @if ($build)
                             <livewire:verification-status
-                                wire:key="verification-status-build-{{ $build->id }}"
+                                wire:key="verification-status-build-{{ $build->id }}-{{ $build->updated_at?->timestamp }}"
                                 :verifiable-id="$build->id"
                                 :verifiable-type="\App\Models\ModVersionBuild::class"
                                 :modal-name="$verificationModalName()"
@@ -297,6 +297,7 @@
                 :builds="$cardBuilds"
                 :can-manage="$hasBuildMenu()"
                 :modal-name="$buildModalName"
+                :is-downloadable="$isDownloadable"
                 :verification-modal-name="$buildVerificationModalName"
             />
         @endif
@@ -312,7 +313,7 @@
     </div>
 
     @if ($showTable)
-        @foreach ($cardBuilds->filter->isVisible() as $tableBuild)
+        @foreach ($cardBuilds->filter($isDownloadable) as $tableBuild)
             <x-mod.version-download-modal
                 :name="$buildModalName($tableBuild)"
                 :download-url="$tableBuild->downloadUrl()"

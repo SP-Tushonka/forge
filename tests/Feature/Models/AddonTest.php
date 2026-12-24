@@ -993,6 +993,7 @@ describe('sorting by downloads', function (): void {
         // Create an addon not compatible with this version (it should not appear when filtered).
         Addon::factory()
             ->published()
+            ->has(AddonVersion::factory()->state(['mod_version_constraint' => '^9.0.0']), 'versions')
             ->for($mod)
             ->for($user, 'owner')
             ->create(['name' => 'Not Compatible Addon', 'disabled' => false]);

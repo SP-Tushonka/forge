@@ -138,7 +138,7 @@ final class SendDiscordNotifications implements ShouldBeUnique, ShouldQueue
             // Post the builds a version's embed didn't name once players can see them: added later, or hidden then
             $builds = ModVersionBuild::query()
                 ->where('discord_notification_sent', false)
-                ->where('disabled', false)
+                ->available()
                 ->whereHas('latestSptVersion')
                 ->whereHas('modVersion', fn (Builder $query): Builder => $query
                     ->where('discord_notification_sent', true)

@@ -46,5 +46,6 @@
         <env name="COMMENT_TRANSLATION_ENABLED" value="false"/>
         <env name="ANTHROPIC_API_KEY" value=""/>
         <env name="VPS_CPU_PRIMING_DELAY_MS" value="0"/>
+        <env name="VT_KEY" value=""/>
     </php>
 </phpunit>

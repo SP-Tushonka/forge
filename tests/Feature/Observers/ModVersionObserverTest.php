@@ -87,6 +87,67 @@ describe('legacy columns as a single-build facade', function (): void {
     });
 });
 
+describe('holding builds when the version number changes', function (): void {
+    it('holds the checkable builds when the version number changes', function (): void {
+        $version = ModVersion::factory()->for($this->mod)->create(['version' => '1.0.0', 'spt_version_constraint' => '~4.0.0']);
+        $checkable = $version->builds()->sole();
+        $old = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~3.11.0']);
+        $checkable->updateQuietly(['verification_status' => VerificationStatus::Passed, 'last_verified_at' => now()]);
+
+        config()->set('verification.auto_enabled', true);
+        Queue::fake();
+
+        $version->update(['version' => '1.0.1']);
+
+        expect($checkable->fresh())
+            ->held_at->not->toBeNull()
+            ->verification_status->toBeNull()
+            ->last_verified_at->toBeNull()
+            ->and($old->fresh()->isHeld())->toBeFalse()
+            ->and($version->fresh()->held_at)->toBeNull()
+            ->and(VerificationResult::query()->sole())
+            ->mod_version_build_id->toBe($checkable->id)
+            ->trigger->toBe(VerificationTrigger::DetailsUpdated);
+    });
+
+    it('hides the version when all its builds are held', function (): void {
+        $version = ModVersion::factory()->for($this->mod)->create(['version' => '1.0.0', 'spt_version_constraint' => '~4.0.0']);
+
+        config()->set('verification.auto_enabled', true);
+        Queue::fake();
+
+        $version->update(['version' => '1.0.1']);
+
+        expect($version->fresh()->held_at)->not->toBeNull();
+    });
+
+    it('holds a disabled build without checking it', function (): void {
+        $version = ModVersion::factory()->for($this->mod)->create(['version' => '1.0.0', 'spt_version_constraint' => '~4.0.0']);
+        $build = $version->builds()->sole();
+        $build->updateQuietly(['disabled' => true]);
+
+        config()->set('verification.auto_enabled', true);
+        Queue::fake();
+
+        $version->update(['version' => '1.0.1']);
+
+        expect($build->fresh()->isHeld())->toBeTrue()
+            ->and(VerificationResult::query()->count())->toBe(0);
+    });
+
+    it('does not hold a build when another detail of its version changes', function (): void {
+        $version = ModVersion::factory()->for($this->mod)->create(['spt_version_constraint' => '~4.0.0']);
+
+        config()->set('verification.auto_enabled', true);
+        Queue::fake();
+
+        $version->update(['description' => 'A longer changelog']);
+
+        expect($version->builds()->sole()->isHeld())->toBeFalse()
+            ->and(VerificationResult::query()->count())->toBe(0);
+    });
+});
+
 it('deletes its builds VirusTotal links with the version', function (): void {
     $version = ModVersion::factory()->for($this->mod)->create();
     $second = ModVersionBuild::factory()->for($version, 'modVersion')->create();

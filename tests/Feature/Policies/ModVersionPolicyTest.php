@@ -50,6 +50,24 @@ describe('view', function (): void {
         expect($this->policy->view($this->user, $version))->toBeFalse();
     });
 
+    it("shows a version that isn't held to a signed-in stranger", function (): void {
+        $version = ModVersion::factory()->for(Mod::factory()->create())->create();
+
+        expect($this->policy->view($this->user, $version))->toBeTrue();
+    });
+
+    it('shows a held version to its team and staff only', function (): void {
+        $mod = Mod::factory()->create();
+        $version = ModVersion::factory()->for($mod)->create();
+        $version->updateQuietly(['held_at' => now()]);
+
+        expect($this->policy->view(null, $version))->toBeFalse()
+            ->and(rolesAllowed(collaboratorRoles($mod, CollaboratorPermission::ManageVersions), 'view', $version))->toBe([
+                'owner' => true, 'holder' => true, 'member' => true, 'invitee' => false,
+                'stranger' => false, 'moderator' => true, 'admin' => true,
+            ]);
+    });
+
     it('returns true for disabled versions for moderators', function (): void {
         $mod = Mod::factory()->create();
         $version = ModVersion::factory()->disabled()->for($mod)->create();

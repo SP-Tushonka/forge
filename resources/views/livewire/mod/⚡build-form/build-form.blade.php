@@ -34,12 +34,12 @@
                 <flux:field>
                     <flux:label>{{ __('SPT Version Constraint') }}</flux:label>
                     <flux:description>
-                        {{ __('Specify which SPT versions this build is compatible with using semantic version constraints. For example, you can use the value ~3.11.0 to match all 3.11 versions. Works just like Composer or NPM. Start typing to see matches below.') }}
+                        {{ __('Specify which SPT versions this build is compatible with using semantic version constraints. For example, you can use the value ~4.0.0 to match all 4.0 versions. Works just like Composer or NPM. Start typing to see matches below.') }}
                     </flux:description>
                     <flux:input
                         type="text"
                         wire:model.live.debounce="sptVersionConstraint"
-                        placeholder="~3.11.0"
+                        placeholder="~4.0.0"
                     />
                     <flux:error name="sptVersionConstraint" />
                     @if (count($matchingSptVersions) > 0)
@@ -124,57 +124,7 @@
                     </flux:callout>
                 @endif
 
-                <flux:field>
-                    <flux:label>{{ __('VirusTotal Links') }}</flux:label>
-                    <flux:description>{!! __(
-                        'Provide links to the <a href="https://www.virustotal.com" target="_blank" class="underline text-white hover:text-cyan-200 transition-colors">VirusTotal</a> scan results for this build\'s files. This helps users verify the safety of your mod. At least one link is required.',
-                    ) !!}</flux:description>
-
-                    <div class="space-y-3">
-                        @foreach ($virusTotalLinks as $index => $virusTotalLink)
-                            <div class="flex items-center gap-2">
-                                <div class="flex-1">
-                                    <flux:input
-                                        type="url"
-                                        wire:model.blur="virusTotalLinks.{{ $index }}.url"
-                                        placeholder="https://www.virustotal.com/..."
-                                    />
-                                </div>
-                                <div class="w-40">
-                                    <flux:input
-                                        type="text"
-                                        wire:model.blur="virusTotalLinks.{{ $index }}.label"
-                                        placeholder="Label (optional)"
-                                    />
-                                </div>
-                                @if ($index > 0)
-                                    <flux:button
-                                        variant="ghost"
-                                        size="sm"
-                                        wire:click="removeVirusTotalLink({{ $index }})"
-                                        type="button"
-                                        icon="x-mark"
-                                    />
-                                @endif
-                            </div>
-                            @error('virusTotalLinks.' . $index . '.url')
-                                <flux:error>{{ $message }}</flux:error>
-                            @enderror
-                        @endforeach
-
-                        <flux:button
-                            variant="ghost"
-                            size="sm"
-                            wire:click="addVirusTotalLink"
-                            type="button"
-                            icon="plus"
-                        >
-                            {{ __('Add Link') }}
-                        </flux:button>
-                    </div>
-
-                    <flux:error name="virusTotalLinks" />
-                </flux:field>
+                <x-virus-total-links-field :links="$virusTotalLinks" />
 
                 <div class="flex justify-end gap-2">
                     <flux:modal.close>

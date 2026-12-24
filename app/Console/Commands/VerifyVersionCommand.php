@@ -8,6 +8,7 @@ use App\Enums\VerificationTrigger;
 use App\Models\AddonVersion;
 use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
+use App\Models\Scopes\PublishedScope;
 use App\Models\VerificationResult;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -30,9 +31,9 @@ final class VerifyVersionCommand extends Command
         $id = (int) $this->argument('id');
 
         $version = match ($type) {
-            'mod_version' => ModVersion::query()->find($id)?->defaultBuild,
+            'mod_version' => ModVersion::query()->withoutGlobalScope(PublishedScope::class)->find($id)?->defaultBuild,
             'mod_version_build' => ModVersionBuild::query()->find($id),
-            'addon_version' => AddonVersion::query()->find($id),
+            'addon_version' => AddonVersion::query()->withoutGlobalScope(PublishedScope::class)->find($id),
             default => null,
         };
 

@@ -13,11 +13,8 @@ use App\Models\ModVersion;
 use App\Models\ModVersionBuild;
 use App\Models\Scopes\PublishedScope;
 use App\Models\SourceCodeLink;
-use App\Models\SptVersion;
 use App\Services\ThumbnailService;
-use App\Support\VersionMatcher;
 use Carbon\CarbonImmutable;
-use Exception;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Storage;
@@ -241,7 +238,7 @@ trait EditsMod
             ->distinct()
             ->pluck('spt_version_constraint');
 
-        return $constraints->contains(fn (string $constraint): bool => $this->constraintSatisfiesSpt4OrAbove($constraint));
+        return $constraints->contains(fn (string $constraint): bool => ModVersionBuild::canCheckRange($constraint));
     }
 
     /**
@@ -386,31 +383,5 @@ trait EditsMod
         $mod->thumbnail_hash = '';
         $mod->thumbnail_variants = null;
         $mod->save();
-    }
-
-    /**
-     * Check if a version constraint includes SPT 4.0.0 or above.
-     */
-    private function constraintSatisfiesSpt4OrAbove(string $constraint): bool
-    {
-        try {
-            // Get all valid SPT versions
-            $allSptVersions = SptVersion::allValidVersions();
-
-            // Get versions that match the constraint
-            $matchingVersions = VersionMatcher::satisfiedBy($allSptVersions, $constraint);
-
-            // Check if any matching version is >= 4.0.0
-            foreach ($matchingVersions as $version) {
-                if (VersionMatcher::satisfies($version, '>=4.0.0')) {
-                    return true;
-                }
-            }
-        } catch (Exception) {
-            // If there's an error parsing the constraint, assume it doesn't require GUID
-            return false;
-        }
-
-        return false;
     }
 }

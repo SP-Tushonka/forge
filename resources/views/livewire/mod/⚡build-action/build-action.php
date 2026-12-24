@@ -8,6 +8,8 @@ use App\Models\ModVersionBuild;
 use App\Services\ModeratorChatService;
 use App\Traits\Livewire\LinksModerationReport;
 use App\Traits\Livewire\ModerationActionMenu;
+use App\Traits\Livewire\RefreshesCheckLock;
+use App\Traits\Livewire\RefusesWhileChecked;
 use App\Traits\Livewire\WarnsResponsibleUser;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -24,6 +26,8 @@ new class extends Component
 {
     use LinksModerationReport;
     use ModerationActionMenu;
+    use RefreshesCheckLock;
+    use RefusesWhileChecked;
     use WarnsResponsibleUser;
 
     #[Locked]
@@ -69,6 +73,12 @@ new class extends Component
     {
         return ModVersionBuild::with(['modVersion.mod.owner:id', 'modVersion.mod.memberships.grants'])
             ->findOrFail($this->buildId);
+    }
+
+    #[Computed]
+    public function lockedByCheck(): bool
+    {
+        return $this->build->isLockedFor(Auth::user());
     }
 
     /**
@@ -123,6 +133,13 @@ new class extends Component
         $build = $this->build;
 
         $this->authorize('delete', $build);
+
+        if ($this->refuseWhileChecked($build)) {
+            $this->resetModeration();
+
+            return;
+        }
+
         $this->validateModerationReason();
         $this->validateModerationUserMessage();
         $target = $this->moderationWarnTarget($build, $this->moderationWarn && $this->showModerationReason, $this->moderationWarnUserId);
@@ -199,9 +216,11 @@ new class extends Component
 
         Flux::toast(
             heading: $disabled ? __('Build Disabled') : __('Build Enabled'),
-            text: $disabled
-                ? __('Players can no longer see or download the :label build.', ['label' => $this->buildLabel])
-                : __('Players can see and download the :label build again.', ['label' => $this->buildLabel]),
+            text: match (true) {
+                $disabled => __('Players can no longer see or download the :label build.', ['label' => $this->buildLabel]),
+                $build->isHeld() => __('It goes public once it passes the file check.'),
+                default => __('Players can see and download the :label build again.', ['label' => $this->buildLabel]),
+            },
             variant: 'success',
         );
 

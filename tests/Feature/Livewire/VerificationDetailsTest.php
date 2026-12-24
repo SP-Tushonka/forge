@@ -400,6 +400,27 @@ describe('live progress', function (): void {
             ->assertSuccessful();
     });
 
+    it("leaves waiting background re-checks out of a new upload's queue position", function (VerificationTrigger $trigger, int $position): void {
+        $owner = User::factory()->create();
+        $mod = Mod::factory()->create(['owner_id' => $owner->id]);
+        $version = ModVersion::factory()->recycle($mod)->create();
+        $build = $version->builds()->first();
+        VerificationResult::factory()->create(['trigger' => VerificationTrigger::ChecksUpdated]);
+        VerificationResult::factory()->create(['trigger' => VerificationTrigger::Retry]);
+        VerificationResult::factory()->create(['trigger' => VerificationTrigger::Upload]);
+        VerificationResult::factory()->forBuild($build)->create(['trigger' => $trigger]);
+
+        $component = Livewire::actingAs($owner)
+            ->withoutLazyLoading()
+            ->test('verification-details', ['verifiableId' => $build->id, 'verifiableType' => ModVersionBuild::class])
+            ->instance();
+
+        expect($component->queuePosition)->toBe($position);
+    })->with([
+        'upload' => [VerificationTrigger::Upload, 2],
+        'background re-check' => [VerificationTrigger::ChecksUpdated, 4],
+    ]);
+
     it('shows the in-progress panel without a queue position for a running run', function (): void {
         $owner = User::factory()->create();
         $mod = Mod::factory()->create(['owner_id' => $owner->id]);
