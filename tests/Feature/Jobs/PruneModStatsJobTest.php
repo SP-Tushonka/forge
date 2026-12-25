@@ -12,10 +12,11 @@ use App\Models\ModDailyStat;
 use App\Models\ModSptLineDailyDownload;
 use App\Models\ModVersion;
 use App\Models\ModVersionDailyDownload;
+use App\Models\SiteDailyStat;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Queue;
 
-it('deletes rows older than the retention window from all seven tables', function (): void {
+it('deletes rows older than the retention window from the seven per-mod tables and keeps the site totals', function (): void {
     Queue::fake();
     $this->travelTo(CarbonImmutable::parse('2026-09-18 12:00:00', 'UTC'));
     $version = ModVersion::factory()->create();
@@ -33,6 +34,8 @@ it('deletes rows older than the retention window from all seven tables', functio
         AddonCountryDailyDownload::factory()->create(['addon_id' => $addonVersion->addon_id, 'date' => $date, 'country_code' => 'DE']);
     }
 
+    SiteDailyStat::factory()->create(['date' => '2020-11-28']);
+
     (new PruneModStatsJob)->handle();
 
     $models = [
@@ -43,4 +46,6 @@ it('deletes rows older than the retention window from all seven tables', functio
     foreach ($models as $model) {
         expect($model::query()->pluck('date')->all())->toBe([$oldest->toDateString()]);
     }
+
+    expect(SiteDailyStat::query()->pluck('date')->all())->toBe(['2020-11-28']);
 });

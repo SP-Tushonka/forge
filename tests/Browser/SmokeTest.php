@@ -107,6 +107,7 @@ describe('Admin Pages', function (): void {
             '/admin/user-management',
             '/admin/spt-versions',
             '/admin/visitor-analytics',
+            '/admin/content-analytics',
             '/admin/role-management',
             '/moderation-actions',
             '/report-centre',

@@ -271,10 +271,10 @@ describe('builds', function (): void {
             ->and($version->mod->refresh()->downloads)->toBe(1);
     });
 
-    it('stores the build id and SPT line on the tracking event', function (): void {
-        SptVersion::factory()->create(['version' => '4.0.1']);
+    it('stores the build id and SPT lines on the tracking event', function (): void {
+        SptVersion::factory()->create(['version' => '4.1.0']);
         $version = createDownloadableModVersion();
-        $build = ModVersionBuild::factory()->for($version, 'modVersion')->create();
+        $build = ModVersionBuild::factory()->for($version, 'modVersion')->create(['spt_version_constraint' => '~4.1.0']);
 
         $this->get(buildDownloadUrl($version, $build));
 
@@ -283,7 +283,7 @@ describe('builds', function (): void {
             ->sole();
         expect($event->visitable_type)->toBe(ModVersion::class)
             ->and($event->visitable_id)->toBe($version->id)
-            ->and($event->event_data)->toMatchArray(['build_id' => $build->id, 'spt_line' => 4]);
+            ->and($event->event_data)->toMatchArray(['build_id' => $build->id, 'spt_line' => 4, 'spt_minor_line' => 4001]);
     });
 
     it('rate limits per mod across builds', function (): void {

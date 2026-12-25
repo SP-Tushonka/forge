@@ -1,7 +1,14 @@
-@props(['countries'])
+@props(['countries', 'note' => null])
 
 <section {{ $attributes->class('rounded-lg bg-gray-900 p-4 shadow-xl') }}>
     <flux:heading class="mb-3">{{ __('Top countries (downloads)') }}</flux:heading>
+
+    @if ($note)
+        <flux:text
+            size="sm"
+            class="mb-3"
+        >{{ $note }}</flux:text>
+    @endif
 
     @if ($countries === [])
         <flux:text>{{ __('No downloads in this period.') }}</flux:text>

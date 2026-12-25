@@ -23,6 +23,12 @@ describe('admin page access', function (): void {
             ->assertOk();
     });
 
+    it('renders the admin content analytics page', function (): void {
+        $this->actingAs(User::factory()->admin()->create())
+            ->get('/admin/content-analytics')
+            ->assertOk();
+    });
+
     it('renders the admin alt detection page', function (): void {
         $this->actingAs(User::factory()->admin()->create())
             ->get('/admin/alt-detection')

@@ -9,6 +9,7 @@ use App\Models\Dependency;
 use App\Models\DependencyResolved;
 use App\Models\Mod;
 use App\Models\ModVersion;
+use App\Models\SptVersion;
 use App\Models\User;
 use App\Models\VerificationResult;
 
@@ -281,6 +282,23 @@ describe('constraint resolution', function (): void {
             ->toContain($v1_5_2->id)
             ->not->toContain($v2_0_0->id);
     });
+});
+
+it('counts under the newest published SPT line across its parent versions, else the newest covered one', function (): void {
+    SptVersion::factory()->create(['version' => '4.1.0']);
+    SptVersion::factory()->unpublished()->create(['version' => '5.1.0']);
+    $mod = Mod::factory()->create();
+    ModVersion::factory()->for($mod)->create(['version' => '1.0.0', 'spt_version_constraint' => '~4.1.0']);
+    ModVersion::factory()->for($mod)->create(['version' => '2.0.0', 'spt_version_constraint' => '~5.1.0']);
+    $addon = Addon::factory()->for($mod)->create();
+    $lineFor = fn (string $constraint): int => AddonVersion::factory()
+        ->for($addon)
+        ->create(['mod_version_constraint' => $constraint])
+        ->sptMinorLine();
+
+    expect($lineFor('>=1.0.0'))->toBe(4001)
+        ->and($lineFor('2.0.0'))->toBe(5001)
+        ->and($lineFor('3.0.0'))->toBe(0);
 });
 
 describe('resolved dependency visibility', function (): void {

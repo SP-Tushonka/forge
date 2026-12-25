@@ -8,6 +8,7 @@ use App\Enums\StatsSource;
 use App\Enums\StatsSubject;
 use App\Services\CloudflareAnalyticsService;
 use App\Support\Stats\DownloadStatsCollector;
+use App\Support\Stats\SiteStatsSync;
 use App\Support\Stats\StatsState;
 use App\Support\Stats\StatsWriter;
 use Carbon\CarbonImmutable;
@@ -80,10 +81,14 @@ final class SyncModStatsForDayJob implements ShouldBeUnique, ShouldQueue
         $day = CarbonImmutable::parse($this->date, 'UTC')->startOfDay();
         $today = CarbonImmutable::now('UTC')->startOfDay();
 
-        foreach ($this->addonsOnly ? [StatsSubject::Addon] : [StatsSubject::Mod, StatsSubject::Addon] as $subject) {
+        $subjects = $this->addonsOnly ? [StatsSubject::Addon] : [StatsSubject::Mod, StatsSubject::Addon];
+
+        foreach ($subjects as $subject) {
             $this->syncViews($subject, $day, $today, $cloudflare, $writer, $state);
             $this->syncDownloads($subject, $day, $today, $collector, $writer, $state);
         }
+
+        $this->syncSiteStats($subjects, $day, $state);
     }
 
     public function failed(?Throwable $exception): void
@@ -128,6 +133,22 @@ final class SyncModStatsForDayJob implements ShouldBeUnique, ShouldQueue
         }
 
         $this->markSynced($subject, StatsSource::Downloads, $state);
+    }
+
+    /**
+     * Only logs a failure: throwing would retry the per-mod sync, which is done by now. The next sync covers the day again.
+     *
+     * @param  list<StatsSubject>  $subjects
+     */
+    private function syncSiteStats(array $subjects, CarbonImmutable $day, StatsState $state): void
+    {
+        try {
+            if (resolve(SiteStatsSync::class)->day($day, ...$subjects)) {
+                $state->bumpVersion();
+            }
+        } catch (Throwable $throwable) {
+            Log::error('Site stats failed for a day', ['date' => $this->date, 'error' => $throwable->getMessage()]);
+        }
     }
 
     /**
