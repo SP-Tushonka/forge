@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\StatsSubject;
+use App\Support\DataTransferObjects\PageViews;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -155,10 +156,8 @@ final class CloudflareAnalyticsService
     /**
      * HTML loads of mod or addon pages per ID over [since, until), excluding Cloudflare-verified bots, or null when Cloudflare
      * analytics are not configured or any request fails. Callers must treat null as unknown, never as zero views.
-     *
-     * @return array<int, int>|null
      */
-    public function pageViews(StatsSubject $subject, CarbonImmutable $since, CarbonImmutable $until): ?array
+    public function pageViews(StatsSubject $subject, CarbonImmutable $since, CarbonImmutable $until): ?PageViews
     {
         $token = config('services.cloudflare.analytics_token');
         $zoneId = config('services.cloudflare.zone_id');
@@ -173,9 +172,7 @@ final class CloudflareAnalyticsService
             return null;
         }
 
-        $views = [];
-
-        return $this->collectPageViews($subject, $token, $zoneId, $host, $since, $until, $views) ? $views : null;
+        return $this->collectPageViews($subject, $token, $zoneId, $host, $since, $until);
     }
 
     /**
@@ -329,11 +326,9 @@ final class CloudflareAnalyticsService
     }
 
     /**
-     * Add the window's page views to $views, halving the window whenever a response is full.
-     *
-     * @param  array<int, int>  $views
+     * The window's page views, halving the window whenever a response is full, or null when any request fails.
      */
-    private function collectPageViews(StatsSubject $subject, string $token, string $zoneId, string $host, CarbonImmutable $since, CarbonImmutable $until, array &$views): bool
+    private function collectPageViews(StatsSubject $subject, string $token, string $zoneId, string $host, CarbonImmutable $since, CarbonImmutable $until): ?PageViews
     {
         $groups = $this->requestGroups($token, $this->pageViewsQuery($subject), [
             'zone' => $zoneId,
@@ -343,7 +338,7 @@ final class CloudflareAnalyticsService
         ]);
 
         if ($groups === null) {
-            return false;
+            return null;
         }
 
         if (count($groups) >= self::PAGE_VIEWS_ROW_LIMIT) {
@@ -352,8 +347,10 @@ final class CloudflareAnalyticsService
             if ($seconds > self::PAGE_VIEWS_MIN_WINDOW_SECONDS) {
                 $middle = $since->addSeconds(intdiv($seconds, 2));
 
-                return $this->collectPageViews($subject, $token, $zoneId, $host, $since, $middle, $views)
-                    && $this->collectPageViews($subject, $token, $zoneId, $host, $middle, $until, $views);
+                $first = $this->collectPageViews($subject, $token, $zoneId, $host, $since, $middle);
+                $second = $first instanceof PageViews ? $this->collectPageViews($subject, $token, $zoneId, $host, $middle, $until) : null;
+
+                return $second instanceof PageViews ? $first->plus($second) : null;
             }
 
             Log::warning('Cloudflare page view query hit its row limit on the smallest window; views are a lower bound', [
@@ -362,6 +359,8 @@ final class CloudflareAnalyticsService
                 'until' => $until->toIso8601ZuluString(),
             ]);
         }
+
+        $views = [];
 
         foreach ($groups as $group) {
             $path = data_get($group, 'dimensions.clientRequestPath');
@@ -387,7 +386,19 @@ final class CloudflareAnalyticsService
             $views[$id] = ($views[$id] ?? 0) + $count;
         }
 
-        return true;
+        return new PageViews($views, $this->isSampled($groups));
+    }
+
+    /**
+     * Cloudflare answers from every request it logged or from a one-in-ten copy of them: always the copy for days over
+     * about 18 days old, now and then for recent ones. A full answer has some busy paths sampled, but most of its groups
+     * have an interval of 1; an answer from the copy has none. An empty answer counts as sampled, so it can't clear a day.
+     *
+     * @param  array<int, array<string, mixed>>  $groups
+     */
+    private function isSampled(array $groups): bool
+    {
+        return array_all($groups, fn (array $group): bool => data_get($group, 'avg.sampleInterval') > 1);
     }
 
     /**
@@ -408,6 +419,7 @@ final class CloudflareAnalyticsService
                         }
                     ) {
                         count
+                        avg { sampleInterval }
                         dimensions { clientRequestPath verifiedBotCategory }
                     }
                 }

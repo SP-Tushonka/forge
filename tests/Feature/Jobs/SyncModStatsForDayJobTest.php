@@ -148,6 +148,71 @@ it('warns when a settled day drifts from the stored total', function (): void {
     expect(ModDailyStat::query()->sole()->views)->toBe(110);
 });
 
+it('keeps full view counts when Cloudflare only has a sample', function (string $date): void {
+    $rarelyViewed = Mod::factory()->create();
+    ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => $date, 'downloads' => 0, 'views' => 97]);
+    ModDailyStat::factory()->create(['mod_id' => $rarelyViewed->id, 'date' => $date, 'downloads' => 0, 'views' => 3]);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 120, interval: 10),
+    ]))]);
+    Log::spy();
+
+    ($this->runJob)($date);
+
+    Log::shouldNotHaveReceived('warning');
+    expect(ModDailyStat::query()->orderBy('mod_id')->pluck('views', 'mod_id')->all())->toBe([$this->modId => 97, $rarelyViewed->id => 3])
+        ->and($this->state->lastSynced(StatsSource::Views))->not->toBeNull();
+})->with([
+    'today' => '2026-09-18',
+    'yesterday' => '2026-09-17',
+    'a settled day' => '2026-08-28',
+]);
+
+it('keeps full addon view counts when Cloudflare only has a sample', function (): void {
+    $stat = AddonDailyStat::factory()->create(['date' => '2026-09-10', 'downloads' => 0, 'views' => 43]);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/addon/%d/slug', $stat->addon_id), 50, interval: 10),
+    ]))]);
+
+    ($this->runJob)('2026-09-10');
+
+    expect(AddonDailyStat::query()->sole()->views)->toBe(43);
+});
+
+it('keeps stored views when Cloudflare returns an empty answer', function (): void {
+    ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => '2026-09-10', 'downloads' => 0, 'views' => 97]);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([]))]);
+
+    ($this->runJob)('2026-09-10');
+
+    expect(ModDailyStat::query()->sole()->views)->toBe(97);
+});
+
+it('takes sampled views for a day that is missing or far too low', function (int $stored): void {
+    ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => '2026-08-28', 'downloads' => 0, 'views' => $stored]);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 130, interval: 10),
+    ]))]);
+
+    ($this->runJob)('2026-08-28');
+
+    expect(ModDailyStat::query()->sole()->views)->toBe(130);
+})->with([
+    'missing' => 0,
+    'far too low' => 100,
+]);
+
+it('replaces sampled views with full counts, even lower ones', function (): void {
+    ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => '2026-09-10', 'downloads' => 0, 'views' => 100]);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 93),
+    ]))]);
+
+    ($this->runJob)('2026-09-10');
+
+    expect(ModDailyStat::query()->sole()->views)->toBe(93);
+});
+
 it('does not warn about drift on days that may still change', function (): void {
     ModDailyStat::factory()->create(['mod_id' => $this->modId, 'date' => '2026-09-17', 'downloads' => 0, 'views' => 100]);
     Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([

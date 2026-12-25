@@ -21,7 +21,7 @@ final class SiteStatsWriter
     /**
      * Cloudflare returns sampled views for older days, so a smaller rise than this can be noise.
      */
-    private const float OLDER_VIEWS_MIN_RISE = 0.25;
+    public const float SAMPLED_VIEWS_MIN_RISE = 0.25;
 
     /**
      * @param  array<value-of<SiteStatsFigure>, array<int, int>>  $figures  Figure => line => count
@@ -115,7 +115,7 @@ final class SiteStatsWriter
             $figure === SiteStatsFigure::FilesWithoutSize => $this->replaces(SiteStatsFigure::Bytes, $stored, $figures, $isRecent)
                 || ($after > $before && array_sum($figures[SiteStatsFigure::Bytes->value]) === array_sum(array_column($stored, SiteStatsFigure::Bytes->value))),
             $isRecent => $after >= $before,
-            $figure === SiteStatsFigure::Views => $after > $before * (1 + self::OLDER_VIEWS_MIN_RISE),
+            $figure === SiteStatsFigure::Views => $after > $before * (1 + self::SAMPLED_VIEWS_MIN_RISE),
             default => $after > $before,
         };
     }

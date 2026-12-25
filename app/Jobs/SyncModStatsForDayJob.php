@@ -7,8 +7,10 @@ namespace App\Jobs;
 use App\Enums\StatsSource;
 use App\Enums\StatsSubject;
 use App\Services\CloudflareAnalyticsService;
+use App\Support\DataTransferObjects\PageViews;
 use App\Support\Stats\DownloadStatsCollector;
 use App\Support\Stats\SiteStatsSync;
+use App\Support\Stats\SiteStatsWriter;
 use App\Support\Stats\StatsState;
 use App\Support\Stats\StatsWriter;
 use Carbon\CarbonImmutable;
@@ -107,17 +109,25 @@ final class SyncModStatsForDayJob implements ShouldBeUnique, ShouldQueue
         }
 
         // The service has already logged why; unknown views must never be written as zero.
-        $views = $cloudflare->pageViews($subject, $day, $day->addDay()->min(CarbonImmutable::now('UTC')));
+        $pageViews = $cloudflare->pageViews($subject, $day, $day->addDay()->min(CarbonImmutable::now('UTC')));
 
-        if ($views === null) {
+        if (! $pageViews instanceof PageViews) {
             return;
         }
 
-        $views = $writer->knownOnly($subject, $views);
-        $this->warnOnDrift($subject, StatsSource::Views, $day, $today, $writer, array_sum($views));
+        $views = $writer->knownOnly($subject, $pageViews->counts);
+        $total = array_sum($views);
 
-        if ($writer->writeViews($subject, $day, $views)) {
-            $state->bumpVersion();
+        // A sample would round every count and drop the rarely viewed items, so it only fills a missing or far too low day.
+        $keepStored = $pageViews->sampled
+            && $total <= $writer->storedTotal($subject, $day, StatsSource::Views) * (1 + SiteStatsWriter::SAMPLED_VIEWS_MIN_RISE);
+
+        if (! $keepStored) {
+            $this->warnOnDrift($subject, StatsSource::Views, $day, $today, $writer, $total);
+
+            if ($writer->writeViews($subject, $day, $views)) {
+                $state->bumpVersion();
+            }
         }
 
         $this->markSynced($subject, StatsSource::Views, $state);
