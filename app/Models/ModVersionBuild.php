@@ -9,6 +9,7 @@ use App\Enums\VerificationStatus;
 use App\Models\Scopes\PublishedScope;
 use App\Models\Scopes\PublishedSptVersionScope;
 use App\Observers\ModVersionBuildObserver;
+use App\Support\Stats\SptLine;
 use App\Support\VersionMatcher;
 use App\Traits\HeldUntilChecked;
 use Carbon\CarbonImmutable;
@@ -270,12 +271,19 @@ final class ModVersionBuild extends Model implements Trackable
      */
     public function sptLine(): int
     {
-        $versions = $this->relationLoaded('sptVersions') ? $this->sptVersions : $this->sptVersions()->get();
+        $version = $this->countedSptVersion();
 
-        $line = $versions->first(fn (SptVersion $version): bool => $version->publish_date !== null && $version->publish_date->lte(now()))
-            ?? $versions->first();
+        return $version instanceof SptVersion ? $version->version_major : 0;
+    }
 
-        return $line === null ? 0 : $line->version_major;
+    /**
+     * The major and minor of the same SPT version, encoded as in SptLine.
+     */
+    public function sptMinorLine(): int
+    {
+        $version = $this->countedSptVersion();
+
+        return $version instanceof SptVersion ? SptLine::encode($version->version_major, $version->version_minor) : SptLine::LEGACY;
     }
 
     /**
@@ -395,6 +403,14 @@ final class ModVersionBuild extends Model implements Trackable
                 $query->where('spt_version_constraint', '')
                     ->orWhereHas('latestSptVersion');
             });
+    }
+
+    private function countedSptVersion(): ?SptVersion
+    {
+        $versions = $this->relationLoaded('sptVersions') ? $this->sptVersions : $this->sptVersions()->get();
+
+        return $versions->first(fn (SptVersion $version): bool => $version->publish_date !== null && $version->publish_date->lte(now()))
+            ?? $versions->first();
     }
 
     /**

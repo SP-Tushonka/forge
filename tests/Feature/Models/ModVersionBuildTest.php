@@ -101,6 +101,21 @@ it('uses the newest published SPT major as the build line', function (): void {
         ->and($legacy->fresh()->sptLine())->toBe(0);
 });
 
+it('uses the newest published SPT major and minor as the minor line', function (): void {
+    $published = SptVersion::factory()->create(['version' => '4.1.0']);
+    $unreleased = SptVersion::factory()->unpublished()->create(['version' => '5.1.0']);
+
+    $mixed = ModVersionBuild::factory()->create();
+    $mixed->sptVersions()->sync([$published->id, $unreleased->id]);
+    $unreleasedOnly = ModVersionBuild::factory()->create();
+    $unreleasedOnly->sptVersions()->sync([$unreleased->id]);
+    $legacy = ModVersionBuild::factory()->legacy()->create();
+
+    expect($mixed->sptMinorLine())->toBe(4001)
+        ->and($unreleasedOnly->sptMinorLine())->toBe(5001)
+        ->and($legacy->sptMinorLine())->toBe(0);
+});
+
 it('picks the build covering the newest requested SPT version', function (): void {
     $spt3 = SptVersion::factory()->create(['version' => '3.11.4']);
     $spt4 = SptVersion::factory()->create(['version' => '4.0.13']);

@@ -17,16 +17,23 @@ final class StatsFixtures
 {
     /**
      * Record download events the way the download controllers' tracking would, without the factory's side models. Without
-     * an SPT line the event is shaped like one recorded before the builds release.
+     * an SPT line the event is shaped like one recorded before the builds release, and without a minor line like one
+     * recorded before the site stats release.
      */
-    public static function download(ModVersion|AddonVersion $version, string $at, ?string $country = 'US', int $times = 1, ?int $sptLine = null): void
+    public static function download(ModVersion|AddonVersion $version, string $at, ?string $country = 'US', int $times = 1, ?int $sptLine = null, ?int $minorLine = null, ?int $buildId = null): void
     {
+        $data = array_filter([
+            'build_id' => $buildId ?? ($sptLine === null ? null : 1),
+            'spt_line' => $sptLine,
+            'spt_minor_line' => $minorLine,
+        ], is_int(...));
+
         DB::table('tracking_events')->insert(array_fill(0, $times, [
             'event_name' => ($version instanceof AddonVersion ? TrackingEventType::ADDON_DOWNLOAD : TrackingEventType::MOD_DOWNLOAD)->value,
             'visitable_type' => $version->getMorphClass(),
             'visitable_id' => $version->id,
             'country_code' => $country,
-            'event_data' => $sptLine === null ? null : json_encode(['build_id' => 1, 'spt_line' => $sptLine]),
+            'event_data' => $data === [] ? null : json_encode($data),
             'is_moderation_action' => false,
             'created_at' => $at,
             'updated_at' => $at,

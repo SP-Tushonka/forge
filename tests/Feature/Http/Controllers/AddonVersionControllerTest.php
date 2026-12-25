@@ -113,6 +113,25 @@ describe('download', function (): void {
             ->and(RateLimiter::attempts(sprintf('addon.version.download.%s.%d', $user->id, $addon->id)))->toBe(0);
     });
 
+    it('stores the SPT line on the tracking event, counting parent versions the visitor cannot see', function (): void {
+        $this->withoutDefer();
+
+        SptVersion::factory()->create(['version' => '4.0.0']);
+        SptVersion::factory()->create(['version' => '4.1.0']);
+        $mod = Mod::factory()->create();
+        ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '~4.0.0', 'published_at' => now()->subDay()]);
+        ModVersion::factory()->for($mod)->create(['spt_version_constraint' => '~4.1.0', 'published_at' => now()->addDay()]);
+        $addon = Addon::factory()->for($mod)->published()->create();
+        $version = AddonVersion::factory()->for($addon)->create(['mod_version_constraint' => '>=0.0.0']);
+
+        $this->get(route('addon.version.download', [$addon->id, $addon->slug, $version->version]))
+            ->assertRedirect($version->link);
+
+        $event = TrackingEvent::query()->where('event_name', TrackingEventType::ADDON_DOWNLOAD->value)->sole();
+        expect($event->visitable_id)->toBe($version->id)
+            ->and($event->event_data)->toMatchArray(['spt_minor_line' => 4001]);
+    });
+
     it('forbids downloading a version of an unpublished addon', function (bool $signedIn): void {
         $this->withoutDefer();
 

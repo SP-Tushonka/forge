@@ -310,6 +310,7 @@ Route::middleware('reject.banned')->group(function (): void {
         Route::middleware('can:admin')->group(function (): void {
             Route::livewire('/staff-tools', 'pages::admin.staff-tools')->name('admin.staff-tools');
             Route::livewire('/admin/visitor-analytics', 'pages::admin.visitor-analytics')->name('admin.visitor-analytics');
+            Route::livewire('/admin/content-analytics', 'pages::admin.content-analytics')->name('admin.content-analytics');
             Route::livewire('/admin/api-analytics', 'pages::admin.api-analytics')->name('admin.api-analytics');
             Route::livewire('/admin/vps-health', 'pages::admin.vps-health')->name('admin.vps-health');
             Route::livewire('/admin/user-management', 'pages::admin.user-management')->name('admin.user-management');

@@ -50,6 +50,15 @@ dialog[data-modal]::backdrop {
     --color-stats-issues-closed: #008300;
     --color-stats-up: #0ca30c;
     --color-stats-down: #d03b3b;
+    --color-stats-updates: #c98500;
+    --color-stats-new-mods: #3987e5;
+    --color-stats-new-addons: #199e70;
+    --color-stats-line-1: #3987e5;
+    --color-stats-line-2: #199e70;
+    --color-stats-line-3: #c98500;
+    --color-stats-line-4: #9085e9;
+    --color-stats-line-5: #d55181;
+    --color-stats-size: #9085e9;
 }
 
 @layer theme {

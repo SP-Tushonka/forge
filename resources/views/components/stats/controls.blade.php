@@ -1,4 +1,12 @@
-@props(['range'])
+@props(['range', 'options' => null, 'grains' => [App\Enums\StatsGrain::Daily, App\Enums\StatsGrain::Weekly], 'allowedGrains' => null])
+
+@php
+    $options ??= Arr::mapWithKeys(
+        App\Support\DataTransferObjects\StatsRange::ALLOWED_DAYS,
+        fn(int $days): array => [$days => $days . 'd'],
+    );
+    $allowedGrains ??= $range->days === 7 ? [App\Enums\StatsGrain::Daily] : $grains;
+@endphp
 
 <div {{ $attributes->class('flex flex-wrap items-center gap-3') }}>
     <flux:radio.group
@@ -7,10 +15,10 @@
         size="sm"
         :aria-label="__('Range')"
     >
-        @foreach (App\Support\DataTransferObjects\StatsRange::ALLOWED_DAYS as $option)
+        @foreach ($options as $value => $label)
             <flux:radio
-                value="{{ $option }}"
-                label="{{ $option }}d"
+                value="{{ $value }}"
+                :label="$label"
             />
         @endforeach
     </flux:radio.group>
@@ -21,14 +29,12 @@
         size="sm"
         :aria-label="__('Grouping')"
     >
-        <flux:radio
-            value="daily"
-            :label="__('Daily')"
-        />
-        <flux:radio
-            value="weekly"
-            :label="__('Weekly')"
-            :disabled="$range->days === 7"
-        />
+        @foreach ($grains as $grain)
+            <flux:radio
+                value="{{ $grain->value }}"
+                :label="__(ucfirst($grain->value))"
+                :disabled="!in_array($grain, $allowedGrains, true)"
+            />
+        @endforeach
     </flux:radio.group>
 </div>

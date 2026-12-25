@@ -224,6 +224,11 @@
                                                 wire:navigate
                                             >{{ __('Visitor Analytics') }}</flux:navmenu.item>
                                             <flux:navmenu.item
+                                                icon="chart-pie"
+                                                href="{{ route('admin.content-analytics') }}"
+                                                wire:navigate
+                                            >{{ __('Content Analytics') }}</flux:navmenu.item>
+                                            <flux:navmenu.item
                                                 icon="presentation-chart-line"
                                                 href="{{ route('admin.api-analytics') }}"
                                                 wire:navigate
@@ -639,6 +644,15 @@
                             <span class="flex items-center gap-2">
                                 <flux:icon.chart-bar class="h-5 w-5" />
                                 {{ __('Visitor Analytics') }}
+                            </span>
+                        </x-responsive-nav-link>
+                        <x-responsive-nav-link
+                            href="{{ route('admin.content-analytics') }}"
+                            :active="request()->routeIs('admin.content-analytics')"
+                        >
+                            <span class="flex items-center gap-2">
+                                <flux:icon.chart-pie class="h-5 w-5" />
+                                {{ __('Content Analytics') }}
                             </span>
                         </x-responsive-nav-link>
                         <x-responsive-nav-link
