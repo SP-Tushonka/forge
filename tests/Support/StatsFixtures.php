@@ -52,12 +52,12 @@ final class StatsFixtures
     }
 
     /**
-     * One request group of HTML page loads for a path.
+     * One request group of HTML page loads for a path. With an interval of 10, Cloudflare read one in ten of them.
      *
      * @return array<string, mixed>
      */
-    public static function pageViews(string $path, int $count, string $bot = ''): array
+    public static function pageViews(string $path, int $count, string $bot = '', int $interval = 1): array
     {
-        return ['count' => $count, 'dimensions' => ['clientRequestPath' => $path, 'verifiedBotCategory' => $bot]];
+        return ['count' => $count, 'avg' => ['sampleInterval' => $interval], 'dimensions' => ['clientRequestPath' => $path, 'verifiedBotCategory' => $bot]];
     }
 }
