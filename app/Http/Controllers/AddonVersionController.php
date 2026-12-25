@@ -39,7 +39,7 @@ final class AddonVersionController extends Controller
         abort_if(RateLimiter::tooManyAttempts($rateKey, maxAttempts: 5), 429);
 
         // Track the download event.
-        Track::event(TrackingEventType::ADDON_DOWNLOAD, $addonVersion);
+        Track::event(TrackingEventType::ADDON_DOWNLOAD, $addonVersion, ['spt_minor_line' => $addonVersion->sptMinorLine()]);
 
         // Increment downloads counts in the background.
         defer(fn () => $addonVersion->incrementDownloads());

@@ -42,7 +42,12 @@ final class ModVersionController extends Controller
         abort_if(RateLimiter::tooManyAttempts($rateKey, maxAttempts: 5), 429);
 
         // Track the download event.
-        Track::event(TrackingEventType::MOD_DOWNLOAD, $modVersion, ['build_id' => $build->id, 'spt_line' => $build->sptLine()]);
+        $build->loadMissing('sptVersions');
+        Track::event(TrackingEventType::MOD_DOWNLOAD, $modVersion, [
+            'build_id' => $build->id,
+            'spt_line' => $build->sptLine(),
+            'spt_minor_line' => $build->sptMinorLine(),
+        ]);
 
         // Increment downloads counts in the background.
         defer(fn () => $build->incrementDownloads());

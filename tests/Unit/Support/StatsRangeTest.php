@@ -66,3 +66,79 @@ it('maps a date onto its bucket key', function (): void {
 it('keys caches on the days, grain and current day', function (): void {
     expect(StatsRange::make(30, 'daily', $this->today)->cacheKey())->toBe('30:daily:2026-09-18');
 });
+
+it('never gives author pages a monthly grouping', function (): void {
+    expect(StatsRange::make('90', 'monthly', $this->today)->grain)->toBe(StatsGrain::Daily);
+});
+
+it('falls back to the default range and grouping', function (mixed $range, mixed $grain, int $days, StatsGrain $expected): void {
+    $result = StatsRange::forSite($range, $grain, $this->today->subYears(5), $this->today);
+
+    expect([$result->days, $result->grain])->toBe([$days, $expected]);
+})->with([
+    'unknown values' => ['5', 'x', 30, StatsGrain::Daily],
+    'arrays' => [['90'], ['weekly'], 30, StatsGrain::Daily],
+    'nulls' => [null, null, 30, StatsGrain::Daily],
+    'padded and upper case' => [' 90', 'Weekly', 30, StatsGrain::Daily],
+    'daily over a year' => ['365', 'daily', 365, StatsGrain::Weekly],
+    'monthly over 30 days' => ['30', 'monthly', 30, StatsGrain::Daily],
+    'an allowed grouping' => ['90', 'monthly', 90, StatsGrain::Monthly],
+]);
+
+it('groups All by month unless told otherwise', function (): void {
+    expect(StatsRange::forSite('all', 'daily', $this->today->subYears(5), $this->today)->grain)->toBe(StatsGrain::Monthly);
+});
+
+it('covers everything from the first day for All', function (): void {
+    $range = StatsRange::forSite('all', 'monthly', CarbonImmutable::parse('2020-11-28', 'UTC'), $this->today);
+
+    expect($range->start()->toDateString())->toBe('2020-11-28')
+        ->and($range->end()->toDateString())->toBe('2026-09-18')
+        ->and($range->hasPrevious())->toBeFalse()
+        ->and(StatsRange::forSite('30', 'daily', $this->today, $this->today)->hasPrevious())->toBeTrue();
+});
+
+it('shows only today for All when the first day is not in the past', function (int $daysAhead): void {
+    $range = StatsRange::forSite('all', 'monthly', $this->today->addDays($daysAhead), $this->today);
+
+    expect($range->days)->toBe(1)
+        ->and(array_column($range->buckets(), 'key'))->toBe(['2026-09-01'])
+        ->and($range->currentWindow())->toHaveCount(2)
+        ->and($range->previousWindow())->toHaveCount(2)
+        ->and($range->hasPrevious())->toBeFalse();
+})->with([0, 3]);
+
+it('keys All apart from a numbered range of the same length', function (): void {
+    $firstDay = $this->today->subDays(29);
+
+    expect(StatsRange::forSite('all', 'weekly', $firstDay, $this->today)->cacheKey())
+        ->not->toBe(StatsRange::forSite('30', 'weekly', $firstDay, $this->today)->cacheKey());
+});
+
+it('buckets by calendar month', function (): void {
+    $range = StatsRange::forSite('90', 'monthly', $this->today, $this->today);
+    $buckets = $range->buckets();
+
+    expect(array_column($buckets, 'key'))->toBe(['2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01'])
+        ->and(array_column($buckets, 'label'))->toBe(['Jun 2026 (partial)', 'Jul 2026', 'Aug 2026', 'Sep 2026 (partial)'])
+        ->and($buckets[0]['start']->toDateString())->toBe('2026-06-21')
+        ->and($buckets[2]['end']->toDateString())->toBe('2026-08-31')
+        ->and($range->bucketKey(CarbonImmutable::parse('2026-09-16 22:00:00', 'UTC')))->toBe('2026-09-01');
+});
+
+it('adds the year to labels beyond 120 days', function (): void {
+    $labels = fn (string $days): array => array_column(StatsRange::forSite($days, 'weekly', $this->today, $this->today)->buckets(), 'label');
+
+    expect($labels('365'))->toContain('Week of Sep 14, 2026 (partial)')
+        ->and($labels('120'))->toContain('Week of Sep 14 (partial)');
+});
+
+it('limits a range to its last days', function (): void {
+    $all = StatsRange::forSite('all', 'monthly', CarbonImmutable::parse('2020-11-28', 'UTC'), $this->today)->limitedTo(240);
+    $short = StatsRange::forSite('30', 'weekly', $this->today, $this->today)->limitedTo(240);
+
+    expect([$all->days, $all->grain, $all->hasPrevious()])->toBe([240, StatsGrain::Daily, true])
+        ->and($all->end()->toDateString())->toBe('2026-09-18')
+        ->and($all->cacheKey())->toBe('240:daily:2026-09-18')
+        ->and([$short->days, $short->grain])->toBe([30, StatsGrain::Daily]);
+});

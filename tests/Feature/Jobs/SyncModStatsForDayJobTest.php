@@ -3,11 +3,16 @@
 declare(strict_types=1);
 
 use App\Enums\StatsSource;
+use App\Enums\StatsSubject;
 use App\Jobs\SyncModStatsForDayJob;
 use App\Models\AddonDailyStat;
 use App\Models\AddonVersion;
+use App\Models\Mod;
 use App\Models\ModDailyStat;
 use App\Models\ModVersion;
+use App\Models\ModVersionDailyDownload;
+use App\Models\SiteDailyStat;
+use App\Support\Stats\SiteStatsSync;
 use App\Support\Stats\StatsState;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
@@ -42,6 +47,55 @@ it('syncs downloads and views for a recent day', function (): void {
         ->toBe(['mod_id' => $this->modId, 'downloads' => 3, 'views' => 20])
         ->and($this->state->lastSynced(StatsSource::Downloads))->not->toBeNull()
         ->and($this->state->lastSynced(StatsSource::Views))->not->toBeNull()
+        ->and($this->state->version())->toBe(3);
+});
+
+it('refreshes the site totals after the per-mod numbers', function (): void {
+    StatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 20),
+    ]))]);
+
+    ($this->runJob)('2026-09-17');
+
+    expect(SiteDailyStat::query()->sole()->only(['date', 'kind', 'downloads', 'views']))
+        ->toBe(['date' => '2026-09-17', 'kind' => StatsSubject::Mod, 'downloads' => 3, 'views' => 20]);
+});
+
+it('keeps past site totals when a mod is deleted', function (): void {
+    $mod = Mod::factory()->create(['created_at' => '2026-09-17 08:00:00']);
+    $version = ModVersion::factory()->for($mod)->create(['created_at' => '2026-09-17 08:00:00', 'content_length' => 500]);
+    StatsFixtures::download($version, '2026-09-17 09:00:00', 'DE', 3);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $mod->id), 20),
+    ]))]);
+    ($this->runJob)('2026-09-17');
+    $before = SiteDailyStat::all()->toArray();
+
+    $mod->delete();
+    ($this->runJob)('2026-09-17');
+
+    expect(ModDailyStat::query()->count())->toBe(0)
+        ->and($before)->toHaveCount(1)
+        ->and(SiteDailyStat::all()->toArray())->toBe($before)
+        ->and(SiteDailyStat::query()->sole()->only(['downloads', 'views', 'bytes']))->toBe(['downloads' => 3, 'views' => 20, 'bytes' => 500]);
+});
+
+it('logs a failing site total without failing the job', function (): void {
+    StatsFixtures::download($this->version, '2026-09-17 09:00:00', 'DE', 3);
+    Http::fake(['api.cloudflare.com/*' => Http::response(StatsFixtures::cloudflareGroups([
+        StatsFixtures::pageViews(sprintf('/mod/%d/slug', $this->modId), 20),
+    ]))]);
+    app()->bind(SiteStatsSync::class, fn (): never => throw new RuntimeException('site totals broke'));
+    Log::spy();
+
+    ($this->runJob)('2026-09-17');
+
+    Log::shouldHaveReceived('error')
+        ->withArgs(fn (string $message, array $context): bool => $message === 'Site stats failed for a day'
+            && $context === ['date' => '2026-09-17', 'error' => 'site totals broke'])
+        ->once();
+    expect(ModDailyStat::query()->sole()->only(['downloads', 'views']))->toBe(['downloads' => 3, 'views' => 20])
         ->and($this->state->version())->toBe(2);
 });
 
@@ -147,6 +201,17 @@ describe('addons', function (): void {
             ->and(ModDailyStat::query()->count())->toBe(0)
             ->and($this->state->lastSynced(StatsSource::Downloads))->toBeNull()
             ->and($this->state->lastSynced(StatsSource::Views))->toBeNull();
+    });
+
+    it('leaves mod site totals alone on an addons-only run', function (): void {
+        ModVersionDailyDownload::factory()->create(['mod_version_id' => $this->version->id, 'mod_id' => $this->modId, 'date' => '2026-09-17', 'downloads' => 50]);
+        SiteDailyStat::factory()->create(['date' => '2026-09-17', 'kind' => StatsSubject::Mod, 'spt_line' => 0, 'downloads' => 40]);
+
+        app()->call([SyncModStatsForDayJob::forAddons('2026-09-17'), 'handle']);
+
+        expect(SiteDailyStat::query()->where('kind', StatsSubject::Mod)->sole()->downloads)->toBe(40)
+            ->and(SiteDailyStat::query()->where('kind', StatsSubject::Addon)->sole()->only(['downloads', 'views']))
+            ->toBe(['downloads' => 2, 'views' => 7]);
     });
 
     it('keeps mod numbers when the addon sync fails', function (): void {

@@ -7,7 +7,9 @@ namespace App\Models;
 use App\Enums\VerificationStatus;
 use App\Exceptions\InvalidVersionNumberException;
 use App\Models\Scopes\PublishedScope;
+use App\Models\Scopes\PublishedSptVersionScope;
 use App\Observers\AddonVersionObserver;
+use App\Support\Stats\SptLine;
 use App\Support\Version;
 use App\Traits\HeldUntilChecked;
 use Carbon\CarbonImmutable;
@@ -252,6 +254,27 @@ final class AddonVersion extends Model
             $modVersion->version_minor ?? 0,
             $modVersion->version_patch ?? 0
         ))->values();
+    }
+
+    /**
+     * The newest published SPT line covered by any build of the mod versions this works with, falling back to the newest
+     * covered line when none is published yet. The joins skip the published scopes, so the result is the same for every
+     * viewer.
+     */
+    public function sptMinorLine(): int
+    {
+        $version = SptVersion::query()
+            ->withoutGlobalScope(PublishedSptVersionScope::class)
+            ->join('mod_version_build_spt_version', 'mod_version_build_spt_version.spt_version_id', '=', 'spt_versions.id')
+            ->join('mod_version_builds', 'mod_version_builds.id', '=', 'mod_version_build_spt_version.mod_version_build_id')
+            ->join('addon_resolved_mod_versions', 'addon_resolved_mod_versions.mod_version_id', '=', 'mod_version_builds.mod_version_id')
+            ->where('addon_resolved_mod_versions.addon_version_id', $this->id)
+            ->orderByRaw('CASE WHEN spt_versions.publish_date <= ? THEN 0 ELSE 1 END', [now()])
+            ->orderByDesc('spt_versions.version_major')
+            ->orderByDesc('spt_versions.version_minor')
+            ->first(['spt_versions.version_major', 'spt_versions.version_minor']);
+
+        return $version === null ? SptLine::LEGACY : SptLine::encode($version->version_major, $version->version_minor);
     }
 
     /**

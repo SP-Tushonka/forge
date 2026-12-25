@@ -1,12 +1,26 @@
-@props(['points', 'heading', 'since', 'range'])
+@props([
+    'points',
+    'heading',
+    'since',
+    'range',
+    'axisFormat' => ['month' => 'short', 'day' => 'numeric'],
+    'axisInterval' => null,
+    'releases' => true,
+    'gapNote' => null,
+])
 
 @php
-    // Flux plots null as 0, so explain the flat start whenever the range reaches back before collection began.
+    // Explain the empty start whenever the range reaches back before collection began.
     $rangeStart = $range->start()->toDateString();
     $collectionStarts = collect([
         'downloads' => __('Downloads are recorded from :date', ['date' => $since['downloads'] ?? __('today')]),
         'views' => __('page views from :date', ['date' => $since['views'] ?? __('today')]),
     ])->filter(fn(string $sentence, string $source): bool => $since[$source] === null || $since[$source] > $rangeStart);
+    $columns = ['label' => __('Period'), 'downloads' => __('Downloads'), 'views' => __('Views')];
+
+    if ($releases) {
+        $columns['release'] = __('Released');
+    }
 @endphp
 
 <section {{ $attributes->class('rounded-lg bg-gray-900 p-4 shadow-xl') }}>
@@ -28,7 +42,7 @@
             class="mb-3"
         >
             {{ ucfirst($collectionStarts->implode(__(' and '))) }}.
-            {{ __('Days before that show as 0 because nothing was collected yet, not because nobody downloaded or visited.') }}
+            {{ $gapNote ?? __('Days before that show as 0 because nothing was collected yet, not because nobody downloaded or visited.') }}
         </flux:text>
     @endif
 
@@ -48,7 +62,8 @@
             <flux:chart.axis
                 axis="x"
                 field="date"
-                :format="['month' => 'short', 'day' => 'numeric']"
+                :format="$axisFormat"
+                :interval="$axisInterval"
             >
                 <flux:chart.axis.line />
                 <flux:chart.axis.tick />
@@ -69,21 +84,18 @@
                 field="views"
                 :label="__('Views')"
             />
-            <flux:chart.tooltip.value
-                field="release"
-                :label="__('Released')"
-            />
+            @if ($releases)
+                <flux:chart.tooltip.value
+                    field="release"
+                    :label="__('Released')"
+                />
+            @endif
         </flux:chart.tooltip>
     </flux:chart>
 
     <x-stats.data-table
         :caption="$heading"
         :rows="$points"
-        :columns="[
-            'label' => __('Period'),
-            'downloads' => __('Downloads'),
-            'views' => __('Views'),
-            'release' => __('Released'),
-        ]"
+        :columns="$columns"
     />
 </section>

@@ -78,6 +78,9 @@ enum StatsSubject: string
         };
     }
 
+    /**
+     * @return literal-string
+     */
     public function foreignKey(): string
     {
         return match ($this) {

@@ -20,31 +20,32 @@ use App\Models\ModVersionBuild;
 use App\Models\ModVersionDailyDownload;
 use App\Models\User;
 use App\Support\DataTransferObjects\StatsRange;
-use App\Support\Stats\DownloadStatsCollector;
+use App\Support\Stats\CountryBreakdown;
 use App\Support\Stats\DownstreamModsQuery;
 use App\Support\Stats\EngagementStatsQuery;
 use App\Support\Stats\IssueStatsQuery;
+use App\Support\Stats\PeriodTotals;
+use App\Support\Stats\StatsBadges;
 use App\Support\Stats\StatsState;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
-use Locale;
 
 /**
  * Builds the stats payloads for mods and addons from the summary tables plus live engagement, shaped for flux:chart and plain
  * Blade. Payloads are cached against the stats version, which the sync increases whenever it writes, so a page refreshes
  * within one sync cycle without running its queries twice in between.
  *
- * @phpstan-type Change array{value: int|float, absolute: bool}
- * @phpstan-type SummaryTile array{key: string, label: string, total: int, change: Change|null}
+ * @phpstan-import-type Change from PeriodTotals
+ * @phpstan-import-type SummaryTile from PeriodTotals
+ * @phpstan-import-type Country from CountryBreakdown
+ *
  * @phpstan-type TrafficPoint array{date: string, label: string, downloads: int|null, views: int|null, partial: bool, release: string|null}
  * @phpstan-type EngagementPoint array{date: string, label: string, reactions: int, comments: int, endorsements: int, list_saves: int}
  * @phpstan-type Versions array{labels: array<string, string>, rows: list<array<string, int|string>>}
  * @phpstan-type SptLines array{labels: array<string, string>, rows: list<array<string, int|string>>}
- * @phpstan-type Country array{code: string, label: string, downloads: int, share: float}
  * @phpstan-type Downstream array{count: int, top: list<array{name: string, url: string, downloads: int}>}
  * @phpstan-type Since array{downloads: string|null, views: string|null}
  * @phpstan-type IssuePoint array{date: string, label: string, opened: int, closed: int}
@@ -57,20 +58,11 @@ use Locale;
  */
 final readonly class StatsService
 {
-    public const int COUNTRY_MIN_DOWNLOADS = 10;
-
     private const int CACHE_TTL_SECONDS = 3600;
 
     private const int TOP_VERSIONS = 5;
 
-    private const int TOP_COUNTRIES = 10;
-
     private const int TOP_DOWNSTREAM = 10;
-
-    /**
-     * Below this previous-period count a percentage is noise ("+300%"), so the change is shown as a plain difference.
-     */
-    private const int ABSOLUTE_CHANGE_BELOW = 10;
 
     /**
      * @var array<string, string>
@@ -87,6 +79,9 @@ final readonly class StatsService
         private EngagementStatsQuery $engagement,
         private DownstreamModsQuery $downstream,
         private IssueStatsQuery $issues,
+        private PeriodTotals $totals,
+        private CountryBreakdown $countryBreakdown,
+        private StatsBadges $statsBadges,
     ) {}
 
     /**
@@ -240,13 +235,13 @@ final readonly class StatsService
 
         foreach ($models as $model) {
             $daily = $perModel[$model->id] ?? [];
-            $downloads = $this->tile('downloads', 'Downloads', $this->column($daily, 'downloads'), $range, $this->comparable($since['downloads'], $range));
-            $views = $this->tile('views', 'Views', $this->column($daily, 'views'), $range, $this->comparable($since['views'], $range));
+            $downloads = $this->totals->tile('downloads', 'Downloads', $this->column($daily, 'downloads'), $range, $this->comparable($since['downloads'], $range));
+            $views = $this->totals->tile('views', 'Views', $this->column($daily, 'views'), $range, $this->comparable($since['views'], $range));
 
             $rows[] = [
                 'name' => $model->name,
                 'url' => $subject->statsUrl($model->id, $model->slug),
-                'badges' => $this->badges($model),
+                'badges' => $this->statsBadges->for($model),
                 'parent' => $parents[$this->parentId($model) ?? 0] ?? null,
                 'downloads' => $downloads['total'],
                 'downloads_change' => $downloads['change'],
@@ -377,60 +372,15 @@ final readonly class StatsService
     private function summary(StatsRange $range, array $daily, array $engagement, array $since): array
     {
         $tiles = [
-            $this->tile('downloads', 'Downloads', $this->column($daily, 'downloads'), $range, $this->comparable($since['downloads'], $range)),
-            $this->tile('views', 'Views', $this->column($daily, 'views'), $range, $this->comparable($since['views'], $range)),
+            $this->totals->tile('downloads', 'Downloads', $this->column($daily, 'downloads'), $range, $this->comparable($since['downloads'], $range)),
+            $this->totals->tile('views', 'Views', $this->column($daily, 'views'), $range, $this->comparable($since['views'], $range)),
         ];
 
         foreach (self::ENGAGEMENT_LABELS as $metric => $label) {
-            $tiles[] = $this->tile($metric, $label, $engagement[$metric] ?? [], $range, true);
+            $tiles[] = $this->totals->tile($metric, $label, $engagement[$metric] ?? [], $range, true);
         }
 
         return $tiles;
-    }
-
-    /**
-     * @param  array<string, int>  $perDay
-     * @return SummaryTile
-     */
-    private function tile(string $key, string $label, array $perDay, StatsRange $range, bool $comparable): array
-    {
-        [$currentFrom, $currentTo] = $range->currentWindow();
-        [$previousFrom, $previousTo] = $range->previousWindow();
-
-        return [
-            'key' => $key,
-            'label' => $label,
-            'total' => $this->sumBetween($perDay, $range->start(), $range->end()),
-            'change' => $comparable
-                ? $this->change($this->sumBetween($perDay, $currentFrom, $currentTo), $this->sumBetween($perDay, $previousFrom, $previousTo))
-                : null,
-        ];
-    }
-
-    /**
-     * @param  array<string, int>  $perDay
-     */
-    private function sumBetween(array $perDay, CarbonImmutable $from, CarbonImmutable $to): int
-    {
-        $sum = 0;
-
-        for ($day = $from; $day->lte($to); $day = $day->addDay()) {
-            $sum += $perDay[$day->toDateString()] ?? 0;
-        }
-
-        return $sum;
-    }
-
-    /**
-     * @return Change
-     */
-    private function change(int $current, int $previous): array
-    {
-        if ($previous < self::ABSOLUTE_CHANGE_BELOW) {
-            return ['value' => $current - $previous, 'absolute' => true];
-        }
-
-        return ['value' => round(($current - $previous) / $previous * 100, 1), 'absolute' => false];
     }
 
     /**
@@ -449,8 +399,8 @@ final readonly class StatsService
             $points[] = [
                 'date' => $bucket['key'],
                 'label' => $bucket['label'],
-                'downloads' => $this->hasData($bucket['end'], $since['downloads']) ? $this->sumBetween($downloads, $bucket['start'], $bucket['end']) : null,
-                'views' => $this->hasData($bucket['end'], $since['views']) ? $this->sumBetween($views, $bucket['start'], $bucket['end']) : null,
+                'downloads' => $this->hasData($bucket['end'], $since['downloads']) ? $this->totals->sumBetween($downloads, $bucket['start'], $bucket['end']) : null,
+                'views' => $this->hasData($bucket['end'], $since['views']) ? $this->totals->sumBetween($views, $bucket['start'], $bucket['end']) : null,
                 'partial' => $bucket['partial'],
                 'release' => $releases[$bucket['key']] ?? null,
             ];
@@ -643,9 +593,6 @@ final readonly class StatsService
     }
 
     /**
-     * Range totals per country. Countries under the threshold are only ever counted inside "Other", never named, so a
-     * small mod's or addon's page can't point at a single person.
-     *
      * @return list<Country>
      */
     private function countries(StatsSubject $subject, int $id, StatsRange $range): array
@@ -660,56 +607,7 @@ final readonly class StatsService
             $totals[$row->country_code] = ($totals[$row->country_code] ?? 0) + $row->downloads;
         }
 
-        $grand = array_sum($totals);
-
-        if ($grand === 0) {
-            return [];
-        }
-
-        $unknown = $totals[DownloadStatsCollector::UNKNOWN_COUNTRY] ?? 0;
-        unset($totals[DownloadStatsCollector::UNKNOWN_COUNTRY]);
-        arsort($totals);
-
-        $countries = [];
-        $otherDownloads = 0;
-        $otherCountries = 0;
-
-        foreach ($totals as $code => $downloads) {
-            if (count($countries) < self::TOP_COUNTRIES && $downloads >= self::COUNTRY_MIN_DOWNLOADS) {
-                $countries[] = $this->country((string) $code, $this->countryName((string) $code), $downloads, $grand);
-
-                continue;
-            }
-
-            $otherDownloads += $downloads;
-            $otherCountries++;
-        }
-
-        if ($otherCountries > 0) {
-            $label = sprintf('Other (%d %s)', $otherCountries, Str::plural('country', $otherCountries));
-            $countries[] = $this->country('other', $label, $otherDownloads, $grand);
-        }
-
-        if ($unknown > 0) {
-            $countries[] = $this->country('unknown', 'Unknown', $unknown, $grand);
-        }
-
-        return $countries;
-    }
-
-    /**
-     * @return Country
-     */
-    private function country(string $code, string $label, int $downloads, int $grand): array
-    {
-        return ['code' => $code, 'label' => $label, 'downloads' => $downloads, 'share' => round($downloads / $grand * 100, 1)];
-    }
-
-    private function countryName(string $code): string
-    {
-        $name = Locale::getDisplayRegion('-'.$code, 'en');
-
-        return is_string($name) && $name !== '' ? $name : $code;
+        return $this->countryBreakdown->from($totals);
     }
 
     /**
@@ -724,10 +622,10 @@ final readonly class StatsService
             $points[] = [
                 'date' => $bucket['key'],
                 'label' => $bucket['label'],
-                'reactions' => $this->sumBetween($engagement['reactions'] ?? [], $bucket['start'], $bucket['end']),
-                'comments' => $this->sumBetween($engagement['comments'] ?? [], $bucket['start'], $bucket['end']),
-                'endorsements' => $this->sumBetween($engagement['endorsements'] ?? [], $bucket['start'], $bucket['end']),
-                'list_saves' => $this->sumBetween($engagement['list_saves'] ?? [], $bucket['start'], $bucket['end']),
+                'reactions' => $this->totals->sumBetween($engagement['reactions'] ?? [], $bucket['start'], $bucket['end']),
+                'comments' => $this->totals->sumBetween($engagement['comments'] ?? [], $bucket['start'], $bucket['end']),
+                'endorsements' => $this->totals->sumBetween($engagement['endorsements'] ?? [], $bucket['start'], $bucket['end']),
+                'list_saves' => $this->totals->sumBetween($engagement['list_saves'] ?? [], $bucket['start'], $bucket['end']),
             ];
         }
 
@@ -754,15 +652,15 @@ final readonly class StatsService
             $series[] = [
                 'date' => $bucket['key'],
                 'label' => $bucket['label'],
-                'opened' => $this->sumBetween($counts['opened'], $bucket['start'], $bucket['end']),
-                'closed' => $this->sumBetween($counts['closed'], $bucket['start'], $bucket['end']),
+                'opened' => $this->totals->sumBetween($counts['opened'], $bucket['start'], $bucket['end']),
+                'closed' => $this->totals->sumBetween($counts['closed'], $bucket['start'], $bucket['end']),
             ];
         }
 
         return [
             'open_now' => $counts['open_now'],
-            'opened' => $this->tile('issues_opened', 'Opened', $counts['opened'], $range, true),
-            'closed' => $this->tile('issues_closed', 'Closed', $counts['closed'], $range, true),
+            'opened' => $this->totals->tile('issues_opened', 'Opened', $counts['opened'], $range, true),
+            'closed' => $this->totals->tile('issues_closed', 'Closed', $counts['closed'], $range, true),
             'median_close' => $this->medianCloseTime($counts['close_seconds']),
             'series' => $series,
             'by_type' => $this->issueBreakdown($counts['open_by_type'], fn (string $value): string => (ModIssueType::from($value))->label()),
@@ -853,25 +751,5 @@ final readonly class StatsService
             ->all();
 
         return ['count' => count($ids), 'top' => array_values($top)];
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function badges(Mod|Addon $model): array
-    {
-        $badges = [];
-
-        if ($model->disabled) {
-            $badges[] = 'Disabled';
-        } elseif ($model->published_at === null || $model->published_at->isFuture()) {
-            $badges[] = 'Unpublished';
-        }
-
-        if ($model instanceof Addon && $model->isDetached()) {
-            $badges[] = 'Detached';
-        }
-
-        return $badges;
     }
 }
